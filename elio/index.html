@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Elio — Growth operator pour créateurs TikTok</title>
+  <meta name="description" content="Elio aide les créateurs TikTok à transformer leur audience en revenus : offre, page de vente, e-mails, paiements et lancement. Aucun frais à avancer, rémunéré sur les ventes." />
+  <meta name="theme-color" content="#07070a" />
+  <meta property="og:title" content="Elio — Growth operator pour créateurs TikTok" />
+  <meta property="og:description" content="Ton audience est déjà là. On crée ton offre, on gère le reste. On gagne seulement si tu gagnes." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#carte">Aller au contenu</a>
+
+  <!-- ============ NAVIGATION ============ -->
+  <header class="nav" id="nav">
+    <nav class="nav__side nav__side--left" aria-label="Navigation principale">
+      <a href="#carte" class="nav__link">La carte</a>
+      <a href="#modele" class="nav__link">Le modèle</a>
+    </nav>
+    <a href="#top" class="nav__brand" aria-label="Elio, retour en haut">Elio</a>
+    <div class="nav__side nav__side--right">
+      <a href="#faq" class="nav__link">FAQ</a>
+      <button class="nav__burger" id="menuToggle" aria-expanded="false" aria-controls="menu" aria-label="Ouvrir le menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Menu plein écran -->
+  <div class="menu" id="menu" aria-hidden="true">
+    <ul class="menu__list">
+      <li><a href="#carte" data-close>La carte</a></li>
+      <li><a href="#modele" data-close>Le modèle</a></li>
+      <li><a href="#faq" data-close>Questions</a></li>
+      <li><a href="#contact" data-close>Analyser mon compte</a></li>
+    </ul>
+    <p class="menu__foot">Growth operator · Créateurs TikTok</p>
+  </div>
+
+  <main id="top">
+    <!-- ============ HERO CINÉMATIQUE (≈500vh) ============
+         data-hero-source="procedural"  → décor généré en canvas (scene.js)
+         data-hero-source="frames"      → séquence d'images extraite d'une vidéo (frames.js)
+         Voir README.md, section « Remplacer le décor par ta vidéo ». -->
+    <section class="hero" id="hero"
+             data-hero-source="procedural"
+             data-frames-path="frames/frame_{i}.webp"
+             data-frames-count="0"
+             data-frames-pad="4">
+      <div class="hero__sticky">
+        <canvas class="hero__canvas" id="heroCanvas" aria-hidden="true"></canvas>
+        <div class="hero__shade" aria-hidden="true"></div>
+
+        <!-- Scène 1 : centre -->
+        <div class="scene scene--center" data-scene="0" data-start="0" data-end="0.17">
+          <p class="eyebrow">Growth operator</p>
+          <h1 class="display display--xl">Elio</h1>
+          <p class="scene__tag">Pour créateurs TikTok</p>
+        </div>
+
+        <!-- Scène 2 : gauche -->
+        <div class="scene scene--left" data-scene="1" data-start="0.21" data-end="0.39">
+          <h2 class="display display--lg">Ton audience<br />est déjà là</h2>
+          <p class="scene__text">Des milliers de personnes te regardent, mais ne t'achètent encore rien.</p>
+        </div>
+
+        <!-- Scène 3 : droite -->
+        <div class="scene scene--right" data-scene="2" data-start="0.42" data-end="0.6">
+          <h2 class="display display--lg">On crée<br />ton offre</h2>
+          <p class="scene__text">Formation, communauté ou coaching, taillé pour ta communauté.</p>
+        </div>
+
+        <!-- Scène 4 : bas -->
+        <div class="scene scene--bottom" data-scene="3" data-start="0.63" data-end="0.8">
+          <p class="scene__corner">Page de vente · E-mails<br />Paiements · Lancement</p>
+          <h2 class="display display--lg">Tu crées,<br />on gère le reste</h2>
+        </div>
+
+        <!-- Scène 5 : centre + bouton -->
+        <div class="scene scene--final" data-scene="4" data-start="0.84" data-end="1.01">
+          <p class="eyebrow">Rémunéré au résultat</p>
+          <h2 class="display display--lg">On gagne seulement<br />si tu gagnes</h2>
+          <a href="#contact" class="btn btn--gold">Analyser mon compte</a>
+        </div>
+
+        <div class="hero__scroll" aria-hidden="true">
+          <span>Défiler</span><i></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LA CARTE ============ -->
+    <section class="carte" id="carte" aria-labelledby="carte-title">
+      <header class="section-head reveal">
+        <p class="eyebrow">Services · tout inclus</p>
+        <h2 class="display display--md" id="carte-title">La Carte</h2>
+      </header>
+
+      <div class="carte__menu">
+        <div class="carte__cat reveal">
+          <h3 class="cat-title">Lancer</h3>
+          <ul class="dishes">
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">Analyse du compte</h4>
+                <p class="dish__desc">Ton audience, les contenus qui performent, ce que ta communauté attend vraiment de toi.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">Création de l'offre</h4>
+                <p class="dish__desc">Formation, communauté privée ou coaching : le format, la promesse et le prix qui te ressemblent.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">Contenus de lancement</h4>
+                <p class="dish__desc">Les idées, les scripts et le calendrier des vidéos qui annoncent ton offre.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="carte__cat reveal">
+          <h3 class="cat-title">Vendre</h3>
+          <ul class="dishes">
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">Page de vente</h4>
+                <p class="dish__desc">Une page claire, à ton image, pensée pour convertir les visiteurs qui viennent de TikTok.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">E-mails automatiques</h4>
+                <p class="dish__desc">Bienvenue, relances, lancement : des séquences qui travaillent pendant que tu crées.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">Plateforme et paiements</h4>
+                <p class="dish__desc">Hébergement de l'offre, accès des membres, encaissement : tout est configuré et testé.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="carte__cat reveal">
+          <h3 class="cat-title">Grandir</h3>
+          <ul class="dishes">
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">Optimisation continue</h4>
+                <p class="dish__desc">On ajuste la page, les e-mails et l'offre selon ce que les résultats nous apprennent.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+            <li class="dish reveal">
+              <div class="dish__body">
+                <h4 class="dish__name">Suivi mensuel</h4>
+                <p class="dish__desc">Un point chaque mois sur les ventes, ce qui marche et les prochaines actions.</p>
+              </div>
+              <span class="dish__tag">Inclus</span>
+            </li>
+          </ul>
+        </div>
+
+        <p class="carte__note reveal">Tout est inclus. Aucun frais fixe : je suis rémunéré par un pourcentage de tes ventes.</p>
+      </div>
+    </section>
+
+    <!-- ============ LE MODÈLE ============ -->
+    <section class="modele" id="modele" aria-labelledby="modele-title">
+      <div class="modele__glow" aria-hidden="true"></div>
+      <header class="section-head reveal">
+        <p class="eyebrow">Le modèle</p>
+        <h2 class="display display--xl modele__big" id="modele-title">0&nbsp;€<span>à avancer</span></h2>
+        <p class="modele__lead">Le partage de revenus est fixé ensemble, avant de commencer. Pas de vente, pas de rémunération.</p>
+      </header>
+
+      <ol class="steps">
+        <li class="step reveal">
+          <span class="step__num">I</span>
+          <h3 class="step__title">Tu n'avances rien</h3>
+          <p class="step__text">Pas de frais d'installation, pas d'abonnement. Je prends en charge le travail dès le départ.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step__num">II</span>
+          <h3 class="step__title">On fixe le partage</h3>
+          <p class="step__text">Le pourcentage est défini ensemble, noir sur blanc, selon ton offre et ton audience.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step__num">III</span>
+          <h3 class="step__title">Je suis payé sur tes ventes</h3>
+          <p class="step__text">Mes intérêts sont alignés sur les tiens : je gagne seulement quand tu gagnes.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <header class="section-head reveal">
+        <p class="eyebrow">Questions</p>
+        <h2 class="display display--md" id="faq-title">Avant de commencer</h2>
+      </header>
+
+      <div class="faq__list">
+        <details class="qa reveal">
+          <summary class="qa__q"><span>Combien ça coûte ?</span><i aria-hidden="true"></i></summary>
+          <div class="qa__a"><p>Rien à avancer. Je suis rémunéré par un pourcentage des ventes générées par ton offre, fixé ensemble avant de commencer. S'il n'y a pas de vente, il n'y a pas de rémunération.</p></div>
+        </details>
+        <details class="qa reveal">
+          <summary class="qa__q"><span>Combien d'abonnés faut-il ?</span><i aria-hidden="true"></i></summary>
+          <div class="qa__a"><p>Il n'y a pas de seuil fixe. Ce qui compte, c'est une audience engagée autour d'un sujet précis. L'analyse de ton compte sert justement à vérifier si le potentiel est là avant de se lancer.</p></div>
+        </details>
+        <details class="qa reveal">
+          <summary class="qa__q"><span>Combien de temps ça prend ?</span><i aria-hidden="true"></i></summary>
+          <div class="qa__a"><p>Ça dépend du format de l'offre et de ta disponibilité pour tourner les contenus de lancement. Après l'analyse de ton compte, on établit ensemble un calendrier précis, étape par étape.</p></div>
+        </details>
+        <details class="qa reveal">
+          <summary class="qa__q"><span>Est-ce que je garde mon contenu ?</span><i aria-hidden="true"></i></summary>
+          <div class="qa__a"><p>Oui. Ton compte, tes vidéos, ta communauté et ton offre t'appartiennent. Je construis et je fais tourner le système, mais tout reste à ton nom.</p></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ============ CONTACT ============ -->
+    <section class="contact" id="contact" aria-labelledby="contact-title">
+      <header class="section-head reveal">
+        <p class="eyebrow">Réservation</p>
+        <h2 class="display display--md" id="contact-title">Analyser mon compte</h2>
+        <p class="contact__lead">Laisse-moi ton compte TikTok : je regarde ton audience et je reviens vers toi avec une première piste d'offre.</p>
+      </header>
+
+      <!-- Formulaire compatible Netlify Forms. Sur Vercel : renseigner data-endpoint (ex. Formspree), voir README. -->
+      <form class="form reveal" id="contactForm" name="contact" method="POST"
+            data-netlify="true" netlify-honeypot="bot-field" data-endpoint="" novalidate>
+        <input type="hidden" name="form-name" value="contact" />
+        <p class="form__hp" aria-hidden="true"><label>Ne pas remplir <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+
+        <div class="field">
+          <input class="field__input" id="f-prenom" name="prenom" type="text" autocomplete="given-name" placeholder=" " required />
+          <label class="field__label" for="f-prenom">Prénom</label>
+        </div>
+        <div class="field">
+          <input class="field__input" id="f-tiktok" name="tiktok" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder=" " required pattern="@?[A-Za-z0-9._]{2,24}" />
+          <label class="field__label" for="f-tiktok">Compte TikTok <em>@toncompte</em></label>
+        </div>
+        <div class="field">
+          <input class="field__input" id="f-email" name="email" type="email" autocomplete="email" placeholder=" " required />
+          <label class="field__label" for="f-email">E-mail</label>
+        </div>
+
+        <button class="btn btn--gold btn--block" type="submit">Analyser mon compte</button>
+        <p class="form__status" id="formStatus" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="footer">
+    <div class="footer__grid reveal">
+      <div class="footer__col">
+        <p class="eyebrow">Elio</p>
+        <p>Growth operator<br />pour créateurs TikTok</p>
+      </div>
+      <a href="#top" class="footer__brand">Elio</a>
+      <div class="footer__col footer__col--right">
+        <p class="eyebrow">Contact</p>
+        <p><a href="#contact">Analyser mon compte</a><br /><a href="#faq">Questions fréquentes</a></p>
+      </div>
+    </div>
+    <p class="footer__legal">© <span id="year">2026</span> Elio · Rémunéré uniquement sur les ventes</p>
+  </footer>
+
+  <!-- ============ BARRE FIXE ============ -->
+  <div class="bar" id="bar">
+    <span class="bar__side">Growth operator · TikTok</span>
+    <a href="#contact" class="btn btn--gold btn--sm">Analyser mon compte</a>
+    <span class="bar__side bar__side--right">0 € à avancer</span>
+  </div>
+
+  <script src="js/scene.js" defer></script>
+  <script src="js/frames.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>
