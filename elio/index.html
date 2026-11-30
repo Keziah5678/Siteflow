@@ -48,11 +48,12 @@
 
   <main id="top">
     <!-- ============ HERO CINÉMATIQUE (≈500vh) ============
-         data-hero-source="procedural"  → décor généré en canvas (scene.js)
+         data-hero-source="3d"          → scène 3D WebGL (scene3d.js), repli 2D automatique
+         data-hero-source="procedural"  → décor 2D généré en canvas (scene.js)
          data-hero-source="frames"      → séquence d'images extraite d'une vidéo (frames.js)
          Voir README.md, section « Remplacer le décor par ta vidéo ». -->
     <section class="hero" id="hero"
-             data-hero-source="procedural"
+             data-hero-source="3d"
              data-frames-path="frames/frame_{i}.webp"
              data-frames-count="0"
              data-frames-pad="4">
@@ -180,7 +181,7 @@
           </ul>
         </div>
 
-        <p class="carte__note reveal">Tout est inclus. Aucun frais fixe : je suis rémunéré par un pourcentage de tes ventes.</p>
+        <p class="carte__note reveal">Tout est inclus. Aucun frais fixe : nous sommes rémunérés par un pourcentage de tes ventes.</p>
       </div>
     </section>
 
@@ -197,7 +198,7 @@
         <li class="step reveal">
           <span class="step__num">I</span>
           <h3 class="step__title">Tu n'avances rien</h3>
-          <p class="step__text">Pas de frais d'installation, pas d'abonnement. Je prends en charge le travail dès le départ.</p>
+          <p class="step__text">Pas de frais d'installation, pas d'abonnement. Nous prenons en charge le travail dès le départ.</p>
         </li>
         <li class="step reveal">
           <span class="step__num">II</span>
@@ -206,8 +207,8 @@
         </li>
         <li class="step reveal">
           <span class="step__num">III</span>
-          <h3 class="step__title">Je suis payé sur tes ventes</h3>
-          <p class="step__text">Mes intérêts sont alignés sur les tiens : je gagne seulement quand tu gagnes.</p>
+          <h3 class="step__title">Nous sommes payés sur tes ventes</h3>
+          <p class="step__text">Nos intérêts sont alignés sur les tiens : nous gagnons seulement quand tu gagnes.</p>
         </li>
       </ol>
     </section>
@@ -222,7 +223,7 @@
       <div class="faq__list">
         <details class="qa reveal">
           <summary class="qa__q"><span>Combien ça coûte ?</span><i aria-hidden="true"></i></summary>
-          <div class="qa__a"><p>Rien à avancer. Je suis rémunéré par un pourcentage des ventes générées par ton offre, fixé ensemble avant de commencer. S'il n'y a pas de vente, il n'y a pas de rémunération.</p></div>
+          <div class="qa__a"><p>Rien à avancer. Nous sommes rémunérés par un pourcentage des ventes générées par ton offre, fixé ensemble avant de commencer. S'il n'y a pas de vente, il n'y a pas de rémunération.</p></div>
         </details>
         <details class="qa reveal">
           <summary class="qa__q"><span>Combien d'abonnés faut-il ?</span><i aria-hidden="true"></i></summary>
@@ -234,7 +235,7 @@
         </details>
         <details class="qa reveal">
           <summary class="qa__q"><span>Est-ce que je garde mon contenu ?</span><i aria-hidden="true"></i></summary>
-          <div class="qa__a"><p>Oui. Ton compte, tes vidéos, ta communauté et ton offre t'appartiennent. Je construis et je fais tourner le système, mais tout reste à ton nom.</p></div>
+          <div class="qa__a"><p>Oui. Ton compte, tes vidéos, ta communauté et ton offre t'appartiennent. Nous construisons et faisons tourner le système, mais tout reste à ton nom.</p></div>
         </details>
       </div>
     </section>
@@ -244,7 +245,7 @@
       <header class="section-head reveal">
         <p class="eyebrow">Réservation</p>
         <h2 class="display display--md" id="contact-title">Analyser mon compte</h2>
-        <p class="contact__lead">Laisse-moi ton compte TikTok : je regarde ton audience et je reviens vers toi avec une première piste d'offre.</p>
+        <p class="contact__lead">Laisse-nous ton compte TikTok : nous regardons ton audience et nous revenons vers toi avec une première piste d'offre.</p>
       </header>
 
       <!-- Formulaire compatible Netlify Forms. Sur Vercel : renseigner data-endpoint (ex. Formspree), voir README. -->
@@ -295,8 +296,12 @@
     <span class="bar__side bar__side--right">0 € à avancer</span>
   </div>
 
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
   <script src="js/scene.js" defer></script>
   <script src="js/frames.js" defer></script>
   <script src="js/main.js" defer></script>
+  <script type="module" src="js/scene3d.js"></script>
 </body>
 </html>

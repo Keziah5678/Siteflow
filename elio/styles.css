@@ -290,7 +290,7 @@ h1, h2, h3, h4, p { margin: 0; }
   text-align: center; padding: 0 var(--gutter);
 }
 .scene--final { padding-bottom: 16vh; }
-.scene--final .eyebrow { margin-bottom: 22px; text-shadow: 0 1px 14px rgba(0,0,0,.8); }
+.scene--final .eyebrow { margin-bottom: 22px; color: var(--ink); text-shadow: 0 1px 14px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.6); }
 .scene--final .btn { margin-top: clamp(26px, 4vh, 44px); background: rgba(7,7,10,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 
 .hero__scroll {

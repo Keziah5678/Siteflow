@@ -22,8 +22,9 @@
   var canvas = document.getElementById("heroCanvas");
   var scrollHint = hero && hero.querySelector(".hero__scroll");
   var renderer = null;
+  var isSmall = window.innerWidth < 720;
 
-  if (hero && canvas) {
+  function initRenderer() {
     var src = hero.getAttribute("data-hero-source");
     var fCount = parseInt(hero.getAttribute("data-frames-count"), 10) || 0;
     if (src === "frames" && fCount > 0 && window.ElioFrames) {
@@ -32,10 +33,32 @@
         count: fCount,
         pad: parseInt(hero.getAttribute("data-frames-pad"), 10) || 0
       });
-    } else if (window.ElioScene) {
-      var small = window.innerWidth < 720;
-      renderer = window.ElioScene(canvas, { particles: small ? 360 : 680 });
+    } else if (src === "3d") {
+      // Scène 3D (module js/scene3d.js). Repli sur le décor 2D si WebGL
+      // est indisponible ou si le module ne se charge pas.
+      var use3D = function (create) {
+        if (renderer) return;
+        try {
+          renderer = create({ container: hero.querySelector(".hero__sticky"), small: isSmall });
+          canvas.style.display = "none";
+        } catch (err) { renderer = null; use2D(); return; }
+        sizeCanvas(true); needsDraw = true;
+      };
+      if (window.ElioScene3D) use3D(window.ElioScene3D);
+      else {
+        window.addEventListener("elio:3d", function (e) { use3D(e.detail); });
+        setTimeout(function () { if (!renderer) use2D(); }, 8000);
+      }
+    } else {
+      use2D();
     }
+  }
+
+  function use2D() {
+    if (renderer || !window.ElioScene) return;
+    canvas.style.display = "";
+    renderer = window.ElioScene(canvas, { particles: isSmall ? 360 : 680 });
+    sizeCanvas(true); needsDraw = true;
   }
 
   // Scènes (titres)
@@ -86,7 +109,7 @@
   var dprCap = window.innerWidth < 720 ? 1.5 : 1.75;
   var vw = 0, vh = 0, dpr = 1;
   function sizeCanvas(force) {
-    var r = canvas.getBoundingClientRect();
+    var r = hero.querySelector(".hero__sticky").getBoundingClientRect();
     var w = Math.round(r.width), h = Math.round(r.height);
     var d = Math.min(window.devicePixelRatio || 1, dprCap);
     if (!force && w === vw && h === vh && d === dpr) return;
@@ -128,7 +151,7 @@
         needsDraw = false;
       }
       // qualité adaptative : si on tient mal 60 fps, on baisse la résolution
-      if (renderer && renderer.animated && sampled < 240) {
+      if (renderer && renderer.animated && !renderer.selfAdaptive && sampled < 240) {
         sampled++;
         if (dt > 0.024) slowFrames++;
         if (sampled === 240 && slowFrames > 90 && dprCap > 1) { dprCap = 1; sizeCanvas(true); needsDraw = true; }
@@ -136,7 +159,8 @@
     }
   }
 
-  if (hero && canvas && renderer) {
+  if (hero && canvas) {
+    initRenderer();
     sizeCanvas(true);
     var rt;
     window.addEventListener("resize", function () {
@@ -261,7 +285,7 @@
         if (!res.ok) throw new Error(res.status);
         var name = form.elements.prenom.value.trim();
         form.reset();
-        setStatus("Merci " + name + " ! Ta demande est bien reçue : je regarde ton compte et je reviens vers toi par e-mail.", "ok");
+        setStatus("Merci " + name + " ! Ta demande est bien reçue : nous regardons ton compte et nous revenons vers toi par e-mail.", "ok");
       }).catch(function () {
         setStatus("L'envoi n'a pas abouti. Réessaie dans un instant.", "err");
       }).then(function () { btn.disabled = false; });

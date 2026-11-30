@@ -7,11 +7,13 @@ HTML / CSS / JavaScript, sans framework ni étape de build.
 elio/
   index.html             structure et contenus (FR)
   styles.css             thème : quasi-noir, blanc, accents dorés
-  js/scene.js            décor procédural du hero (Canvas 2D)
+  js/scene3d.js          scène 3D du hero (WebGL, Three.js)
+  js/scene.js            décor 2D de secours (Canvas 2D)
   js/frames.js           lecteur de séquence d'images (ta vidéo)
   js/main.js             scroll lissé, titres en fondu, apparitions, menu, FAQ, formulaire
   scripts/extract-frames.sh   découpe d'une vidéo en images avec ffmpeg
   frames/                images extraites (vide par défaut)
+  vendor/three/          Three.js r160 embarqué (licence MIT) : aucun CDN requis
   netlify.toml / vercel.json
 ```
 
@@ -33,9 +35,16 @@ python3 -m http.server 4173     # ou : npx serve .
 - Les 5 scènes de texte sont des blocs `.scene` avec `data-start` / `data-end` (en progression).
   Fondu entrant et sortant sur 5 % de scroll, avec un léger déplacement selon la position
   (centre, gauche, droite, bas).
-- Le décor procédural évolue avec le scroll : nuit étoilée, la ville s'allume (l'audience),
-  la poussière d'or forme un anneau (l'offre), puis l'aube et le soleil se lèvent derrière les crêtes.
-- Qualité adaptative : si la machine ne tient pas 60 fps, la résolution du canvas baisse automatiquement.
+- **Scène 3D** (`data-hero-source="3d"`, par défaut) : une ville au bord d'une baie, la nuit.
+  La caméra vole sur un trajet piloté par le scroll. Elle part d'un plan large sur la skyline,
+  passe au ras de l'eau quand les fenêtres s'allument (l'audience), monte vers l'anneau de
+  poussière d'or (l'offre), entre dans la grande avenue entre les tours, puis s'élève
+  au-dessus de la ville quand le soleil se lève derrière les crêtes.
+  Détails : reflets réels sur l'eau, façades et fenêtres procédurales (deux styles), couronnes
+  dorées des tours, éclairage public, trafic, balises aviation, bateaux, brume, bloom, grain.
+  Le trajet se règle dans `camPath` / `lookPath` (`js/scene3d.js`).
+- **Repli automatique** sur le décor 2D (`js/scene.js`) si WebGL est indisponible.
+- Qualité adaptative : si la machine ne tient pas 60 fps, la résolution baisse automatiquement.
 - `prefers-reduced-motion` : pas de lissage ni de mouvement ambiant, titres en simple fondu,
   apparitions sans déplacement.
 
@@ -64,7 +73,7 @@ python3 -m http.server 4173     # ou : npx serve .
 
 Les images se chargent du grossier au fin (1 image sur 16, puis 8, 4, 2, 1). Le hero est donc
 utilisable immédiatement, et il affiche toujours l'image chargée la plus proche.
-Pour revenir au décor procédural, remets `data-hero-source="procedural"`.
+Pour revenir à la scène 3D, remets `data-hero-source="3d"` (ou `"procedural"` pour le décor 2D).
 
 ## Déploiement
 
