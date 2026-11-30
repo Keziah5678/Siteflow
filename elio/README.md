@@ -90,5 +90,5 @@ Formspree, puis colle son URL dans `data-endpoint` sur `<form id="contactForm">`
 ## Modifier les contenus
 
 Tout le texte est dans `index.html` : scènes du hero, carte des services (libellé « Inclus »),
-modèle, FAQ, formulaire et footer. Les couleurs sont des variables en tête de `styles.css`
+fonctionnement, FAQ, formulaire et footer. Les couleurs sont des variables en tête de `styles.css`
 (`--gold`, `--bg`, …).
