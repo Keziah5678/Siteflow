@@ -1,0 +1,87 @@
+"""Tâches de fond de l'interface web : une file, un seul ouvrier (pas de travaux concurrents).
+
+Chaque tâche ouvre sa propre connexion SQLite. Les dernières lignes de log sont gardées
+en mémoire pour être affichées dans la page.
+"""
+
+from __future__ import annotations
+
+import logging
+import queue
+import threading
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Callable
+
+from ..config import Config
+from ..db import DB
+from ..log import NIVEAUX, get_logger
+
+log = get_logger("web")
+
+
+class _MemoryHandler(logging.Handler):
+    def __init__(self, size: int = 300):
+        super().__init__(level=logging.INFO)
+        self.lines: deque[str] = deque(maxlen=size)
+        self.setFormatter(logging.Formatter("%(asctime)s  %(message)s", "%H:%M:%S"))
+
+    def emit(self, record: logging.LogRecord) -> None:
+        prefix = "" if record.levelno == logging.INFO else NIVEAUX.get(record.levelname, record.levelname) + " · "
+        self.lines.append(prefix + self.format(record))
+
+
+@dataclass
+class Job:
+    key: str        # sert à dédoublonner : une même tâche n'est pas mise deux fois en file
+    label: str
+    fn: Callable[[Config, DB], object]
+
+
+@dataclass
+class JobRunner:
+    cfg: Config
+    q: "queue.Queue[Job]" = field(default_factory=queue.Queue)
+    pending: list[str] = field(default_factory=list)
+    current: str | None = None
+    memory: _MemoryHandler = field(default_factory=_MemoryHandler)
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def start(self) -> None:
+        logging.getLogger("clipper").addHandler(self.memory)
+        threading.Thread(target=self._loop, daemon=True, name="clipper-ouvrier").start()
+
+    def submit(self, key: str, label: str, fn: Callable[[Config, DB], object]) -> bool:
+        with self._lock:
+            if key in self.pending:
+                return False
+            self.pending.append(key)
+        self.q.put(Job(key, label, fn))
+        return True
+
+    def state(self) -> dict:
+        with self._lock:
+            return {"current": self.current, "pending": len(self.pending) - (1 if self.current else 0),
+                    "logs": list(self.memory.lines)[-60:]}
+
+    def busy_with(self, key: str) -> bool:
+        with self._lock:
+            return key in self.pending
+
+    def _loop(self) -> None:
+        while True:
+            job = self.q.get()
+            with self._lock:
+                self.current = job.label
+            db = DB(self.cfg.db_path)
+            try:
+                job.fn(self.cfg, db)
+            except Exception as exc:  # noqa: BLE001 — l'ouvrier ne doit jamais mourir
+                log.error("%s : échec (%s)", job.label, exc)
+                log.debug("Détail", exc_info=True)
+            finally:
+                db.conn.close()
+                with self._lock:
+                    self.current = None
+                    if job.key in self.pending:
+                        self.pending.remove(job.key)

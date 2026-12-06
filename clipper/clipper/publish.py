@@ -1,0 +1,197 @@
+"""Publication : file des clips validés → upload en privé avec date de publication programmée.
+
+Rien ne part en public directement : la vidéo est envoyée en « privé » avec une date
+publishAt ; c'est YouTube qui la rend publique à l'heure prévue.
+Quand le quota du jour ne suffit plus, on s'arrête : les clips restent dans la file
+et partiront au prochain `clipper publish`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable
+from zoneinfo import ZoneInfo
+
+from . import quota
+from .config import Config
+from .db import DB, now
+from .log import get_logger
+from .youtube import QuotaExceeded, YouTube
+
+log = get_logger("publication")
+
+DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+# --- Créneaux de publication ------------------------------------------------------
+
+def next_slot(cfg: Config, after: datetime) -> datetime:
+    """Premier créneau (jours + heures de config.yaml) strictement après `after`. Renvoie de l'UTC."""
+    tz = ZoneInfo(cfg.get("publish.timezone", "Europe/Paris"))
+    slots = sorted(cfg.get("publish.slots", ["18:00"]))
+    days = {d.lower()[:3] for d in cfg.get("publish.days", DAYS)}
+    local = after.astimezone(tz)
+    for offset in range(0, 15):
+        day = (local + timedelta(days=offset)).date()
+        if DAYS[day.weekday()] not in days:
+            continue
+        for slot in slots:
+            hh, mm = (int(x) for x in slot.split(":"))
+            candidate = datetime(day.year, day.month, day.day, hh, mm, tzinfo=tz)
+            if candidate > local:
+                return candidate.astimezone(timezone.utc)
+    raise ValueError("Aucun créneau de publication valide dans config.yaml (publish.days / publish.slots)")
+
+
+def schedule_base(cfg: Config, db: DB, at: datetime) -> datetime:
+    """On programme après le dernier clip déjà programmé, et au moins `min_lead_hours` dans le futur."""
+    lead = at + timedelta(hours=float(cfg.get("publish.min_lead_hours", 2)))
+    row = db.conn.execute(
+        "SELECT MAX(publish_at) FROM clips WHERE status IN ('programme', 'upload_en_cours')"
+    ).fetchone()[0]
+    if row:
+        last = datetime.fromisoformat(row)
+        return max(lead, last)
+    return lead
+
+
+# --- Corps de la requête -----------------------------------------------------------
+
+def _clean(text: str) -> str:
+    return re.sub(r"[<>]", "", text or "").strip()  # YouTube refuse < et >
+
+
+def build_body(cfg: Config, clip, publish_at: datetime) -> dict:
+    tags = json.loads(clip["tags_json"] or "[]")
+    lang = cfg.get("transcription.language", "fr")
+    snippet = {
+        "title": _clean(clip["title"])[:100],
+        "description": _clean(clip["description"])[:5000],
+        "tags": tags,
+        "categoryId": str(cfg.get("publish.category_id", "27")),
+    }
+    if lang and lang != "auto":
+        snippet["defaultLanguage"] = lang
+        snippet["defaultAudioLanguage"] = lang
+    return {
+        "snippet": snippet,
+        "status": {
+            "privacyStatus": "private",  # jamais public directement
+            "publishAt": publish_at.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+            "selfDeclaredMadeForKids": False,
+        },
+    }
+
+
+def queue(db: DB) -> list:
+    """File de publication : clips validés, dans l'ordre de validation."""
+    return db.conn.execute(
+        "SELECT * FROM clips WHERE status='valide' ORDER BY COALESCE(queued_at, updated_at), id"
+    ).fetchall()
+
+
+# --- Étapes -----------------------------------------------------------------------
+
+def recover_interrupted(cfg: Config, db: DB, yt: YouTube) -> None:
+    """Clips restés « upload_en_cours » (crash) : on vérifie sur la chaîne s'ils ont été reçus."""
+    stuck = db.clips_by_status(["upload_en_cours"])
+    if not stuck:
+        return
+    quota.spend(cfg, db, "list")
+    quota.spend(cfg, db, "list")
+    uploads = {u["title"]: u["id"] for u in yt.recent_uploads()}
+    for clip in stuck:
+        vid = uploads.get(_clean(clip["title"])[:100])
+        if vid:
+            log.info("Clip %d : retrouvé sur YouTube (%s) après interruption, pas de nouvel envoi", clip["id"], vid)
+            db.update_clip(clip["id"], status="programme", youtube_id=vid, uploaded_at=now())
+        else:
+            log.info("Clip %d : upload interrompu, remis dans la file", clip["id"])
+            db.update_clip(clip["id"], status="valide", publish_at=None)
+
+
+def finish_extras(cfg: Config, db: DB, yt: YouTube) -> None:
+    """Miniature et playlist des clips déjà envoyés (rattrapage après interruption ou quota)."""
+    playlist = cfg.get("publish.playlist_id")
+    for clip in db.clips_by_status(["programme"]):
+        if not clip["thumb_done"] and clip["thumb_path"] and quota.can_spend(cfg, db, quota.cost(cfg, "thumbnail")):
+            try:
+                quota.spend(cfg, db, "thumbnail", clip["id"])
+                yt.set_thumbnail(clip["youtube_id"], Path(clip["thumb_path"]))
+                db.update_clip(clip["id"], thumb_done=1)
+            except QuotaExceeded:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                # Cas fréquent : chaîne non vérifiée (miniatures personnalisées interdites).
+                log.warning("Clip %d : miniature refusée par YouTube (%s)", clip["id"], exc)
+                db.update_clip(clip["id"], thumb_done=-1)
+        if playlist and not clip["playlist_done"] and quota.can_spend(cfg, db, quota.cost(cfg, "playlist")):
+            try:
+                quota.spend(cfg, db, "playlist", clip["id"])
+                yt.add_to_playlist(playlist, clip["youtube_id"])
+                db.update_clip(clip["id"], playlist_done=1)
+            except QuotaExceeded:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Clip %d : ajout à la playlist impossible (%s)", clip["id"], exc)
+                db.update_clip(clip["id"], playlist_done=-1)
+
+
+def publish(cfg: Config, db: DB, yt_factory: Callable[[Config], YouTube] = YouTube,
+            at: datetime | None = None, limit: int | None = None) -> int:
+    """Envoie autant de clips de la file que le quota le permet. Renvoie le nombre envoyé."""
+    at = at or datetime.now(timezone.utc)
+    pending = queue(db)
+    stuck = db.clips_by_status(["upload_en_cours"])
+    extras = [c for c in db.clips_by_status(["programme"])
+              if not c["thumb_done"] or (cfg.get("publish.playlist_id") and not c["playlist_done"])]
+    log.info(quota.summary(cfg, db, at))
+    if not pending and not stuck and not extras:
+        log.info("File de publication vide : validez des clips dans la revue")
+        return 0
+    if quota.remaining(cfg, db, at) < quota.cost(cfg, "list") * 2:
+        log.warning("Quota du jour épuisé : %d clip(s) restent dans la file, reprise demain", len(pending))
+        return 0
+
+    yt = yt_factory(cfg)
+    sent = 0
+    try:
+        recover_interrupted(cfg, db, yt)
+        finish_extras(cfg, db, yt)
+        for clip in queue(db):
+            if limit is not None and sent >= limit:
+                break
+            if not quota.can_spend(cfg, db, quota.cost_per_clip(cfg), at):
+                log.warning("Quota insuffisant pour un nouvel upload (%d unités restantes, %d nécessaires) : "
+                            "%d clip(s) attendent demain", quota.remaining(cfg, db, at),
+                            quota.cost_per_clip(cfg), len(queue(db)))
+                break
+            if not clip["clip_path"] or not Path(clip["clip_path"]).exists():
+                log.error("Clip %d : fichier vidéo absent, ignoré (relancez le traitement)", clip["id"])
+                continue
+            slot = next_slot(cfg, schedule_base(cfg, db, at))
+            body = build_body(cfg, clip, slot)
+            db.update_clip(clip["id"], status="upload_en_cours", publish_at=slot.isoformat())
+            log.info("Clip %d : envoi « %s », publication prévue le %s", clip["id"], clip["title"],
+                     slot.astimezone(ZoneInfo(cfg.get("publish.timezone", "Europe/Paris"))).strftime("%d/%m à %H:%M"))
+            quota.spend(cfg, db, "upload", clip["id"], at)
+            try:
+                video_id = yt.upload(body, Path(clip["clip_path"]))
+            except QuotaExceeded:
+                db.update_clip(clip["id"], status="valide", publish_at=None)
+                raise
+            except Exception:
+                db.update_clip(clip["id"], status="valide", publish_at=None)
+                raise
+            db.update_clip(clip["id"], status="programme", youtube_id=video_id, uploaded_at=now())
+            sent += 1
+            log.info("Clip %d : envoyé en privé (https://youtu.be/%s)", clip["id"], video_id)
+            finish_extras(cfg, db, yt)
+    except QuotaExceeded as exc:
+        quota.exhaust(cfg, db, at)
+        log.warning("YouTube signale le quota atteint (%s) : la file est conservée, reprise demain", exc)
+    log.info("%d clip(s) envoyé(s). %s", sent, quota.summary(cfg, db, at))
+    return sent

@@ -1,6 +1,5 @@
 # ============================================================================
 # Clipper — réglages. Les clés secrètes vont dans .env, jamais ici.
-# Les sections marquées « phase N » sont lues à partir de cette phase.
 # ============================================================================
 
 paths:
@@ -29,30 +28,47 @@ selection:
   chunk_minutes: 90       # au-delà, la transcription est découpée en blocs…
   chunk_overlap_minutes: 10  # …qui se recouvrent de 10 min, puis les candidats sont fusionnés
 
-clips:                    # phase 2
+clips:
   min_duration_s: 120     # 2 min : en dessous, clip rejeté (raison affichée)
   max_duration_s: 300     # 5 min : au-dessus, clip rejeté
   margin_s: 0.3           # marge avant le premier mot et après le dernier
   fade_s: 0.3             # fondu audio en entrée et en sortie
   loudness_lufs: -14      # normalisation du volume (standard YouTube)
+  crf: 18                 # qualité vidéo x264 (plus bas = meilleur et plus lourd)
+  x264_preset: medium     # vitesse d'encodage : veryfast (rapide) … slow (meilleure compression)
 
-thumbnail:                # phase 2
+titles:
+  max_chars: 60           # longueur maximale d'un titre
+  # Ajouté à la fin de chaque description. Variables : {source_title} {timecode} {url} {seconds}
+  description_footer: "Extrait de « {source_title} » (à partir de {timecode}) : {url}"
+
+thumbnail:
   frames: 10              # images candidates extraites par clip
-  font: ""                # chemin d'une police .ttf (vide = police par défaut)
-  font_size: 120
+  font: ""                # chemin d'une police .ttf/.otf (vide = Inter Display Black fournie)
+  font_size: 120          # taille de départ, réduite automatiquement si le texte est long
+  uppercase: true         # texte en majuscules
   text_color: "#FFFFFF"
-  stroke_color: "#000000"
+  stroke_color: "#000000" # contour du texte, pour la lisibilité
   stroke_width: 8
   position: bottom-left   # bottom-left | bottom-right | top-left | top-right | center
+  max_width: 0.62         # largeur max du texte (part de l'image)
+  padding: 50             # marge au bord de l'image (pixels)
 
-publish:                  # phase 3
+publish:
   timezone: Europe/Paris
-  slots: ["18:00"]        # heures de publication programmées, chaque jour
+  slots: ["18:00"]        # heures de publication programmées (plusieurs possibles : ["12:00", "18:00"])
   days: [mon, tue, wed, thu, fri, sat, sun]
-  playlist_id: ""         # playlist YouTube où ranger les clips (vide = aucune)
-  category_id: "27"       # 27 = Éducation, 22 = People & Blogs
-  daily_quota: 10000      # quota de l'API YouTube Data v3
-  upload_cost: 1600       # unités consommées par un upload
+  min_lead_hours: 2       # jamais programmé à moins de 2 h de l'envoi
+  playlist_id: ""         # playlist YouTube où ranger les clips (l'ID commence par PL ; vide = aucune)
+  category_id: "27"       # 27 = Éducation, 22 = People & Blogs, 28 = Science & Tech
+  daily_quota: 10000      # quota de l'API YouTube Data v3 (remis à zéro à minuit, heure du Pacifique)
+  upload_cost: 1600       # unités par upload
+  thumbnail_cost: 50      # unités par miniature
+  playlist_cost: 50       # unités par ajout en playlist
+  list_cost: 1            # unités par lecture (vérifications, vues)
+
+stats:
+  days: [2, 7]            # relevés à J+2 et J+7 après publication
 
 run:
   max_attempts: 3         # après 3 échecs, une vidéo est sautée (relance : clipper run --force)

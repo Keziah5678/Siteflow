@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from typing import Optional
 
 import typer
@@ -94,6 +93,10 @@ def status(video: Optional[str] = typer.Argument(None, help="Détail des clips d
                        f"  ({dur / 60:.1f} min)  {c['status']}")
             typer.echo(f"    Sujet  : {c['topic']}")
             typer.echo(f"    Raison : {c['reason']}")
+            if c["reject_reason"]:
+                typer.echo(f"    Rejeté : {c['reject_reason']}")
+            if c["title"]:
+                typer.echo(f"    Titre  : {c['title']}")
         return
 
     rows = db.videos()
@@ -109,30 +112,65 @@ def status(video: Optional[str] = typer.Argument(None, help="Détail des clips d
         typer.secho(line, fg="red" if r["error"] else None)
         if r["error"]:
             typer.secho(f"{'':<12} ↳ {r['error'][:110]}", fg="red")
+    from .quota import summary
+
     typer.echo(f"\nCoût cumulé estimé : {db.total_cost():.3f} $")
-
-
-def _later(phase: int) -> None:
-    typer.echo(f"Disponible en phase {phase}.")
-    sys.exit(0)
-
-
-@app.command()
-def review() -> None:
-    """Ouvre l'interface locale de revue des clips."""
-    _later(2)
+    typer.echo(summary(cfg, db))
+    queued = len(db.clips_by_status(["valide"]))
+    if queued:
+        typer.echo(f"File de publication : {queued} clip(s) validé(s) en attente (clipper publish)")
 
 
 @app.command()
-def publish() -> None:
-    """Programme les clips validés sur YouTube (en privé, date programmée)."""
-    _later(3)
+def review(port: int = typer.Option(8765, help="Port local de l'interface"),
+           no_browser: bool = typer.Option(False, "--no-browser", help="Ne pas ouvrir le navigateur")) -> None:
+    """Ouvre l'interface web locale : ajout d'URL, revue des clips, publication, résultats."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from .web.app import create_app
+
+    cfg, _db = _ctx()
+    url = f"http://127.0.0.1:{port}"
+    log.info("Interface Clipper sur %s (Ctrl+C pour arrêter)", url)
+    if not no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    uvicorn.run(create_app(cfg), host="127.0.0.1", port=port, log_level="warning")
 
 
 @app.command()
-def stats() -> None:
-    """Vues et durée moyenne de visionnage à 2 et 7 jours, export CSV."""
-    _later(4)
+def publish(limit: Optional[int] = typer.Option(None, help="Nombre maximum de clips à envoyer")) -> None:
+    """Envoie les clips validés sur YouTube, en privé avec date programmée, dans la limite du quota."""
+    from .publish import publish as do_publish
+
+    cfg, db = _ctx()
+    try:
+        do_publish(cfg, db, limit=limit)
+    except ConfigError as exc:
+        _fail(exc)
+
+
+@app.command()
+def stats(csv_path: Optional[str] = typer.Option(None, "--csv", help="Chemin du CSV (défaut : data/stats.csv)")) -> None:
+    """Relève vues et durée moyenne à 2 et 7 jours, puis exporte le CSV."""
+    from pathlib import Path
+
+    from .stats import export_csv, update
+
+    cfg, db = _ctx()
+    try:
+        update(cfg, db)
+    except ConfigError as exc:
+        _fail(exc)
+    path = export_csv(db, Path(csv_path) if csv_path else cfg.data_dir / "stats.csv")
+    rows = db.all_stats()
+    for r in rows:
+        avg = f"{r['avg_view_s']:.0f} s" if r["avg_view_s"] is not None else "en attente"
+        typer.echo(f"J+{r['day_n']}  {r['views'] if r['views'] is not None else '—':>7} vues  {avg:>10}"
+                   f"  [{r['score']}] {r['title']}")
+    log.info("CSV exporté : %s (%d ligne(s))", path, len(rows))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Réglages · Clipper{% endblock %}
+{% block topbar %}<div class="topbar-info"><a href="/">← Retour</a></div>{% endblock %}
+
+{% block content %}
+<section class="card">
+  <h2>Clés des services</h2>
+  <p class="hint">Les clés sont enregistrées dans le fichier <code>.env</code> de votre ordinateur. Elles ne sont jamais réaffichées.</p>
+
+  <div class="setting">
+    <div>
+      <div class="name">Deepgram (transcription)</div>
+      <div class="state {{ 'ok' if keys.DEEPGRAM_API_KEY else 'missing' }}">{{ '✓ Clé enregistrée' if keys.DEEPGRAM_API_KEY else '✗ Clé manquante' }}</div>
+    </div>
+    <div>
+      <ol>
+        <li>Créez un compte sur <a href="https://console.deepgram.com" target="_blank">console.deepgram.com</a> (des crédits gratuits sont offerts).</li>
+        <li>Menu <em>API Keys</em> → <em>Create a new API key</em>, puis copiez la clé.</li>
+      </ol>
+      <form data-key="DEEPGRAM_API_KEY"><input type="password" placeholder="Collez la clé Deepgram ici" autocomplete="off"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+
+  <div class="setting">
+    <div>
+      <div class="name">Anthropic (choix des clips et titres)</div>
+      <div class="state {{ 'ok' if keys.ANTHROPIC_API_KEY else 'missing' }}">{{ '✓ Clé enregistrée' if keys.ANTHROPIC_API_KEY else ('Connexion « ant auth login » utilisée si elle existe' if ant_login else '✗ Clé manquante') }}</div>
+    </div>
+    <div>
+      <ol>
+        <li>Connectez-vous sur <a href="https://platform.claude.com" target="_blank">platform.claude.com</a>.</li>
+        <li>Menu <em>API Keys</em> → <em>Create Key</em>, puis copiez la clé (elle commence par <code>sk-ant-</code>).</li>
+      </ol>
+      <form data-key="ANTHROPIC_API_KEY"><input type="password" placeholder="Collez la clé Anthropic ici" autocomplete="off"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Chaîne YouTube</h2>
+  <div class="setting">
+    <div>
+      <div class="name">1. Fichier d'accès Google</div>
+      <div class="state {{ 'ok' if youtube_secret else 'missing' }}">{{ '✓ Fichier enregistré' if youtube_secret else '✗ Fichier manquant' }}</div>
+    </div>
+    <div>
+      <p class="hint">À faire une seule fois (10 minutes). La procédure pas à pas est dans le fichier README, section « Connecter YouTube ».</p>
+      <input type="file" id="secret-file" accept=".json,application/json">
+    </div>
+  </div>
+  <div class="setting">
+    <div>
+      <div class="name">2. Autoriser Clipper</div>
+      <div class="state {{ 'ok' if youtube_connected else 'missing' }}">{{ '✓ Chaîne connectée' if youtube_connected else '✗ Pas encore connectée' }}</div>
+    </div>
+    <div>
+      <p class="hint">Une page Google s'ouvre : choisissez la chaîne de clips, puis acceptez. Si Google affiche « application non validée », cliquez sur <em>Paramètres avancés → Accéder à Clipper</em> : c'est votre propre application.</p>
+      <button class="btn primary" id="yt-connect" {{ 'disabled' if not youtube_secret }}>{{ 'Reconnecter' if youtube_connected else 'Connecter ma chaîne' }}</button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}<script>
+document.querySelectorAll("form[data-key]").forEach((form) => {
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = form.querySelector("input");
+    try {
+      const res = await fetch("/api/settings/key", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: form.dataset.key, value: input.value }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      Clipper.toast("Clé enregistrée");
+      setTimeout(() => location.reload(), 800);
+    } catch (err) { Clipper.toast(err.message, true); }
+  });
+});
+document.getElementById("secret-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const res = await fetch("/api/settings/youtube-secret", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: await file.text() }) });
+  const data = await res.json();
+  if (!res.ok) return Clipper.toast(data.error, true);
+  Clipper.toast("Fichier enregistré");
+  setTimeout(() => location.reload(), 800);
+});
+document.getElementById("yt-connect").onclick = async () => {
+  await fetch("/api/settings/youtube-connect", { method: "POST" });
+  Clipper.toast("Une page Google va s'ouvrir dans votre navigateur…");
+};
+</script>{% endblock %}

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from . import ingest, selection, transcript
+from . import bounds, cut, ingest, selection, thumbs, titles, transcript
 from .config import Config, ConfigError
 from .db import DB, VIDEO_STEPS
 from .log import get_logger
@@ -22,6 +22,10 @@ STEPS: dict[str, tuple[str, Callable[[Config, DB, str], object]]] = {
     "ajoutee": ("téléchargement", lambda c, d, v: ingest.download(c, d, v)),
     "telechargee": ("transcription", lambda c, d, v: transcript.transcribe(c, d, v)),
     "transcrite": ("sélection", lambda c, d, v: selection.select(c, d, v)),
+    "selectionnee": ("bornes", lambda c, d, v: bounds.apply_bounds(c, d, v)),
+    "bornee": ("titres", lambda c, d, v: titles.make_titles(c, d, v)),
+    "titree": ("découpe", lambda c, d, v: cut.cut_video(c, d, v)),
+    "decoupee": ("miniatures", lambda c, d, v: thumbs.thumbs_video(c, d, v)),
 }
 FINAL_STATUS = VIDEO_STEPS[-1]
 

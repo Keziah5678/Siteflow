@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block topbar %}
+  <div class="topbar-info">
+    <span>Coût cumulé : <strong>{{ "%.2f"|format(total_cost) }} $</strong></span>
+    <span>Quota YouTube : <strong>{{ uploads_left }}</strong> upload(s) possible(s) aujourd'hui</span>
+  </div>
+{% endblock %}
+
+{% block content %}
+<section class="card add-card">
+  <h2>1. Ajouter une vidéo</h2>
+  <p class="hint">Collez l'adresse d'une vidéo, d'une playlist ou d'une chaîne YouTube. Clipper télécharge, transcrit et propose des clips tout seul.</p>
+  <form id="add-form" class="add-form">
+    <input id="add-url" type="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off">
+    <button class="btn primary" type="submit">Ajouter et traiter</button>
+  </form>
+  <div id="activity" class="activity" hidden>
+    <div class="activity-head"><span class="spinner"></span> <span id="activity-label"></span></div>
+    <pre id="activity-logs"></pre>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>2. Revoir les clips</h2>
+    <button class="btn" id="run-btn" title="Relance le traitement des vidéos en attente">Relancer le traitement</button>
+  </div>
+  {% if not videos %}
+    <p class="empty">Aucune vidéo pour l'instant. Collez une URL ci-dessus.</p>
+  {% else %}
+  <table class="videos">
+    <thead><tr><th>Vidéo</th><th>Étape</th><th>Durée</th><th>Clips</th><th>Coût</th><th></th></tr></thead>
+    <tbody>
+    {% for v in videos %}
+      <tr class="{{ 'has-error' if v.error }}">
+        <td class="title-cell">
+          {% if v.status == 'en_revue' %}<a href="/video/{{ v.id }}">{{ v.title }}</a>{% else %}{{ v.title }}{% endif %}
+          {% if v.error %}<div class="error-line">⚠ {{ v.error }}</div>{% endif %}
+        </td>
+        <td><span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span></td>
+        <td>{{ v.duration|ts }}</td>
+        <td>{% if v.n_total %}{{ v.n_valid }} validé(s) / {{ v.n_total }}{% if v.n_candidates %} · <strong>{{ v.n_candidates }} à décider</strong>{% endif %}{% else %}—{% endif %}</td>
+        <td>{{ "%.2f"|format(v.cost) }} $</td>
+        <td class="actions">
+          {% if v.status == 'en_revue' %}<a class="btn small primary" href="/video/{{ v.id }}">Revoir</a>{% endif %}
+          {% if v.error %}<button class="btn small" data-retry="{{ v.id }}">Réessayer</button>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>3. Publier sur YouTube</h2>
+    <button class="btn primary" id="publish-btn" {{ 'disabled' if not queue }}>Envoyer la file ({{ queue|length }})</button>
+  </div>
+  <div class="quota">
+    <div class="quota-bar"><div style="width: {{ (100 * quota_left / quota_max)|round|int }}%"></div></div>
+    <span>{{ quota_left }} / {{ quota_max }} unités restantes aujourd'hui · un clip en consomme {{ quota_per_clip }} · remise à zéro vers 9 h</span>
+  </div>
+  <p class="hint">Les clips partent en <strong>privé</strong> avec une date de publication programmée : YouTube les rend publics tout seul à l'heure prévue. Si le quota est atteint, la file attend le lendemain.</p>
+  <div class="two-cols">
+    <div>
+      <h3>En file d'attente</h3>
+      {% for c in queue %}<div class="row-item"><span class="score">{{ c.score }}</span> {{ c.title }}</div>
+      {% else %}<p class="empty">Validez des clips pour remplir la file.</p>{% endfor %}
+    </div>
+    <div>
+      <h3>Programmés</h3>
+      {% for c in scheduled %}
+        <div class="row-item"><span class="date">{{ c.publish_at }}</span>
+          {% if c.youtube_id %}<a href="https://studio.youtube.com/video/{{ c.youtube_id }}/edit" target="_blank">{{ c.title }}</a>{% else %}{{ c.title }} (envoi…){% endif %}</div>
+      {% else %}<p class="empty">Rien de programmé.</p>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>4. Résultats</h2>
+    <div>
+      <button class="btn" id="stats-btn">Mettre à jour</button>
+      <a class="btn" href="/stats.csv">Télécharger le CSV</a>
+    </div>
+  </div>
+  <p class="hint">Vues et durée moyenne de visionnage 2 jours et 7 jours après publication.</p>
+  {% if stats %}
+  <table class="videos">
+    <thead><tr><th>Titre</th><th>Note</th><th>Jours</th><th>Vues</th><th>Durée moyenne</th><th>% regardé</th></tr></thead>
+    <tbody>
+    {% for s in stats %}
+      <tr><td>{{ s.title }}</td><td>{{ s.score }}</td><td>J+{{ s.day_n }}</td><td>{{ s.views if s.views is not none else '—' }}</td>
+        <td>{{ (s.avg_view_s|dur) if s.avg_view_s is not none else 'en attente' }}</td>
+        <td>{{ ('%.0f %%'|format(s.avg_view_pct)) if s.avg_view_pct is not none else '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">Les premiers chiffres arrivent 2 jours après la première publication.</p>{% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}<script>Clipper.initIndex();</script>{% endblock %}

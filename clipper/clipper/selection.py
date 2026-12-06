@@ -8,15 +8,13 @@ se recouvrent, puis les candidats sont fusionnés (chevauchement < 20 %).
 
 from __future__ import annotations
 
-import hashlib
 import json
-import re
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
+from . import llm
 from .config import Config
 from .db import DB
+from .llm import ClaudeResult, Caller, extract_json, load_prompt, render  # noqa: F401 (réexport)
 from .log import get_logger
 from .transcript import Sentence, build_sentences, fmt_ts, load_words
 
@@ -45,36 +43,6 @@ CANDIDATES_SCHEMA: dict[str, Any] = {
     "required": ["candidates"],
     "additionalProperties": False,
 }
-
-
-@dataclass
-class ClaudeResult:
-    text: str
-    model: str
-    input_tokens: int
-    output_tokens: int
-
-
-# Signature d'une fonction d'appel à Claude : (cfg, system, user, schema) -> ClaudeResult.
-# Remplaçable dans les tests.
-Caller = Callable[[Config, str, str, dict], ClaudeResult]
-
-
-# --- Prompts -------------------------------------------------------------------
-
-def load_prompt(cfg: Config, name: str) -> tuple[str, str]:
-    """Lit prompts/<name>.md et renvoie (système, gabarit utilisateur)."""
-    text = (cfg.prompts_dir / f"{name}.md").read_text(encoding="utf-8")
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.S).strip()
-    if "===SYSTEM_END===" not in text:
-        return "", text
-    system, user = text.split("===SYSTEM_END===", 1)
-    return system.strip(), user.strip()
-
-
-def render(template: str, values: dict[str, Any]) -> str:
-    """Remplace les {{variables}}. Une variable inconnue reste telle quelle (visible au débogage)."""
-    return re.sub(r"\{\{(\w+)\}\}", lambda m: str(values.get(m.group(1), m.group(0))), template)
 
 
 def format_transcript(sentences: list[Sentence]) -> str:
@@ -116,21 +84,6 @@ def chunk_ranges(sentences: list[Sentence], max_s: float, overlap_s: float) -> l
 
 
 # --- Parsing et validation de la réponse ----------------------------------------
-
-def extract_json(text: str) -> Any:
-    """Tolère les blocs ```json``` ou du texte autour de l'objet JSON."""
-    text = text.strip()
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.S)
-    if fence:
-        text = fence.group(1).strip()
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        start, end = text.find("{"), text.rfind("}")
-        if start == -1 or end <= start:
-            raise ValueError("Réponse de Claude sans JSON exploitable")
-        return json.loads(text[start:end + 1])
-
 
 def parse_candidates(text: str, sentences: list[Sentence],
                      allowed: tuple[int, int] | None = None) -> tuple[list[dict], list[str]]:
@@ -190,46 +143,9 @@ def merge_candidates(cands: list[dict], max_overlap: float, max_clips: int) -> l
     return kept
 
 
-# --- Appel à Claude -------------------------------------------------------------
-
-def call_claude(cfg: Config, system: str, user: str, schema: dict) -> ClaudeResult:
-    import anthropic
-
-    # Sans ANTHROPIC_API_KEY, le client utilise la connexion `ant auth login` si elle existe.
-    client = anthropic.Anthropic()
-    # Streaming : évite les délais d'attente HTTP sur les longues réponses.
-    # Repli côté serveur : si le modèle décline, l'API rejoue la requête sur un autre modèle.
-    with client.beta.messages.stream(
-        model=cfg.get("claude.model", "claude-opus-5-5"),
-        max_tokens=int(cfg.get("claude.max_tokens", 32000)),
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        output_config={
-            "effort": cfg.get("claude.effort", "high"),
-            "format": {"type": "json_schema", "schema": schema},
-        },
-        system=system,
-        messages=[{"role": "user", "content": user}],
-    ) as stream:
-        msg = stream.get_final_message()
-    if msg.stop_reason == "refusal":
-        raise RuntimeError("Claude a refusé la requête")
-    if msg.stop_reason == "max_tokens":
-        raise RuntimeError("Réponse de Claude tronquée (augmente claude.max_tokens)")
-    text = "".join(b.text for b in msg.content if b.type == "text")
-    return ClaudeResult(text, msg.model, msg.usage.input_tokens, msg.usage.output_tokens)
-
-
-def claude_cost(cfg: Config, res: ClaudeResult) -> float:
-    prices = cfg.get(f"pricing.anthropic.{res.model}") or cfg.get(
-        f"pricing.anthropic.{cfg.get('claude.model')}") or {"input": 0, "output": 0}
-    return (res.input_tokens * prices["input"] + res.output_tokens * prices["output"]) / 1_000_000
-
-
 # --- Étape complète ---------------------------------------------------------------
 
 def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> list[dict]:
-    caller = caller or call_claude
     row = db.video(video_id)
     meta = json.loads(row["meta_json"] or "{}")
     sentences = build_sentences(load_words(db, video_id))
@@ -242,7 +158,6 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
     log.info("[%s] Sélection : %d phrases, %d bloc(s)", video_id, len(sentences), len(ranges))
 
     all_cands: list[dict] = []
-    cache_dir = cfg.subdir("selections")
     for n, (a, b) in enumerate(ranges, 1):
         part = sentences[a:b + 1]
         chunk_note = "" if len(ranges) == 1 else (
@@ -261,24 +176,8 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
             "min_duration": cfg.get("clips.min_duration_s", 120) // 60,
             "max_duration": cfg.get("clips.max_duration_s", 300) // 60,
         })
-        # Cache par contenu exact du prompt : une reprise après crash ne repaie pas un bloc déjà traité.
-        key = hashlib.sha256((cfg.get("claude.model", "") + sys_txt + user).encode()).hexdigest()[:16]
-        cache = cache_dir / f"{video_id}.bloc{n}.{key}.json"
-        if cache.exists():
-            text = json.loads(cache.read_text(encoding="utf-8"))["text"]
-            log.info("[%s] Bloc %d/%d : réponse en cache", video_id, n, len(ranges))
-        else:
-            log.info("[%s] Bloc %d/%d : appel à Claude (%s)…", video_id, n, len(ranges),
-                     cfg.get("claude.model"))
-            res = caller(cfg, sys_txt, user, CANDIDATES_SCHEMA)
-            text = res.text
-            cost = claude_cost(cfg, res)
-            db.add_cost(video_id, "anthropic", "selection", cost,
-                        {"model": res.model, "in": res.input_tokens, "out": res.output_tokens})
-            cache.write_text(json.dumps({"text": res.text, "model": res.model}, ensure_ascii=False),
-                             encoding="utf-8")
-            log.info("[%s] Bloc %d : %d jetons entrée, %d sortie, %.3f $", video_id, n,
-                     res.input_tokens, res.output_tokens, cost)
+        text = llm.cached_call(cfg, db, video_id, "selection", f"selection-bloc{n}",
+                               sys_txt, user, CANDIDATES_SCHEMA, caller)
         cands, errors = parse_candidates(text, sentences, (a, b))
         for e in errors:
             log.warning("[%s] Candidat écarté : %s", video_id, e)

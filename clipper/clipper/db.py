@@ -1,8 +1,12 @@
 """État persistant en SQLite.
 
 Chaque vidéo avance dans une machine d'états :
-    ajoutee -> telechargee -> transcrite -> selectionnee
-(les phases suivantes ajouteront decoupee / en_revue).
+    ajoutee -> telechargee -> transcrite -> selectionnee -> bornee -> titree
+    -> decoupee -> en_revue
+Chaque clip a son propre statut :
+    candidat -> valide -> upload_en_cours -> programme
+    candidat -> rejete (par l'utilisateur)
+    candidat -> hors_duree (rejet automatique, raison dans reject_reason)
 Une étape n'est marquée faite qu'une fois son résultat écrit : un crash
 en cours d'étape la fait simplement rejouer au prochain `clipper run`.
 """
@@ -17,7 +21,29 @@ from pathlib import Path
 from typing import Any, Iterator
 
 # Ordre des statuts d'une vidéo (pipeline).
-VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee"]
+VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee", "titree",
+               "decoupee", "en_revue"]
+
+# Colonnes ajoutées après la phase 1 (migration automatique d'une base existante).
+CLIP_COLUMNS = {
+    "titles_json": "TEXT",      # 3 propositions de titre
+    "title": "TEXT",            # titre retenu (éditable)
+    "description": "TEXT",
+    "tags_json": "TEXT",
+    "thumb_text": "TEXT",       # texte posé sur la miniature (3-4 mots)
+    "clip_path": "TEXT",
+    "cut_sig": "TEXT",          # bornes du fichier découpé : re-découpe si elles changent
+    "frames_json": "TEXT",      # images candidates pour la miniature (+ netteté, visage)
+    "thumb_frame": "INTEGER",   # index de l'image retenue
+    "thumb_path": "TEXT",
+    "thumb_sig": "TEXT",        # image + texte de la miniature générée
+    "youtube_id": "TEXT",
+    "publish_at": "TEXT",       # date de publication programmée (UTC, ISO)
+    "uploaded_at": "TEXT",
+    "queued_at": "TEXT",        # validation : ordre de la file de publication
+    "thumb_done": "INTEGER NOT NULL DEFAULT 0",   # 1 envoyée, -1 refusée par YouTube
+    "playlist_done": "INTEGER NOT NULL DEFAULT 0",
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sources (
@@ -70,6 +96,27 @@ CREATE TABLE IF NOT EXISTS clips (
     UNIQUE (video_id, start, end)
 );
 
+CREATE TABLE IF NOT EXISTS quota_usage (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    day         TEXT NOT NULL,             -- jour du quota (heure du Pacifique, remise à zéro YouTube)
+    units       INTEGER NOT NULL,
+    operation   TEXT NOT NULL,
+    clip_id     INTEGER,
+    created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stats (
+    clip_id         INTEGER NOT NULL REFERENCES clips(id),
+    day_n           INTEGER NOT NULL,      -- 2 ou 7 jours après publication
+    views           INTEGER,
+    avg_view_s      REAL,                  -- durée moyenne de visionnage (s)
+    avg_view_pct    REAL,                  -- pourcentage moyen regardé
+    title           TEXT,
+    score           INTEGER,
+    fetched_at      TEXT NOT NULL,
+    PRIMARY KEY (clip_id, day_n)
+);
+
 CREATE TABLE IF NOT EXISTS costs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     video_id    TEXT,
@@ -88,11 +135,19 @@ def now() -> str:
 
 class DB:
     def __init__(self, path: Path | str):
-        self.conn = sqlite3.connect(str(path), timeout=30)
+        self.conn = sqlite3.connect(str(path), timeout=30, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        existing = {r["name"] for r in self.conn.execute("PRAGMA table_info(clips)")}
+        with self.conn:
+            for name, decl in CLIP_COLUMNS.items():
+                if name not in existing:
+                    self.conn.execute(f"ALTER TABLE clips ADD COLUMN {name} {decl}")
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:
@@ -173,9 +228,57 @@ class DB:
                       (now(), video_id))
         return inserted
 
-    def clips(self, video_id: str) -> list[sqlite3.Row]:
+    def clips(self, video_id: str, statuses: list[str] | None = None) -> list[sqlite3.Row]:
+        sql, args = "SELECT * FROM clips WHERE video_id=?", [video_id]
+        if statuses:
+            sql += f" AND status IN ({','.join('?' * len(statuses))})"
+            args += statuses
+        return self.conn.execute(sql + " ORDER BY score DESC, start", args).fetchall()
+
+    def clip(self, clip_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM clips WHERE id=?", (clip_id,)).fetchone()
+
+    def clips_by_status(self, statuses: list[str]) -> list[sqlite3.Row]:
+        marks = ",".join("?" * len(statuses))
         return self.conn.execute(
-            "SELECT * FROM clips WHERE video_id=? ORDER BY score DESC, start", (video_id,)
+            f"SELECT * FROM clips WHERE status IN ({marks}) ORDER BY updated_at, id", statuses
+        ).fetchall()
+
+    def update_clip(self, clip_id: int, **fields: Any) -> None:
+        for key in ("titles", "tags", "frames"):
+            if key in fields:
+                fields[f"{key}_json"] = json.dumps(fields.pop(key), ensure_ascii=False)
+        fields["updated_at"] = now()
+        cols = ", ".join(f"{k}=?" for k in fields)
+        with self.tx() as c:
+            c.execute(f"UPDATE clips SET {cols} WHERE id=?", (*fields.values(), clip_id))
+
+    # --- Quota YouTube -----------------------------------------------------
+    def quota_used(self, day: str) -> int:
+        return self.conn.execute(
+            "SELECT COALESCE(SUM(units), 0) FROM quota_usage WHERE day=?", (day,)
+        ).fetchone()[0]
+
+    def add_quota(self, day: str, units: int, operation: str, clip_id: int | None = None) -> None:
+        with self.tx() as c:
+            c.execute("INSERT INTO quota_usage(day, units, operation, clip_id, created_at)"
+                      " VALUES (?,?,?,?,?)", (day, units, operation, clip_id, now()))
+
+    # --- Statistiques ------------------------------------------------------
+    def save_stat(self, clip_id: int, day_n: int, views: int | None, avg_view_s: float | None,
+                  avg_view_pct: float | None, title: str | None, score: int | None) -> None:
+        with self.tx() as c:
+            c.execute("INSERT OR REPLACE INTO stats VALUES (?,?,?,?,?,?,?,?)",
+                      (clip_id, day_n, views, avg_view_s, avg_view_pct, title, score, now()))
+
+    def stat(self, clip_id: int, day_n: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM stats WHERE clip_id=? AND day_n=?",
+                                 (clip_id, day_n)).fetchone()
+
+    def all_stats(self) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT s.*, c.video_id, c.youtube_id, c.publish_at, c.topic FROM stats s"
+            " JOIN clips c ON c.id = s.clip_id ORDER BY c.publish_at, s.day_n"
         ).fetchall()
 
     # --- Coûts -------------------------------------------------------------
