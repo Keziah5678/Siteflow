@@ -1,0 +1,66 @@
+# ============================================================================
+# Clipper — réglages. Les clés secrètes vont dans .env, jamais ici.
+# Les sections marquées « phase N » sont lues à partir de cette phase.
+# ============================================================================
+
+paths:
+  data_dir: data          # vidéos, transcriptions, clips, base SQLite, logs
+  prompts_dir: prompts    # prompts modifiables sans toucher au code
+
+ingest:
+  max_height: 1080        # résolution max téléchargée (la sortie est en 1080p)
+  min_duration_s: 600     # ignore les vidéos de moins de 10 min (Shorts, bandes-annonces)
+  cookies_from_browser:   # ex. "chrome" ou "firefox" si YouTube exige une connexion
+
+transcription:
+  provider: deepgram
+  model: nova-3
+  language: fr            # code langue, ou "auto" pour la détection automatique
+
+claude:
+  model: claude-opus-5-5  # modèle pour la sélection et les titres
+  effort: high            # low | medium | high | xhigh | max (plus haut = plus fin et plus cher)
+  max_tokens: 32000
+
+selection:
+  min_clips: 5            # nombre de candidats visé par vidéo
+  max_clips: 15
+  max_overlap: 0.2        # chevauchement max entre deux clips (part du plus court)
+  chunk_minutes: 90       # au-delà, la transcription est découpée en blocs…
+  chunk_overlap_minutes: 10  # …qui se recouvrent de 10 min, puis les candidats sont fusionnés
+
+clips:                    # phase 2
+  min_duration_s: 120     # 2 min : en dessous, clip rejeté (raison affichée)
+  max_duration_s: 300     # 5 min : au-dessus, clip rejeté
+  margin_s: 0.3           # marge avant le premier mot et après le dernier
+  fade_s: 0.3             # fondu audio en entrée et en sortie
+  loudness_lufs: -14      # normalisation du volume (standard YouTube)
+
+thumbnail:                # phase 2
+  frames: 10              # images candidates extraites par clip
+  font: ""                # chemin d'une police .ttf (vide = police par défaut)
+  font_size: 120
+  text_color: "#FFFFFF"
+  stroke_color: "#000000"
+  stroke_width: 8
+  position: bottom-left   # bottom-left | bottom-right | top-left | top-right | center
+
+publish:                  # phase 3
+  timezone: Europe/Paris
+  slots: ["18:00"]        # heures de publication programmées, chaque jour
+  days: [mon, tue, wed, thu, fri, sat, sun]
+  playlist_id: ""         # playlist YouTube où ranger les clips (vide = aucune)
+  category_id: "27"       # 27 = Éducation, 22 = People & Blogs
+  daily_quota: 10000      # quota de l'API YouTube Data v3
+  upload_cost: 1600       # unités consommées par un upload
+
+run:
+  max_attempts: 3         # après 3 échecs, une vidéo est sautée (relance : clipper run --force)
+
+# Tarifs pour le coût estimé affiché par `clipper status` (USD).
+pricing:
+  deepgram_per_minute: 0.0043   # Nova-3, audio préenregistré
+  anthropic:                    # par million de jetons
+    claude-opus-5-5:   {input: 4.00, output: 20.00}
+    claude-sonnet-5-5: {input: 2.00, output: 10.00}
+    claude-haiku-5-5:  {input: 0.10, output: 0.50}
