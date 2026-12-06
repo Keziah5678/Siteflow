@@ -5,6 +5,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
+# Deno : moteur JavaScript dont yt-dlp a besoin pour lire YouTube.
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 WORKDIR /app
 COPY pyproject.toml ./
 COPY clipper ./clipper

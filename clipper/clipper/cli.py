@@ -155,6 +155,9 @@ def serve(host: str = typer.Option("0.0.0.0", help="Adresse d'écoute"),
         _fail(ConfigError("Définissez la variable CLIPPER_PASSWORD (mot de passe de l'interface) avant de démarrer"))
     port = port or int(os.environ.get("PORT", 8000))
     log.info("Serveur Clipper sur le port %d (données : %s)", port, cfg.data_dir)
+    from .selftest import start_if_requested
+
+    start_if_requested(cfg)
     uvicorn.run(create_app(cfg), host=host, port=port, log_level="warning",
                 proxy_headers=True, forwarded_allow_ips="*")
 
