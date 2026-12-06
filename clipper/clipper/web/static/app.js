@@ -44,6 +44,32 @@ const Clipper = (() => {
         poll();
       }
     });
+    const fileInput = document.getElementById("upload-file");
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      // XMLHttpRequest plutôt que fetch : il donne la progression de l'envoi.
+      const box = document.getElementById("upload-progress");
+      const bar = box.querySelector("div"), label = box.querySelector("span");
+      box.hidden = false;
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", `/api/upload?name=${encodeURIComponent(file.name)}`);
+      xhr.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return;
+        const pct = Math.round((100 * e.loaded) / e.total);
+        bar.style.width = pct + "%";
+        label.textContent = `Envoi : ${pct} % (${(e.loaded / 1e6).toFixed(0)} / ${(e.total / 1e6).toFixed(0)} Mo)`;
+      };
+      xhr.onload = () => {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText); } catch (_) {}
+        if (xhr.status === 200) { toast("Fichier reçu : traitement lancé"); box.hidden = true; poll(); }
+        else toast(data.error || `Erreur ${xhr.status}`, true);
+        fileInput.value = "";
+      };
+      xhr.onerror = () => { toast("Envoi interrompu : vérifiez la connexion et réessayez", true); fileInput.value = ""; };
+      xhr.send(file);
+    });
     document.getElementById("run-btn").onclick = () => safe(() => api("/api/run", {}), "Traitement relancé").then(poll);
     document.getElementById("publish-btn").onclick = () => safe(() => api("/api/publish", {}), "Publication lancée").then(poll);
     document.getElementById("stats-btn").onclick = () => safe(() => api("/api/stats", {}), "Relevé lancé").then(poll);

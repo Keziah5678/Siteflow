@@ -19,7 +19,7 @@ from .log import get_logger
 
 log = get_logger("miniatures")
 
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
+ASSETS = Path(__file__).resolve().parent / "assets"
 DEFAULT_FONT = ASSETS / "fonts" / "InterDisplay-Black.otf"
 MAX_BYTES = 2 * 1024 * 1024
 W, H = 1280, 720

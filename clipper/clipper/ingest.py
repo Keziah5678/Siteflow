@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
+import secrets
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -40,10 +43,16 @@ def _ydl(cfg: Config, extra: dict[str, Any]):
 
     opts: dict[str, Any] = {"quiet": True, "no_warnings": True, "noprogress": True,
                             "logger": _YdlLogger()}
+    # Si YouTube demande une connexion (« confirm you're not a bot ») :
     browser = cfg.get("ingest.cookies_from_browser")
     if browser:
-        # Utile si YouTube demande une connexion (« confirm you're not a bot »).
-        opts["cookiesfrombrowser"] = (browser,)
+        opts["cookiesfrombrowser"] = (browser,)  # cookies du navigateur local
+    cookies = cfg.data_dir / "cookies.txt"
+    if cookies.exists():
+        opts["cookiefile"] = str(cookies)        # fichier cookies.txt déposé via la page Réglages
+    proxy = cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")
+    if proxy:
+        opts["proxy"] = proxy                    # serveur : passer par un proxy résidentiel
     opts.update(extra)
     return yt_dlp.YoutubeDL(opts)
 
@@ -141,3 +150,26 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
     )
     log.info("[%s] Téléchargée : %s (%.0f min)", video_id, path.name, (info.get("duration") or 0) / 60)
     return path
+
+
+def probe_duration(path: Path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                          "-of", "default=nw=1:nk=1", str(path)], capture_output=True, text=True)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        raise RuntimeError("Fichier vidéo illisible (ffprobe)")
+
+
+def register_file(cfg: Config, db: DB, path: Path, original_name: str) -> str:
+    """Ajoute une vidéo envoyée directement (sans YouTube). Renvoie son identifiant."""
+    duration = probe_duration(path)
+    video_id = "f" + secrets.token_hex(5)  # 11 caractères, comme un ID YouTube, préfixe f = fichier
+    final = cfg.subdir("videos") / f"{video_id}{path.suffix.lower() or '.mp4'}"
+    path.replace(final)
+    title = Path(original_name).stem.replace("_", " ").strip() or video_id
+    db.add_video(video_id, f"fichier:{original_name}", None, title, duration)
+    db.update_video(video_id, status="telechargee", file_path=str(final),
+                    meta={"title": title, "channel": "", "duration": duration, "chapters": []})
+    log.info("[%s] Fichier reçu : %s (%.0f min)", video_id, original_name, duration / 60)
+    return video_id

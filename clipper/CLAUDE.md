@@ -11,7 +11,7 @@ Projet autonome dans le dossier `clipper/` du dépôt Siteflow. Il ne partage ri
 - Python ≥ 3.11, SQLite (état), Typer (CLI), FastAPI + Jinja2 + JS vanilla (interface locale)
 - yt-dlp (téléchargement ≤ 1080p), Deepgram Nova-3 (mots horodatés + locuteurs)
 - API Anthropic, `claude-opus-5-5`, effort `high` : sélection et titres. Sorties JSON structurées, repli serveur en cas de refus (`fallbacks="default"`).
-- ffmpeg (découpe précise, loudnorm en 2 passes), OpenCV 4 (netteté + visages Haar ; **pas la v5**, qui a retiré Haar), Pillow (texte des miniatures, police Inter fournie dans `assets/fonts`)
+- ffmpeg (découpe précise, loudnorm en 2 passes), OpenCV 4 (netteté + visages Haar ; **pas la v5**, qui a retiré Haar), Pillow (texte des miniatures, police Inter fournie dans `clipper/assets/fonts`)
 - YouTube Data API v3 + Analytics API v2 via OAuth (`google-api-python-client`)
 - Clés dans `.env` (modifiables depuis la page Réglages), réglages dans `config.yaml`, prompts dans `prompts/*.md`
 
@@ -42,9 +42,19 @@ clipper add URL | run [--video ID] [--force] | publish [--limit N] | status [ID]
 - Un prompt ne vit jamais dans le code : `prompts/<nom>.md`, avec des `{{variables}}` ; ce qui précède `===SYSTEM_END===` forme le prompt système.
 - Pas de dépendance sans raison claire.
 
+## Mode serveur (Railway, `clipper serve`)
+- Activé par `CLIPPER_SERVER=1` (posé dans le Dockerfile). Données dans `CLIPPER_DATA_DIR` (`/data`, volume persistant).
+- `CLIPPER_PASSWORD` obligatoire : cookie signé HMAC valable 30 jours (`web/auth.py`, clé dans `CLIPPER_SECRET` ou `data/secret.key`). Seuls `/login`, `/healthz` et `/static/` sont publics.
+- Les clés vont dans `data/.env` et les réglages modifiés depuis l'interface dans `data/overrides.yaml`, fusionné par-dessus `config.yaml` (`config.save_override`).
+- OAuth YouTube : client Google de type **web** (`data/client_secret.json`), redirection `https://<domaine>/oauth/callback`, domaine pris dans `PUBLIC_URL`, puis `RAILWAY_PUBLIC_DOMAIN`, puis les en-têtes X-Forwarded.
+- Planificateur : `maintenance.tick` toutes les `scheduler.interval_minutes` (60 par défaut). Il lance le pipeline, la publication si `publish.auto`, les stats et le ménage du disque (`maintenance.cleanup`).
+- Contournements des blocages YouTube : envoi direct d'un fichier (`PUT /api/upload`, puis `ingest.register_file`, avec des ids `f…`), `data/cookies.txt`, `ingest.proxy` / `CLIPPER_PROXY`.
+- Un ajustement ±1 s est refusé (409) si la source a déjà été effacée par le ménage.
+
 ## Avancement
 - [x] Phase 1 : ingestion, transcription, sélection
 - [x] Phase 2 : bornes, titres, découpe, miniatures, revue web
 - [x] Phase 3 : publication programmée, quota
 - [x] Phase 4 : suivi à J+2 / J+7, export CSV
+- [x] Version en ligne (Dockerfile + railway.json ; l'étape apt/ffmpeg de l'image n'a pas pu être construite ici)
 - [ ] Validation sur une vraie vidéo par l'utilisateur (tout n'a été testé ici qu'avec Deepgram, Claude et YouTube simulés)

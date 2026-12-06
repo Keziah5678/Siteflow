@@ -9,7 +9,38 @@ Vous collez une URL. Clipper télécharge la vidéo, la transcrit et propose 5 �
 
 ---
 
-## 1. Installer (une seule fois)
+## 📱 Version en ligne (utilisable depuis un téléphone)
+
+Clipper peut tourner sur un serveur en ligne : vous l'ouvrez depuis le navigateur de votre téléphone, protégé par un mot de passe. Le serveur traite les vidéos, publie la file et relève les statistiques tout seul, toutes les heures.
+
+**Coût** : environ 5 à 10 $ par mois chez Railway, en plus de Deepgram et Claude.
+
+### Mettre en ligne (environ 10 minutes, faisable depuis le téléphone)
+1. Créez un compte sur [railway.com](https://railway.com) avec **« Login with GitHub »**.
+2. **New Project → Deploy from GitHub repo**, puis choisissez le dépôt **siteflow**.
+3. Ouvrez le service créé, puis l'onglet **Settings** :
+   - **Source → Branch** : `claude/clipper-youtube-shorts-wgse7z` ;
+   - **Source → Root Directory** : `clipper` ;
+   - **Networking → Generate Domain** : Railway vous donne une adresse du type `https://clipper-production-xxxx.up.railway.app`.
+4. Onglet **Variables → New Variable** :
+   - `CLIPPER_PASSWORD` = un mot de passe de votre choix (c'est lui qui protège votre interface).
+5. Ajoutez un disque pour garder vos données : sur le projet, faites **clic droit (ou appui long) sur le service → Attach Volume**, avec le chemin de montage **`/data`**. Sans lui, tout serait effacé à chaque redémarrage.
+6. Attendez que le déploiement passe au vert, puis ouvrez l'adresse du point 3 et connectez-vous avec votre mot de passe. Ajoutez la page à l'écran d'accueil du téléphone pour l'avoir comme une appli.
+
+Ensuite, réglez les clés dans **Réglages** (voir partie 3), puis connectez YouTube (partie 4), avec **une seule différence** : au point 5, choisissez le type **Application Web** (et non « Application de bureau »). Dans **URI de redirection autorisés**, collez l'adresse affichée dans la page Réglages de Clipper (bouton **Copier**), du type `https://…up.railway.app/oauth/callback`.
+
+### ⚠️ Si YouTube bloque le téléchargement depuis le serveur
+YouTube refuse souvent les téléchargements venant de serveurs (message « Sign in to confirm you're not a bot »). La page **Réglages → Si YouTube bloque** propose trois solutions :
+- **A. Envoyer le fichier vidéo directement** depuis l'accueil (bouton **Envoyer un fichier vidéo**). Cela marche toujours, puisque vous êtes propriétaire des vidéos : téléchargez-les depuis YouTube Studio.
+- **B. Fournir un fichier `cookies.txt`** de votre compte YouTube.
+- **C. Indiquer un proxy** résidentiel.
+
+### Ce que le serveur fait seul, chaque heure
+Il traite les vidéos en attente. Si l'option « publication automatique » est cochée dans Réglages, il envoie la file sur YouTube dans la limite du quota. Il relève les statistiques à J+2 et J+7. Enfin, il libère le disque : la vidéo source est effacée quand tous ses clips sont décidés, et un clip est effacé une fois programmé sur YouTube.
+
+---
+
+## 1. Installer sur un ordinateur (une seule fois)
 
 ### Récupérer Clipper
 Sur GitHub, ouvrez la branche du projet, puis cliquez sur **Code → Download ZIP**. Décompressez le fichier, puis ouvrez le dossier `clipper`.
@@ -116,4 +147,4 @@ Avec le message « Sign in to confirm you're not a bot », mettez `cookies_from_
 Aucun appel réseau ni payant : les services externes sont simulés. La découpe ffmpeg est testée sur une vraie vidéo générée.
 
 ---
-Police des miniatures : Inter Display Black (licence SIL OFL, voir `assets/fonts/OFL.txt`).
+Police des miniatures : Inter Display Black (licence SIL OFL, voir `clipper/assets/fonts/OFL.txt`).

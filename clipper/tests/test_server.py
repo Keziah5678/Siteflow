@@ -1,0 +1,154 @@
+"""Mode serveur : mot de passe, réglages depuis l'interface, envoi de fichier, ménage du disque."""
+
+import json
+import shutil
+import subprocess
+
+import pytest
+from fastapi.testclient import TestClient
+
+from clipper import cut, maintenance, youtube
+from clipper.config import load_config
+from clipper.web import app as webapp
+from clipper.web import auth
+
+
+@pytest.fixture
+def server(cfg, monkeypatch):
+    monkeypatch.setenv("CLIPPER_PASSWORD", "secret-test")
+    monkeypatch.setenv("CLIPPER_SERVER", "1")
+    monkeypatch.setattr(webapp.JobRunner, "submit", lambda self, *a: True)
+    return TestClient(webapp.create_app(cfg), base_url="https://testserver")
+
+
+def login(c):
+    return c.post("/login", data={"password": "secret-test"}, follow_redirects=False)
+
+
+def test_tout_est_protege_sauf_connexion_et_sante(server):
+    assert server.get("/healthz").status_code == 200
+    assert server.get("/login").status_code == 200
+    r = server.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert server.get("/api/state").status_code == 401
+    assert server.get("/media/clips/x.mp4", follow_redirects=False).status_code == 303
+    assert server.get("/settings", follow_redirects=False).status_code == 303
+
+
+def test_mauvais_mot_de_passe(server, monkeypatch):
+    monkeypatch.setattr(webapp.asyncio, "sleep", lambda s: _noop())
+    r = server.post("/login", data={"password": "faux"}, follow_redirects=False)
+    assert r.headers["location"] == "/login?e=1"
+    assert server.get("/api/state").status_code == 401
+
+
+async def _noop():
+    return None
+
+
+def test_connexion_ouvre_l_acces(server):
+    r = login(server)
+    assert r.status_code == 303 and auth.COOKIE in r.cookies
+    assert server.get("/api/state").status_code == 200
+    assert "Clés des services" in server.get("/settings").text
+
+
+def test_jeton_signe_et_expiration(tmp_path):
+    key = auth.secret_key(tmp_path)
+    tok = auth.make_token(key, now=1000)
+    assert auth.check_token(key, tok, now=2000)
+    assert not auth.check_token(key, tok, now=1000 + auth.DURATION + 1)
+    assert not auth.check_token(key, tok.replace(tok[-1], "0" if tok[-1] != "0" else "1"), now=2000)
+    assert not auth.check_token(b"autre-cle", tok, now=2000)
+
+
+def test_reglages_publication_persistants(server, cfg):
+    login(server)
+    r = server.post("/api/settings/publish", json={"slots": "12:00, 9:30", "auto": False,
+                                                    "playlist_id": "https://www.youtube.com/playlist?list=PLabcdefghij123"})
+    assert r.status_code == 200
+    assert cfg.get("publish.slots") == ["12:00", "09:30"]
+    assert cfg.get("publish.playlist_id") == "PLabcdefghij123"
+    # Relu au redémarrage depuis data/overrides.yaml
+    reloaded = load_config(cfg.root / "config.yaml")
+    assert reloaded.get("publish.auto") is False and reloaded.get("publish.slots") == ["12:00", "09:30"]
+    assert server.post("/api/settings/publish", json={"slots": "25:00"}).status_code == 400
+
+
+def test_cles_ecrites_dans_le_disque_persistant(server, cfg, monkeypatch):
+    login(server)
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    assert server.post("/api/settings/key", json={"name": "DEEPGRAM_API_KEY", "value": "dg123"}).status_code == 200
+    assert "DEEPGRAM_API_KEY=dg123" in (cfg.data_dir / ".env").read_text()
+    monkeypatch.delenv("DEEPGRAM_API_KEY")
+
+
+def test_fichier_google_de_type_web_exige(server, cfg):
+    login(server)
+    assert server.post("/api/settings/youtube-secret", json={"content": '{"installed": {}}'}).status_code == 400
+    ok = {"web": {"client_id": "id", "client_secret": "s", "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                  "token_uri": "https://oauth2.googleapis.com/token"}}
+    assert server.post("/api/settings/youtube-secret", json={"content": json.dumps(ok)}).status_code == 200
+    assert (cfg.data_dir / "client_secret.json").exists()
+    r = server.get("/oauth/start", follow_redirects=False)
+    assert r.status_code == 307
+    loc = r.headers["location"]
+    assert loc.startswith("https://accounts.google.com/o/oauth2/auth")
+    assert "redirect_uri=https%3A%2F%2Ftestserver%2Foauth%2Fcallback" in loc
+    assert "access_type=offline" in loc
+    assert (cfg.data_dir / "oauth_state.json").exists()
+
+
+def test_connexion_youtube_requise_en_mode_serveur(cfg, monkeypatch):
+    monkeypatch.setenv("CLIPPER_SERVER", "1")
+    with pytest.raises(Exception, match="Réglages"):
+        youtube._credentials(cfg)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg absent")
+def test_envoi_direct_d_un_fichier(server, cfg, db, tmp_path):
+    login(server)
+    src = tmp_path / "Mon épisode.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10",
+                    "-f", "lavfi", "-i", "sine", "-t", "3", "-c:v", "libx264", "-preset", "ultrafast",
+                    "-c:a", "aac", str(src)], check=True)
+    r = server.put("/api/upload", params={"name": src.name}, content=src.read_bytes())
+    assert r.status_code == 200, r.text
+    vid = r.json()["video_id"]
+    row = db.video(vid)
+    assert row["status"] == "telechargee" and row["title"] == "Mon épisode"
+    assert row["duration"] == pytest.approx(3, abs=0.2)
+    assert server.put("/api/upload", params={"name": "x.exe"}, content=b"x").status_code == 400
+
+
+def test_menage_du_disque(cfg, db, tmp_path):
+    src = tmp_path / "source.mkv"
+    src.write_bytes(b"x" * 100)
+    clip_file = tmp_path / "clip.mp4"
+    clip_file.write_bytes(b"y" * 50)
+    db.add_video("v", "u", None, "V", 600)
+    db.save_candidates("v", [{"start": 0, "end": 150, "topic": "a", "score": 80},
+                             {"start": 200, "end": 350, "topic": "b", "score": 70}])
+    db.update_video("v", status="en_revue", file_path=str(src))
+    a, b = sorted(db.clips("v"), key=lambda c: c["start"])
+    for c in (a, b):
+        db.update_clip(c["id"], cut_sig=cut.signature(c["start"], c["end"]), clip_path=str(clip_file))
+    # Un clip encore à décider : la source est gardée.
+    db.update_clip(a["id"], status="valide")
+    assert maintenance.cleanup(cfg, db) == 0 and src.exists()
+    # Tous décidés : la source part.
+    db.update_clip(b["id"], status="rejete")
+    assert maintenance.cleanup(cfg, db) == 100 and not src.exists()
+    # Clip envoyé (miniature faite) : son fichier part aussi.
+    db.update_clip(a["id"], status="programme", thumb_done=1)
+    assert maintenance.cleanup(cfg, db) == 50 and not clip_file.exists()
+
+
+def test_ajustement_refuse_si_source_supprimee(server, cfg, db):
+    login(server)
+    db.add_video("v", "u", None, "V", 600)
+    db.update_video("v", status="en_revue", file_path=str(cfg.data_dir / "absent.mkv"))
+    db.save_candidates("v", [{"start": 0, "end": 150, "topic": "a", "score": 80}])
+    cid = db.clips("v")[0]["id"]
+    r = server.post(f"/api/clip/{cid}/adjust", json={"which": "end", "delta": 1})
+    assert r.status_code == 409 and "supprimée" in r.json()["error"]

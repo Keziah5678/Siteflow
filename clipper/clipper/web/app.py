@@ -6,8 +6,11 @@ découpe, upload) passent par la file de tâches de fond.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import threading
+import time
 import re
 import shutil
 from datetime import datetime, timezone
@@ -15,14 +18,16 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .. import cut, ingest, pipeline, publish, quota, stats, thumbs
+from .. import cut, ingest, maintenance, pipeline, publish, quota, stats, thumbs, youtube
 from ..bounds import fmt_duration
 from ..config import Config
 from ..db import DB, now
+from ..log import get_logger
+from . import auth
 from ..transcript import fmt_ts
 from .jobs import JobRunner
 
@@ -54,6 +59,47 @@ def create_app(cfg: Config) -> FastAPI:
     app = FastAPI(title="Clipper", docs_url=None, redoc_url=None)
     runner = JobRunner(cfg)
     runner.start()
+    key = auth.secret_key(cfg.data_dir)
+
+    @app.middleware("http")
+    async def require_login(request: Request, call_next):
+        if auth.password() and not auth.is_public(request.url.path) \
+                and not auth.check_token(key, request.cookies.get(auth.COOKIE)):
+            if request.url.path.startswith("/api/"):
+                return JSONResponse({"error": "Session expirée : reconnectez-vous"}, status_code=401)
+            return RedirectResponse("/login", status_code=303)
+        return await call_next(request)
+
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True}
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(request: Request):
+        return templates.TemplateResponse(request, "login.html", {"error": request.query_params.get("e")})
+
+    @app.post("/login")
+    async def login(request: Request):
+        form = await request.body()
+        from urllib.parse import parse_qs
+        given = parse_qs(form.decode()).get("password", [""])[0]
+        if not auth.check_password(given):
+            await asyncio.sleep(1.5)  # freine les essais en série
+            return RedirectResponse("/login?e=1", status_code=303)
+        resp = RedirectResponse("/", status_code=303)
+        resp.set_cookie(auth.COOKIE, auth.make_token(key), max_age=auth.DURATION, httponly=True,
+                        samesite="lax", secure=cfg.server_mode)
+        return resp
+
+    if cfg.server_mode or cfg.get("scheduler.enabled", False):
+        # Travaux automatiques : traitement, publication, statistiques, ménage.
+        def schedule_loop() -> None:
+            interval = float(cfg.get("scheduler.interval_minutes", 60)) * 60
+            time.sleep(60)
+            while True:
+                runner.submit("tick", "Travaux automatiques", maintenance.tick)
+                time.sleep(interval)
+        threading.Thread(target=schedule_loop, daemon=True, name="clipper-planificateur").start()
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     tz = ZoneInfo(cfg.get("publish.timezone", "Europe/Paris"))
 
@@ -156,7 +202,6 @@ def create_app(cfg: Config) -> FastAPI:
 
         def job(c: Config, d: DB) -> None:
             added, dupes, short = ingest.add_url(c, d, url)
-            from ..log import get_logger
             get_logger("web").info("%d vidéo(s) ajoutée(s), %d déjà connue(s), %d trop courte(s)",
                                    added, dupes, short)
         runner.submit(f"add:{url}", "Lecture de l'URL", job)
@@ -251,6 +296,9 @@ def create_app(cfg: Config) -> FastAPI:
         c = get_clip(d, clip_id)
         if c["status"] in ("programme", "upload_en_cours"):
             raise HTTPException(409, "Ce clip est déjà envoyé sur YouTube")
+        src = d.video(c["video_id"])["file_path"]
+        if not src or not Path(src).exists():
+            raise HTTPException(409, "La vidéo source a été supprimée pour libérer de la place : ajustement impossible")
         body = await request.json()
         which, delta = body.get("which"), float(body.get("delta", 0))
         start, end = c["start"], c["end"]
@@ -278,20 +326,33 @@ def create_app(cfg: Config) -> FastAPI:
         return clip_dict(d.clip(clip_id))
 
     # --- Réglages : clés et connexion YouTube (écrits dans .env, jamais affichés) ---
-    env_path = cfg.root / ".env"
     secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY"]
 
-    def youtube_secret_path() -> Path:
-        p = Path(os.environ.get("YOUTUBE_CLIENT_SECRET_FILE", "client_secret.json"))
-        return p if p.is_absolute() else cfg.root / p
+    def public_base(request: Request) -> str:
+        """Adresse publique du site (derrière le proxy de l'hébergeur, la requête arrive en http)."""
+        if os.environ.get("PUBLIC_URL"):
+            return os.environ["PUBLIC_URL"].rstrip("/")
+        if os.environ.get("RAILWAY_PUBLIC_DOMAIN"):
+            return "https://" + os.environ["RAILWAY_PUBLIC_DOMAIN"]
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+        host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
+        return f"{proto}://{host}"
 
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
         keys = {n: bool(os.environ.get(n, "").strip()) for n in secret_names}
+        free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
-            "keys": keys, "youtube_secret": youtube_secret_path().exists(),
-            "youtube_connected": (cfg.data_dir / "youtube_token.json").exists(),
-            "ant_login": shutil.which("ant") is not None,
+            "keys": keys, "youtube_secret": youtube.client_secret_path(cfg).exists(),
+            "youtube_connected": youtube.token_path(cfg).exists(),
+            "ant_login": shutil.which("ant") is not None, "server": cfg.server_mode,
+            "redirect_uri": public_base(request) + "/oauth/callback",
+            "slots": ", ".join(cfg.get("publish.slots", ["18:00"])),
+            "playlist_id": cfg.get("publish.playlist_id") or "",
+            "auto_publish": cfg.get("publish.auto", True),
+            "proxy_set": bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")),
+            "cookies_set": (cfg.data_dir / "cookies.txt").exists(),
+            "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9,
         })
 
     @app.post("/api/settings/key")
@@ -302,7 +363,7 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, "Clé inconnue")
         if not value or any(c.isspace() for c in value):
             raise HTTPException(400, "Clé vide ou invalide (pas d'espaces)")
-        set_env_value(env_path, name, value)
+        set_env_value(cfg.env_path, name, value)
         os.environ[name] = value
         return {"ok": True}
 
@@ -313,21 +374,98 @@ def create_app(cfg: Config) -> FastAPI:
             data = json.loads(text)
         except json.JSONDecodeError:
             raise HTTPException(400, "Ce fichier n'est pas un JSON valide")
-        if "installed" not in data:
-            raise HTTPException(400, "Fichier inattendu : créez un identifiant OAuth de type « Application de bureau »")
-        youtube_secret_path().write_text(json.dumps(data), encoding="utf-8")
+        wanted = "web" if cfg.server_mode else "installed"
+        if wanted not in data:
+            kind = "Application Web" if cfg.server_mode else "Application de bureau"
+            raise HTTPException(400, f"Fichier inattendu : créez un ID client OAuth de type « {kind} »")
+        youtube.client_secret_path(cfg).write_text(json.dumps(data), encoding="utf-8")
         return {"ok": True}
 
     @app.post("/api/settings/youtube-connect")
     def api_youtube_connect():
-        from ..youtube import YouTube
+        if cfg.server_mode:
+            return {"redirect": "/oauth/start"}
 
         def job(c: Config, d: DB) -> None:
-            YouTube(c)  # ouvre le navigateur pour l'autorisation si besoin
-            from ..log import get_logger
+            youtube.YouTube(c)  # ouvre le navigateur pour l'autorisation si besoin
             get_logger("web").info("Chaîne YouTube connectée")
         runner.submit("youtube-connect", "Connexion à YouTube", job)
         return {"ok": True}
+
+    @app.get("/oauth/start")
+    def oauth_start(request: Request):
+        if not youtube.client_secret_path(cfg).exists():
+            raise HTTPException(400, "Déposez d'abord le fichier d'accès Google dans Réglages")
+        return RedirectResponse(youtube.start_web_auth(cfg, public_base(request) + "/oauth/callback"))
+
+    @app.get("/oauth/callback")
+    def oauth_callback(request: Request):
+        base = public_base(request)
+        if request.query_params.get("error"):
+            return RedirectResponse("/settings?youtube=refuse")
+        try:
+            youtube.finish_web_auth(cfg, base + "/oauth/callback", f"{base}/oauth/callback?{request.url.query}")
+        except Exception as exc:  # noqa: BLE001
+            get_logger("web").error("Connexion YouTube : %s", exc)
+            return RedirectResponse("/settings?youtube=erreur")
+        get_logger("web").info("Chaîne YouTube connectée")
+        return RedirectResponse("/settings?youtube=ok")
+
+    @app.post("/api/settings/publish")
+    async def api_settings_publish(request: Request):
+        body = await request.json()
+        if "slots" in body:
+            slots = [x.strip() for x in str(body["slots"]).replace(";", ",").split(",") if x.strip()]
+            if not slots or not all(re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", x) for x in slots):
+                raise HTTPException(400, "Heures invalides : écrivez par exemple 12:00, 18:00")
+            cfg.save_override("publish.slots", [x.zfill(5) for x in slots])
+        if "playlist_id" in body:
+            pid = str(body["playlist_id"]).strip()
+            if "list=" in pid:
+                pid = pid.split("list=", 1)[1].split("&")[0]  # URL de playlist collée en entier
+            if pid and not re.fullmatch(r"[A-Za-z0-9_-]{10,64}", pid):
+                raise HTTPException(400, "Identifiant de playlist invalide")
+            cfg.save_override("publish.playlist_id", pid)
+        if "auto" in body:
+            cfg.save_override("publish.auto", bool(body["auto"]))
+        if "proxy" in body:
+            cfg.save_override("ingest.proxy", str(body["proxy"]).strip())
+        return {"ok": True}
+
+    @app.post("/api/settings/cookies")
+    async def api_settings_cookies(request: Request):
+        text = (await request.json()).get("content", "")
+        if "youtube.com" not in text:
+            raise HTTPException(400, "Ce fichier ne contient pas de cookies YouTube (format cookies.txt attendu)")
+        path = cfg.data_dir / "cookies.txt"
+        path.write_text(text, encoding="utf-8")
+        path.chmod(0o600)
+        return {"ok": True}
+
+    # --- Envoi direct d'un fichier vidéo (sans passer par YouTube) ----------------
+    @app.put("/api/upload")
+    async def api_upload(request: Request, name: str = "video.mp4"):
+        max_bytes = float(cfg.get("storage.max_upload_gb", 8)) * 1e9
+        suffix = Path(name).suffix.lower()
+        if suffix not in (".mp4", ".mov", ".mkv", ".webm", ".m4v"):
+            raise HTTPException(400, "Format non pris en charge (mp4, mov, mkv, webm)")
+        tmp = cfg.subdir("uploads") / f"envoi-{os.getpid()}-{datetime.now().timestamp():.0f}{suffix}"
+        size = 0
+        with tmp.open("wb") as fh:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > max_bytes:
+                    fh.close()
+                    tmp.unlink(missing_ok=True)
+                    raise HTTPException(413, "Fichier trop volumineux")
+                fh.write(chunk)
+        try:
+            video_id = ingest.register_file(cfg, db(), tmp, name)
+        except Exception as exc:  # noqa: BLE001
+            tmp.unlink(missing_ok=True)
+            raise HTTPException(400, str(exc))
+        runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
+        return {"ok": True, "video_id": video_id}
 
     # --- API : publication et statistiques -----------------------------------------
     @app.post("/api/publish")

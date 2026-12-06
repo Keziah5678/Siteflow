@@ -14,6 +14,12 @@
     <input id="add-url" type="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off">
     <button class="btn primary" type="submit">Ajouter et traiter</button>
   </form>
+  <div class="upload-row">
+    <span class="hint">ou</span>
+    <label class="btn" for="upload-file">Envoyer un fichier vidéo</label>
+    <input id="upload-file" type="file" accept="video/*" hidden>
+    <div id="upload-progress" class="upload-progress" hidden><div></div><span></span></div>
+  </div>
   <div id="activity" class="activity" hidden>
     <div class="activity-head"><span class="spinner"></span> <span id="activity-label"></span></div>
     <pre id="activity-logs"></pre>

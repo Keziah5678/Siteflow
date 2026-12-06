@@ -141,6 +141,25 @@ def review(port: int = typer.Option(8765, help="Port local de l'interface"),
 
 
 @app.command()
+def serve(host: str = typer.Option("0.0.0.0", help="Adresse d'écoute"),
+          port: int = typer.Option(None, help="Port (défaut : $PORT ou 8000)")) -> None:
+    """Mode serveur en ligne : interface protégée par mot de passe + travaux automatiques chaque heure."""
+    import os
+
+    import uvicorn
+
+    from .web.app import create_app
+
+    cfg, _db = _ctx()
+    if not os.environ.get("CLIPPER_PASSWORD"):
+        _fail(ConfigError("Définissez la variable CLIPPER_PASSWORD (mot de passe de l'interface) avant de démarrer"))
+    port = port or int(os.environ.get("PORT", 8000))
+    log.info("Serveur Clipper sur le port %d (données : %s)", port, cfg.data_dir)
+    uvicorn.run(create_app(cfg), host=host, port=port, log_level="warning",
+                proxy_headers=True, forwarded_allow_ips="*")
+
+
+@app.command()
 def publish(limit: Optional[int] = typer.Option(None, help="Nombre maximum de clips à envoyer")) -> None:
     """Envoie les clips validés sur YouTube, en privé avec date programmée, dans la limite du quota."""
     from .publish import publish as do_publish

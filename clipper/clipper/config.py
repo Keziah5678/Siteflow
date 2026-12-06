@@ -21,6 +21,41 @@ class Config:
         self.data = data
         self.root = root  # dossier qui contient config.yaml
 
+    # Réglages modifiés depuis l'interface (page Réglages) : data/overrides.yaml.
+    # Ils priment sur config.yaml et survivent aux mises à jour du serveur.
+    @property
+    def overrides_path(self) -> Path:
+        return self.data_dir / "overrides.yaml"
+
+    def apply_overrides(self) -> None:
+        if self.overrides_path.exists():
+            extra = yaml.safe_load(self.overrides_path.read_text(encoding="utf-8")) or {}
+            _deep_merge(self.data, extra)
+
+    def save_override(self, dotted: str, value: Any) -> None:
+        current: dict = {}
+        if self.overrides_path.exists():
+            current = yaml.safe_load(self.overrides_path.read_text(encoding="utf-8")) or {}
+        node = current
+        parts = dotted.split(".")
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[-1]] = value
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.overrides_path.write_text(yaml.safe_dump(current, allow_unicode=True), encoding="utf-8")
+        _deep_merge(self.data, current)
+
+    @property
+    def env_path(self) -> Path:
+        """Fichier .env modifiable par l'interface : dans data/ en mode serveur (disque persistant)."""
+        if os.environ.get("CLIPPER_SERVER"):
+            return self.data_dir / ".env"
+        return self.root / ".env"
+
+    @property
+    def server_mode(self) -> bool:
+        return bool(os.environ.get("CLIPPER_SERVER"))
+
     def get(self, dotted: str, default: Any = None) -> Any:
         node: Any = self.data
         for part in dotted.split("."):
@@ -38,7 +73,8 @@ class Config:
     # --- Chemins -----------------------------------------------------------
     @property
     def data_dir(self) -> Path:
-        path = Path(self.get("paths.data_dir", "data"))
+        # CLIPPER_DATA_DIR : disque persistant du serveur (ex. /data sur Railway).
+        path = Path(os.environ.get("CLIPPER_DATA_DIR") or self.get("paths.data_dir", "data"))
         return path if path.is_absolute() else self.root / path
 
     @property
@@ -73,9 +109,27 @@ def load_config(path: str | Path | None = None) -> Config:
         raise ConfigError(f"Fichier de configuration introuvable : {path}")
     load_dotenv(path.parent / ".env")
     # Une ligne « CLE= » vide dans .env ne doit pas masquer d'autres sources d'identifiants.
+    _drop_empty()
+    with path.open(encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    cfg = Config(data, path.parent)
+    # En mode serveur, les clés saisies dans l'interface sont dans data/.env.
+    if cfg.env_path != path.parent / ".env":
+        load_dotenv(cfg.env_path)
+        _drop_empty()
+    cfg.apply_overrides()
+    return cfg
+
+
+def _drop_empty() -> None:
     for name in ("ANTHROPIC_API_KEY", "DEEPGRAM_API_KEY"):
         if name in os.environ and not os.environ[name].strip():
             del os.environ[name]
-    with path.open(encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
-    return Config(data, path.parent)
+
+
+def _deep_merge(base: dict, extra: dict) -> None:
+    for key, value in extra.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _deep_merge(base[key], value)
+        else:
+            base[key] = value

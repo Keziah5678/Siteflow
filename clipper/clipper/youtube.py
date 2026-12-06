@@ -28,29 +28,78 @@ class QuotaExceeded(Exception):
     """YouTube refuse : quota du jour (ou limite d'uploads) atteint."""
 
 
+def client_secret_path(cfg: Config) -> Path:
+    """Fichier OAuth Google : dans data/ en mode serveur (déposé via la page Réglages)."""
+    if cfg.server_mode:
+        return cfg.data_dir / "client_secret.json"
+    secret = Path(os.environ.get("YOUTUBE_CLIENT_SECRET_FILE", "client_secret.json"))
+    return secret if secret.is_absolute() else cfg.root / secret
+
+
+def token_path(cfg: Config) -> Path:
+    return cfg.data_dir / "youtube_token.json"
+
+
+# --- Connexion par redirection web (mode serveur) ---------------------------------
+
+def _web_flow(cfg: Config, redirect_uri: str, state: str | None = None):
+    from google_auth_oauthlib.flow import Flow
+
+    os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")  # Google peut renvoyer les scopes dans un autre ordre
+    return Flow.from_client_secrets_file(str(client_secret_path(cfg)), scopes=SCOPES,
+                                         redirect_uri=redirect_uri, state=state)
+
+
+def start_web_auth(cfg: Config, redirect_uri: str) -> str:
+    """Renvoie l'URL Google d'autorisation ; mémorise l'état pour le retour."""
+    import json
+
+    flow = _web_flow(cfg, redirect_uri)
+    url, state = flow.authorization_url(access_type="offline", prompt="consent", include_granted_scopes="true")
+    (cfg.data_dir / "oauth_state.json").write_text(json.dumps(
+        {"state": state, "code_verifier": getattr(flow, "code_verifier", None)}), encoding="utf-8")
+    return url
+
+
+def finish_web_auth(cfg: Config, redirect_uri: str, authorization_response: str) -> None:
+    """Échange le code reçu de Google contre un jeton, enregistré dans data/youtube_token.json."""
+    import json
+
+    saved_path = cfg.data_dir / "oauth_state.json"
+    if not saved_path.exists():
+        raise ConfigError("Connexion YouTube expirée : recommencez depuis la page Réglages")
+    saved = json.loads(saved_path.read_text(encoding="utf-8"))
+    flow = _web_flow(cfg, redirect_uri, state=saved["state"])
+    if saved.get("code_verifier"):
+        flow.code_verifier = saved["code_verifier"]
+    flow.fetch_token(authorization_response=authorization_response)
+    token_path(cfg).write_text(flow.credentials.to_json(), encoding="utf-8")
+    saved_path.unlink(missing_ok=True)
+
+
 def _credentials(cfg: Config):
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    token_path = cfg.data_dir / "youtube_token.json"
+    token_path_ = token_path(cfg)
     creds = None
-    if token_path.exists():
-        creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
+    if token_path_.exists():
+        creds = Credentials.from_authorized_user_file(str(token_path_), SCOPES)
     if creds and creds.valid:
         return creds
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
+    elif cfg.server_mode:
+        raise ConfigError("Chaîne YouTube non connectée : page Réglages → « Connecter ma chaîne »")
     else:
-        secret = Path(os.environ.get("YOUTUBE_CLIENT_SECRET_FILE", "client_secret.json"))
-        if not secret.is_absolute():
-            secret = cfg.root / secret
+        secret = client_secret_path(cfg)
         if not secret.exists():
             raise ConfigError(f"Fichier OAuth YouTube introuvable : {secret} (voir README, section YouTube)")
         log.info("Ouverture du navigateur pour autoriser l'accès à votre chaîne YouTube…")
         flow = InstalledAppFlow.from_client_secrets_file(str(secret), SCOPES)
         creds = flow.run_local_server(port=0, prompt="consent")
-    token_path.write_text(creds.to_json(), encoding="utf-8")
+    token_path_.write_text(creds.to_json(), encoding="utf-8")
     return creds
 
 

@@ -1,0 +1,10 @@
+.venv
+data
+tests
+docs
+*.egg-info
+__pycache__
+.env
+client_secret*.json
+*.command
+*.bat

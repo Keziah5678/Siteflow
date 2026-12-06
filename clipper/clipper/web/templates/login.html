@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · Clipper</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+  <form class="card login-card" method="post" action="/login">
+    <h1>Clipper</h1>
+    <label class="field-label" for="password">Mot de passe</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+    {% if error %}<p class="error-line">Mot de passe incorrect.</p>{% endif %}
+    <button class="btn primary" type="submit">Entrer</button>
+  </form>
+</body>
+</html>

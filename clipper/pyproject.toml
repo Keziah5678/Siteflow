@@ -34,6 +34,7 @@ build-backend = "setuptools.build_meta"
 packages = ["clipper", "clipper.web"]
 
 [tool.setuptools.package-data]
+"clipper" = ["assets/fonts/*"]
 "clipper.web" = ["templates/*.html", "static/*"]
 
 [tool.pytest.ini_options]

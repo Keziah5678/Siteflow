@@ -5,7 +5,7 @@
 {% block content %}
 <section class="card">
   <h2>Clés des services</h2>
-  <p class="hint">Les clés sont enregistrées dans le fichier <code>.env</code> de votre ordinateur. Elles ne sont jamais réaffichées.</p>
+  <p class="hint">Les clés sont enregistrées sur {{ 'le serveur' if server else 'votre ordinateur' }} (fichier <code>.env</code>). Elles ne sont jamais réaffichées.</p>
 
   <div class="setting">
     <div>
@@ -44,7 +44,9 @@
       <div class="state {{ 'ok' if youtube_secret else 'missing' }}">{{ '✓ Fichier enregistré' if youtube_secret else '✗ Fichier manquant' }}</div>
     </div>
     <div>
-      <p class="hint">À faire une seule fois (10 minutes). La procédure pas à pas est dans le fichier README, section « Connecter YouTube ».</p>
+      <p class="hint">À faire une seule fois : la procédure pas à pas est dans le README, section « Connecter YouTube ».
+      {% if server %}Type d'ID client : <strong>Application Web</strong>. Adresse de redirection autorisée à recopier :{% endif %}</p>
+      {% if server %}<div class="copy-row"><code id="redirect-uri">{{ redirect_uri }}</code><button class="btn small" data-copy="redirect-uri">Copier</button></div>{% endif %}
       <input type="file" id="secret-file" accept=".json,application/json">
     </div>
   </div>
@@ -54,40 +56,105 @@
       <div class="state {{ 'ok' if youtube_connected else 'missing' }}">{{ '✓ Chaîne connectée' if youtube_connected else '✗ Pas encore connectée' }}</div>
     </div>
     <div>
-      <p class="hint">Une page Google s'ouvre : choisissez la chaîne de clips, puis acceptez. Si Google affiche « application non validée », cliquez sur <em>Paramètres avancés → Accéder à Clipper</em> : c'est votre propre application.</p>
+      <p class="hint">Une page Google s'ouvre : choisissez la chaîne de clips, puis acceptez. Si Google affiche « Google n'a pas validé cette application », touchez <em>Paramètres avancés → Accéder à Clipper</em> : c'est votre propre application.</p>
       <button class="btn primary" id="yt-connect" {{ 'disabled' if not youtube_secret }}>{{ 'Reconnecter' if youtube_connected else 'Connecter ma chaîne' }}</button>
     </div>
   </div>
 </section>
+
+<section class="card">
+  <h2>Publication</h2>
+  <form id="publish-form">
+    <div class="setting">
+      <div><div class="name">Heures de publication</div><div class="state">Chaque jour, heure de Paris</div></div>
+      <div><input type="text" name="slots" value="{{ slots }}" placeholder="18:00"><p class="hint small">Plusieurs heures possibles, séparées par des virgules : <code>12:00, 18:00</code></p></div>
+    </div>
+    <div class="setting">
+      <div><div class="name">Playlist</div><div class="state">Facultatif</div></div>
+      <div><input type="text" name="playlist_id" value="{{ playlist_id }}" placeholder="Collez le lien de la playlist ou son identifiant (PL…)"></div>
+    </div>
+    <div class="setting">
+      <div><div class="name">Envoi automatique</div></div>
+      <div><label class="check"><input type="checkbox" name="auto" {{ 'checked' if auto_publish }}> Envoyer les clips validés sur YouTube toutes les heures, sans avoir à appuyer sur « Envoyer la file »</label></div>
+    </div>
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Si YouTube bloque les téléchargements</h2>
+  <p class="hint">YouTube refuse parfois les téléchargements depuis un serveur (« Sign in to confirm you're not a bot »). Trois solutions, de la plus simple à la plus technique :</p>
+  <div class="setting">
+    <div><div class="name">A. Envoyer le fichier</div></div>
+    <div><p class="hint">Si vous avez le fichier vidéo sur votre téléphone, utilisez « Envoyer un fichier » sur la page d'accueil.</p></div>
+  </div>
+  <div class="setting">
+    <div><div class="name">B. Fichier cookies</div><div class="state {{ 'ok' if cookies_set else '' }}">{{ '✓ Fichier enregistré' if cookies_set else 'Aucun' }}</div></div>
+    <div><p class="hint">Fichier <code>cookies.txt</code> d'un compte YouTube connecté (à exporter depuis un ordinateur avec l'extension « Get cookies.txt LOCALLY »).</p>
+      <input type="file" id="cookies-file" accept=".txt,text/plain"></div>
+  </div>
+  <div class="setting">
+    <div><div class="name">C. Proxy</div><div class="state {{ 'ok' if proxy_set else '' }}">{{ '✓ Proxy enregistré' if proxy_set else 'Aucun' }}</div></div>
+    <div><form id="proxy-form"><input type="password" name="proxy" placeholder="http://utilisateur:motdepasse@hote:port" autocomplete="off"><button class="btn">Enregistrer</button></form></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Espace disque</h2>
+  <p class="hint">Clipper utilise {{ "%.1f"|format(disk_used_gb) }} Go · {{ "%.1f"|format(disk_free_gb) }} Go libres. Les vidéos sources sont supprimées une fois tous leurs clips décidés, et les clips une fois envoyés sur YouTube.</p>
+</section>
 {% endblock %}
 
 {% block scripts %}<script>
+async function post(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  return data;
+}
+function done(msg) { Clipper.toast(msg); setTimeout(() => location.reload(), 900); }
+const params = new URLSearchParams(location.search);
+if (params.get("youtube") === "ok") Clipper.toast("Chaîne YouTube connectée ✓");
+if (params.get("youtube") === "erreur") Clipper.toast("La connexion YouTube a échoué : vérifiez l'adresse de redirection et réessayez", true);
+if (params.get("youtube") === "refuse") Clipper.toast("Autorisation refusée sur la page Google", true);
+
 document.querySelectorAll("form[data-key]").forEach((form) => {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const input = form.querySelector("input");
-    try {
-      const res = await fetch("/api/settings/key", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: form.dataset.key, value: input.value }) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      Clipper.toast("Clé enregistrée");
-      setTimeout(() => location.reload(), 800);
-    } catch (err) { Clipper.toast(err.message, true); }
+    try { await post("/api/settings/key", { name: form.dataset.key, value: form.querySelector("input").value }); done("Clé enregistrée"); }
+    catch (err) { Clipper.toast(err.message, true); }
   });
 });
 document.getElementById("secret-file").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const res = await fetch("/api/settings/youtube-secret", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content: await file.text() }) });
-  const data = await res.json();
-  if (!res.ok) return Clipper.toast(data.error, true);
-  Clipper.toast("Fichier enregistré");
-  setTimeout(() => location.reload(), 800);
+  const file = e.target.files[0]; if (!file) return;
+  try { await post("/api/settings/youtube-secret", { content: await file.text() }); done("Fichier enregistré"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("cookies-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  try { await post("/api/settings/cookies", { content: await file.text() }); done("Cookies enregistrés"); }
+  catch (err) { Clipper.toast(err.message, true); }
 });
 document.getElementById("yt-connect").onclick = async () => {
-  await fetch("/api/settings/youtube-connect", { method: "POST" });
-  Clipper.toast("Une page Google va s'ouvrir dans votre navigateur…");
+  try {
+    const r = await post("/api/settings/youtube-connect", {});
+    if (r.redirect) location.href = r.redirect;
+    else Clipper.toast("Une page Google va s'ouvrir dans votre navigateur…");
+  } catch (err) { Clipper.toast(err.message, true); }
 };
+document.getElementById("publish-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await post("/api/settings/publish", { slots: f.slots.value, playlist_id: f.playlist_id.value, auto: f.auto.checked }); done("Réglages enregistrés"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("proxy-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try { await post("/api/settings/publish", { proxy: e.target.proxy.value }); done("Proxy enregistré"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
+  await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
+  Clipper.toast("Copié");
+}));
 </script>{% endblock %}

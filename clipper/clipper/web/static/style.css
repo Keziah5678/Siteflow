@@ -112,3 +112,45 @@ summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .setting form { display: flex; gap: 8px; }
 .setting input[type=password] { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .setting ol { margin: 6px 0 10px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+
+.upload-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.upload-progress { flex: 1; min-width: 200px; position: relative; height: 26px; background: #eeede8; border-radius: 6px; overflow: hidden; }
+.upload-progress div { height: 100%; width: 0; background: var(--ok); opacity: .35; transition: width .3s; }
+.upload-progress span { position: absolute; left: 10px; top: 3px; font-size: 13px; }
+.copy-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.copy-row code { background: #f2f1ec; padding: 6px 8px; border-radius: 6px; word-break: break-all; }
+.setting input[type=text] { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.hint.small { font-size: 13px; margin-top: 4px; }
+.check { display: flex; gap: 8px; align-items: flex-start; }
+.login-body { display: grid; place-items: center; min-height: 100vh; }
+.login-card { width: min(360px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+.login-card h1 { margin: 0 0 8px; font-size: 26px; }
+.login-card input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+
+/* --- Téléphone --- */
+@media (hover: none), (max-width: 700px) {
+  .shortcuts, kbd { display: none; }
+}
+@media (max-width: 700px) {
+  main { padding: 12px; }
+  .topbar { padding: 10px 12px; gap: 12px; flex-wrap: wrap; }
+  .topbar-info { gap: 10px; font-size: 13px; }
+  .video-title { max-width: 60vw; }
+  .card { padding: 14px; }
+  .add-form { flex-direction: column; }
+  .btn { padding: 11px 16px; }
+  .btn.small { padding: 8px 12px; font-size: 14px; }
+  .setting { grid-template-columns: 1fr; gap: 8px; }
+  .setting form { flex-direction: column; }
+  table.videos thead { display: none; }
+  table.videos, table.videos tbody, table.videos tr, table.videos td { display: block; width: 100%; }
+  table.videos tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  table.videos td { border: 0; padding: 3px 0; }
+  .actions { text-align: left; }
+  .bounds { justify-content: space-between; }
+  .decision { position: sticky; bottom: 0; background: #fff; padding: 10px 0; margin-bottom: -14px; }
+  .decision .btn { flex: 1; justify-content: center; }
+  .decision .btn.ghost { display: none; }
+  .frame-grid { grid-template-columns: repeat(5, 1fr); }
+  .quota { flex-wrap: wrap; }
+}

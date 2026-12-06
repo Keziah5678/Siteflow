@@ -147,7 +147,9 @@ def make_titles(cfg: Config, db: DB, video_id: str, caller: llm.Caller | None = 
         r = results.get(c["id"])
         if not r:
             continue
-        desc = (r["description"] + "\n\n" + footer(cfg, video_id, c["start"], source_title)).strip()
+        desc = r["description"]
+        if row["url"].startswith("http"):  # lien vers la source seulement pour une vidéo YouTube
+            desc = (desc + "\n\n" + footer(cfg, video_id, c["start"], source_title)).strip()
         db.update_clip(c["id"], titles=r["titles"], title=r["titles"][0], description=desc,
                        tags=r["tags"], thumb_text=r["thumb_text"])
     if any(c["id"] not in results for c in clips):

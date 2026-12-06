@@ -10,7 +10,9 @@ from clipper.web import app as webapp
 @pytest.fixture
 def client(cfg, db, monkeypatch):
     db.add_video("v1", "u", None, "Ma vidéo", 3600)
-    db.update_video("v1", status="en_revue")
+    src = cfg.subdir("videos") / "v1.mkv"
+    src.write_bytes(b"x")
+    db.update_video("v1", status="en_revue", file_path=str(src))
     db.save_candidates("v1", [{"start": 100.0, "end": 250.0, "topic": "Sujet", "score": 88, "reason": "r"}])
     clip = db.clips("v1")[0]
     db.update_clip(clip["id"], title="Titre", titles=["Titre", "Autre", "Encore"], tags=["a"],
