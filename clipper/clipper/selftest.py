@@ -16,6 +16,7 @@ from .log import get_logger
 
 log = get_logger("diagnostic")
 
+TEST_URL = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"  # vidéo publique sous licence libre
 CLIENTS = ["default", "tv", "web_safari", "mweb", "android_vr", "ios", "tv_simply", "web_embedded"]
 
 

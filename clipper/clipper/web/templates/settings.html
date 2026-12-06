@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Réglages · Clipper{% endblock %}
-{% block topbar %}<div class="topbar-info"><a href="/">← Retour</a></div>{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Accueil</a>
+  <h1>Réglages</h1>
+  <p class="hero-sub">Clés des services, chaîne YouTube et publication.</p>
+</div>
+{% endblock %}
 
 {% block content %}
-<section class="card">
+<section class="card section-card">
   <h2>Clés des services</h2>
   <p class="hint">Les clés sont enregistrées sur {{ 'le serveur' if server else 'votre ordinateur' }} (fichier <code>.env</code>). Elles ne sont jamais réaffichées.</p>
 
@@ -17,7 +23,7 @@
         <li>Créez un compte sur <a href="https://console.deepgram.com" target="_blank">console.deepgram.com</a> (des crédits gratuits sont offerts).</li>
         <li>Menu <em>API Keys</em> → <em>Create a new API key</em>, puis copiez la clé.</li>
       </ol>
-      <form data-key="DEEPGRAM_API_KEY"><input type="password" placeholder="Collez la clé Deepgram ici" autocomplete="off"><button class="btn primary">Enregistrer</button></form>
+      <form data-key="DEEPGRAM_API_KEY"><input type="password" placeholder="Collez la clé Deepgram ici" autocomplete="off" aria-label="Clé Deepgram"><button class="btn primary">Enregistrer</button></form>
     </div>
   </div>
 
@@ -31,12 +37,12 @@
         <li>Connectez-vous sur <a href="https://platform.claude.com" target="_blank">platform.claude.com</a>.</li>
         <li>Menu <em>API Keys</em> → <em>Create Key</em>, puis copiez la clé (elle commence par <code>sk-ant-</code>).</li>
       </ol>
-      <form data-key="ANTHROPIC_API_KEY"><input type="password" placeholder="Collez la clé Anthropic ici" autocomplete="off"><button class="btn primary">Enregistrer</button></form>
+      <form data-key="ANTHROPIC_API_KEY"><input type="password" placeholder="Collez la clé Anthropic ici" autocomplete="off" aria-label="Clé Anthropic"><button class="btn primary">Enregistrer</button></form>
     </div>
   </div>
 </section>
 
-<section class="card">
+<section class="card section-card">
   <h2>Chaîne YouTube</h2>
   <div class="setting">
     <div>
@@ -46,8 +52,8 @@
     <div>
       <p class="hint">À faire une seule fois : la procédure pas à pas est dans le README, section « Connecter YouTube ».
       {% if server %}Type d'ID client : <strong>Application Web</strong>. Adresse de redirection autorisée à recopier :{% endif %}</p>
-      {% if server %}<div class="copy-row"><code id="redirect-uri">{{ redirect_uri }}</code><button class="btn small" data-copy="redirect-uri">Copier</button></div>{% endif %}
-      <input type="file" id="secret-file" accept=".json,application/json">
+      {% if server %}<div class="copy-row"><code id="redirect-uri">{{ redirect_uri }}</code><button class="btn small" type="button" data-copy="redirect-uri">Copier</button></div>{% endif %}
+      <label class="btn" for="secret-file">Choisir le fichier JSON</label><input type="file" id="secret-file" class="sr-only" accept=".json,application/json">
     </div>
   </div>
   <div class="setting">
@@ -62,16 +68,16 @@
   </div>
 </section>
 
-<section class="card">
+<section class="card section-card">
   <h2>Publication</h2>
   <form id="publish-form">
     <div class="setting">
       <div><div class="name">Heures de publication</div><div class="state">Chaque jour, heure de Paris</div></div>
-      <div><input type="text" name="slots" value="{{ slots }}" placeholder="18:00"><p class="hint small">Plusieurs heures possibles, séparées par des virgules : <code>12:00, 18:00</code></p></div>
+      <div><input type="text" aria-label="Heures de publication" name="slots" value="{{ slots }}" placeholder="18:00"><p class="hint small">Plusieurs heures possibles, séparées par des virgules : <code>12:00, 18:00</code></p></div>
     </div>
     <div class="setting">
       <div><div class="name">Playlist</div><div class="state">Facultatif</div></div>
-      <div><input type="text" name="playlist_id" value="{{ playlist_id }}" placeholder="Collez le lien de la playlist ou son identifiant (PL…)"></div>
+      <div><input type="text" aria-label="Playlist" name="playlist_id" value="{{ playlist_id }}" placeholder="Collez le lien de la playlist ou son identifiant (PL…)"></div>
     </div>
     <div class="setting">
       <div><div class="name">Envoi automatique</div></div>
@@ -81,25 +87,30 @@
   </form>
 </section>
 
-<section class="card">
-  <h2>Si YouTube bloque les téléchargements</h2>
-  <p class="hint">YouTube refuse parfois les téléchargements depuis un serveur (« Sign in to confirm you're not a bot »). Trois solutions, de la plus simple à la plus technique :</p>
+<section class="card section-card" aria-labelledby="t-dl">
+  <h2 id="t-dl">Téléchargement depuis YouTube</h2>
+  <p class="hint">YouTube refuse souvent les téléchargements venant d'un serveur en ligne. Testez, et si c'est bloqué, choisissez une des solutions ci-dessous.</p>
   <div class="setting">
-    <div><div class="name">A. Envoyer le fichier</div></div>
-    <div><p class="hint">Si vous avez le fichier vidéo sur votre téléphone, utilisez « Envoyer un fichier » sur la page d'accueil.</p></div>
+    <div><div class="name">État</div><div class="state" id="yt-test-state">Pas encore testé</div></div>
+    <div><button class="btn primary" type="button" id="yt-test">Tester le téléchargement</button></div>
   </div>
   <div class="setting">
-    <div><div class="name">B. Fichier cookies</div><div class="state {{ 'ok' if cookies_set else '' }}">{{ '✓ Fichier enregistré' if cookies_set else 'Aucun' }}</div></div>
-    <div><p class="hint">Fichier <code>cookies.txt</code> d'un compte YouTube connecté (à exporter depuis un ordinateur avec l'extension « Get cookies.txt LOCALLY »).</p>
-      <input type="file" id="cookies-file" accept=".txt,text/plain"></div>
+    <div><div class="name">Proxy résidentiel</div><div class="state {{ 'ok' if proxy_set else '' }}">{{ '✓ Proxy enregistré' if proxy_set else 'Aucun' }}</div></div>
+    <div><p class="hint">La solution pour que les liens YouTube marchent automatiquement : les téléchargements passent par une adresse « résidentielle » que YouTube ne bloque pas. Service payant, à prendre chez un fournisseur de proxy ; collez ici l'adresse qu'il vous donne.</p>
+      <form id="proxy-form"><input type="password" aria-label="Adresse du proxy" name="proxy" placeholder="http://utilisateur:motdepasse@hote:port" autocomplete="off"><button class="btn">Enregistrer</button></form></div>
   </div>
   <div class="setting">
-    <div><div class="name">C. Proxy</div><div class="state {{ 'ok' if proxy_set else '' }}">{{ '✓ Proxy enregistré' if proxy_set else 'Aucun' }}</div></div>
-    <div><form id="proxy-form"><input type="password" name="proxy" placeholder="http://utilisateur:motdepasse@hote:port" autocomplete="off"><button class="btn">Enregistrer</button></form></div>
+    <div><div class="name">Envoyer le fichier</div><div class="state ok">Gratuit, marche toujours</div></div>
+    <div><p class="hint">Téléchargez la vidéo depuis YouTube Studio (version ordinateur : Contenu → ⋮ → Télécharger), puis « Envoyer un fichier vidéo » sur l'accueil.</p></div>
+  </div>
+  <div class="setting">
+    <div><div class="name">Fichier cookies</div><div class="state {{ 'ok' if cookies_set else '' }}">{{ '✓ Fichier enregistré' if cookies_set else 'Aucun' }}</div></div>
+    <div><p class="hint">Pour les utilisateurs avancés : fichier <code>cookies.txt</code> d'un compte YouTube, exporté depuis un ordinateur.</p>
+      <label class="btn" for="cookies-file">Choisir cookies.txt</label><input type="file" id="cookies-file" class="sr-only" accept=".txt,text/plain"></div>
   </div>
 </section>
 
-<section class="card">
+<section class="card section-card">
   <h2>Espace disque</h2>
   <p class="hint">Clipper utilise {{ "%.1f"|format(disk_used_gb) }} Go · {{ "%.1f"|format(disk_free_gb) }} Go libres. Les vidéos sources sont supprimées une fois tous leurs clips décidés, et les clips une fois envoyés sur YouTube.</p>
 </section>
@@ -153,6 +164,15 @@ document.getElementById("proxy-form").addEventListener("submit", async (e) => {
   try { await post("/api/settings/publish", { proxy: e.target.proxy.value }); done("Proxy enregistré"); }
   catch (err) { Clipper.toast(err.message, true); }
 });
+document.getElementById("yt-test").onclick = async (e) => {
+  const state = document.getElementById("yt-test-state");
+  e.target.disabled = true; state.className = "state"; state.textContent = "Test en cours…";
+  try {
+    const r = await post("/api/settings/test-youtube", {});
+    state.className = "state " + (r.ok ? "ok" : "missing"); state.textContent = r.message;
+  } catch (err) { state.className = "state missing"; state.textContent = err.message; }
+  e.target.disabled = false;
+};
 document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
   await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
   Clipper.toast("Copié");

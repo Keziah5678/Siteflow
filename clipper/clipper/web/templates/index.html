@@ -1,111 +1,147 @@
 {% extends "base.html" %}
-{% block topbar %}
-  <div class="topbar-info">
-    <span>Coût cumulé : <strong>{{ "%.2f"|format(total_cost) }} $</strong></span>
-    <span>Quota YouTube : <strong>{{ uploads_left }}</strong> upload(s) possible(s) aujourd'hui</span>
+{% block hero %}
+<div class="hero">
+  <h1>Vos longues vidéos,<br><span class="grad-text">transformées en clips.</span></h1>
+  <p class="hero-sub">Collez un lien YouTube : Clipper repère les meilleurs moments, écrit les titres, crée les miniatures et les programme sur votre chaîne.</p>
+
+  <form id="add-form" class="add-form" aria-label="Ajouter une vidéo">
+    <label for="add-url" class="sr-only">Lien YouTube (vidéo, playlist ou chaîne)</label>
+    <input id="add-url" type="url" inputmode="url" placeholder="Collez un lien YouTube…" required autocomplete="off">
+    <button class="btn primary big" type="submit">Créer les clips</button>
+  </form>
+  <div class="upload-row">
+    <span>ou</span>
+    <label class="btn glass" for="upload-file">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
+      Envoyer un fichier vidéo
+    </label>
+    <input id="upload-file" type="file" accept="video/*" class="sr-only">
   </div>
+  <div id="upload-progress" class="upload-progress" hidden role="progressbar" aria-label="Envoi du fichier"><div></div><span></span></div>
+
+  <ul class="stats-chips" aria-label="Résumé">
+    <li><strong>{{ videos|length }}</strong> vidéo(s)</li>
+    <li><strong>{{ uploads_left }}</strong> publication(s) possible(s) aujourd'hui</li>
+    <li><strong>{{ "%.2f"|format(total_cost) }} $</strong> dépensés</li>
+  </ul>
+</div>
 {% endblock %}
 
 {% block content %}
-<section class="card add-card">
-  <h2>1. Ajouter une vidéo</h2>
-  <p class="hint">Collez l'adresse d'une vidéo, d'une playlist ou d'une chaîne YouTube. Clipper télécharge, transcrit et propose des clips tout seul.</p>
-  <form id="add-form" class="add-form">
-    <input id="add-url" type="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off">
-    <button class="btn primary" type="submit">Ajouter et traiter</button>
-  </form>
-  <div class="upload-row">
-    <span class="hint">ou</span>
-    <label class="btn" for="upload-file">Envoyer un fichier vidéo</label>
-    <input id="upload-file" type="file" accept="video/*" hidden>
-    <div id="upload-progress" class="upload-progress" hidden><div></div><span></span></div>
-  </div>
-  <div id="alert" class="alert" hidden><span class="alert-text"></span> <button class="btn ghost" type="button" aria-label="Fermer">✕</button></div>
-  <div id="activity" class="activity" hidden>
-    <div class="activity-head"><span class="spinner"></span> <span id="activity-label"></span></div>
+<div id="alert" class="alert" role="alert" hidden>
+  <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 1 21h22L12 2Zm1 15h-2v-2h2v2Zm0-4h-2V9h2v4Z"/></svg>
+  <span class="alert-text"></span>
+  <button class="icon-btn" type="button" aria-label="Fermer le message">✕</button>
+</div>
+<div id="activity" class="activity card" hidden aria-live="polite">
+  <div class="activity-head"><span class="spinner" aria-hidden="true"></span> <span id="activity-label"></span></div>
+  <details>
+    <summary>Voir le détail</summary>
     <pre id="activity-logs"></pre>
-  </div>
-</section>
+  </details>
+</div>
 
-<section class="card">
-  <div class="card-head">
-    <h2>2. Revoir les clips</h2>
-    <button class="btn" id="run-btn" title="Relance le traitement des vidéos en attente">Relancer le traitement</button>
+<section class="section" aria-labelledby="t-videos">
+  <div class="section-head">
+    <h2 id="t-videos"><span class="step">1</span> Vos vidéos</h2>
+    <button class="btn" id="run-btn" type="button">Relancer</button>
   </div>
   {% if not videos %}
-    <p class="empty">Aucune vidéo pour l'instant. Collez une URL ci-dessus.</p>
+    <div class="empty-state card">
+      <img src="/static/logo.svg" alt="" width="56" height="56">
+      <p><strong>Aucune vidéo pour l'instant.</strong><br>Collez un lien YouTube en haut de la page pour commencer.</p>
+    </div>
   {% else %}
-  <table class="videos">
-    <thead><tr><th>Vidéo</th><th>Étape</th><th>Durée</th><th>Clips</th><th>Coût</th><th></th></tr></thead>
-    <tbody>
+  <ul class="video-list">
     {% for v in videos %}
-      <tr class="{{ 'has-error' if v.error }}">
-        <td class="title-cell">
+    <li class="video-card card {{ 'has-error' if v.error }}">
+      <div class="video-thumb" aria-hidden="true">
+        {% if v.thumb %}<img src="{{ v.thumb }}" alt="" loading="lazy">{% else %}<span>▶</span>{% endif %}
+      </div>
+      <div class="video-main">
+        <h3 class="video-title">
           {% if v.status == 'en_revue' %}<a href="/video/{{ v.id }}">{{ v.title }}</a>{% else %}{{ v.title }}{% endif %}
-          {% if v.error %}<div class="error-line">⚠ {{ v.error }}</div>{% endif %}
-        </td>
-        <td><span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span></td>
-        <td>{{ v.duration|ts }}</td>
-        <td>{% if v.n_total %}{{ v.n_valid }} validé(s) / {{ v.n_total }}{% if v.n_candidates %} · <strong>{{ v.n_candidates }} à décider</strong>{% endif %}{% else %}—{% endif %}</td>
-        <td>{{ "%.2f"|format(v.cost) }} $</td>
-        <td class="actions">
-          {% if v.status == 'en_revue' %}<a class="btn small primary" href="/video/{{ v.id }}">Revoir</a>{% endif %}
-          {% if v.error %}<button class="btn small" data-retry="{{ v.id }}">Réessayer</button>{% endif %}
-        </td>
-      </tr>
+        </h3>
+        <div class="video-meta">
+          <span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span>
+          <span>{{ v.duration|ts }}</span>
+          {% if v.n_total %}<span>{{ v.n_total }} clip(s){% if v.n_valid %} · {{ v.n_valid }} validé(s){% endif %}</span>{% endif %}
+          <span>{{ "%.2f"|format(v.cost) }} $</span>
+        </div>
+        {% if v.status != 'en_revue' and not v.error %}
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ v.progress }}" aria-label="Avancement">
+          <div style="width: {{ v.progress }}%"></div>
+        </div>
+        {% endif %}
+        {% if v.error %}<p class="error-line">{{ v.error }}</p>{% endif %}
+      </div>
+      <div class="video-actions">
+        {% if v.status == 'en_revue' %}
+          <a class="btn primary" href="/video/{{ v.id }}">{% if v.n_candidates %}Revoir {{ v.n_candidates }} clip(s){% else %}Ouvrir{% endif %}</a>
+        {% endif %}
+        {% if v.error %}<button class="btn" type="button" data-retry="{{ v.id }}">Réessayer</button>{% endif %}
+      </div>
+    </li>
     {% endfor %}
-    </tbody>
-  </table>
+  </ul>
   {% endif %}
 </section>
 
-<section class="card">
-  <div class="card-head">
-    <h2>3. Publier sur YouTube</h2>
-    <button class="btn primary" id="publish-btn" {{ 'disabled' if not queue }}>Envoyer la file ({{ queue|length }})</button>
+<section class="section" aria-labelledby="t-publish">
+  <div class="section-head">
+    <h2 id="t-publish"><span class="step">2</span> Publication YouTube</h2>
+    <button class="btn primary" id="publish-btn" type="button" {{ 'disabled' if not queue }}>Envoyer la file ({{ queue|length }})</button>
   </div>
-  <div class="quota">
-    <div class="quota-bar"><div style="width: {{ (100 * quota_left / quota_max)|round|int }}%"></div></div>
-    <span>{{ quota_left }} / {{ quota_max }} unités restantes aujourd'hui · un clip en consomme {{ quota_per_clip }} · remise à zéro vers 9 h</span>
-  </div>
-  <p class="hint">Les clips partent en <strong>privé</strong> avec une date de publication programmée : YouTube les rend publics tout seul à l'heure prévue. Si le quota est atteint, la file attend le lendemain.</p>
-  <div class="two-cols">
-    <div>
-      <h3>En file d'attente</h3>
-      {% for c in queue %}<div class="row-item"><span class="score">{{ c.score }}</span> {{ c.title }}</div>
-      {% else %}<p class="empty">Validez des clips pour remplir la file.</p>{% endfor %}
+  <div class="card">
+    <div class="quota">
+      <div class="quota-bar" role="progressbar" aria-label="Quota YouTube restant" aria-valuemin="0" aria-valuemax="{{ quota_max }}" aria-valuenow="{{ quota_left }}">
+        <div style="width: {{ (100 * quota_left / quota_max)|round|int }}%"></div>
+      </div>
+      <span><strong>{{ uploads_left }}</strong> clip(s) encore publiable(s) aujourd'hui · remise à zéro vers 9 h</span>
     </div>
-    <div>
-      <h3>Programmés</h3>
-      {% for c in scheduled %}
-        <div class="row-item"><span class="date">{{ c.publish_at }}</span>
-          {% if c.youtube_id %}<a href="https://studio.youtube.com/video/{{ c.youtube_id }}/edit" target="_blank">{{ c.title }}</a>{% else %}{{ c.title }} (envoi…){% endif %}</div>
-      {% else %}<p class="empty">Rien de programmé.</p>{% endfor %}
+    <p class="hint">Les clips partent en <strong>privé</strong> avec une date programmée : YouTube les rend publics tout seul à l'heure prévue.</p>
+    <div class="two-cols">
+      <div>
+        <h3 class="mini-title">En file d'attente</h3>
+        {% for c in queue %}<div class="row-item"><span class="score">{{ c.score }}</span><span>{{ c.title }}</span></div>
+        {% else %}<p class="empty">Validez des clips pour remplir la file.</p>{% endfor %}
+      </div>
+      <div>
+        <h3 class="mini-title">Programmés</h3>
+        {% for c in scheduled %}
+          <div class="row-item"><span class="date">{{ c.publish_at }}</span>
+            {% if c.youtube_id %}<a href="https://studio.youtube.com/video/{{ c.youtube_id }}/edit" target="_blank" rel="noopener">{{ c.title }}</a>{% else %}<span>{{ c.title }} (envoi…)</span>{% endif %}</div>
+        {% else %}<p class="empty">Rien de programmé pour l'instant.</p>{% endfor %}
+      </div>
     </div>
   </div>
 </section>
 
-<section class="card">
-  <div class="card-head">
-    <h2>4. Résultats</h2>
-    <div>
-      <button class="btn" id="stats-btn">Mettre à jour</button>
-      <a class="btn" href="/stats.csv">Télécharger le CSV</a>
+<section class="section" aria-labelledby="t-stats">
+  <div class="section-head">
+    <h2 id="t-stats"><span class="step">3</span> Résultats</h2>
+    <div class="btn-group">
+      <button class="btn" id="stats-btn" type="button">Mettre à jour</button>
+      <a class="btn" href="/stats.csv">CSV</a>
     </div>
   </div>
-  <p class="hint">Vues et durée moyenne de visionnage 2 jours et 7 jours après publication.</p>
-  {% if stats %}
-  <table class="videos">
-    <thead><tr><th>Titre</th><th>Note</th><th>Jours</th><th>Vues</th><th>Durée moyenne</th><th>% regardé</th></tr></thead>
-    <tbody>
-    {% for s in stats %}
-      <tr><td>{{ s.title }}</td><td>{{ s.score }}</td><td>J+{{ s.day_n }}</td><td>{{ s.views if s.views is not none else '—' }}</td>
-        <td>{{ (s.avg_view_s|dur) if s.avg_view_s is not none else 'en attente' }}</td>
-        <td>{{ ('%.0f %%'|format(s.avg_view_pct)) if s.avg_view_pct is not none else '—' }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}<p class="empty">Les premiers chiffres arrivent 2 jours après la première publication.</p>{% endif %}
+  <div class="card">
+    {% if stats %}
+    <div class="table-wrap">
+    <table class="data">
+      <caption class="sr-only">Vues et durée moyenne de visionnage à 2 et 7 jours</caption>
+      <thead><tr><th scope="col">Titre</th><th scope="col">Note</th><th scope="col">Jours</th><th scope="col">Vues</th><th scope="col">Durée moy.</th><th scope="col">% regardé</th></tr></thead>
+      <tbody>
+      {% for s in stats %}
+        <tr><td>{{ s.title }}</td><td>{{ s.score }}</td><td>J+{{ s.day_n }}</td><td>{{ s.views if s.views is not none else '—' }}</td>
+          <td>{{ (s.avg_view_s|dur) if s.avg_view_s is not none else 'en attente' }}</td>
+          <td>{{ ('%.0f %%'|format(s.avg_view_pct)) if s.avg_view_pct is not none else '—' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="empty">Les vues et la durée moyenne de visionnage s'affichent 2 puis 7 jours après chaque publication.</p>{% endif %}
+  </div>
 </section>
 {% endblock %}
 

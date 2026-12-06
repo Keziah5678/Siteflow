@@ -42,6 +42,22 @@ CLIP_LABELS = {"candidat": "À décider", "valide": "Validé · en file", "rejet
                "hors_duree": "Rejet auto", "upload_en_cours": "Envoi en cours", "programme": "Programmé"}
 
 
+def video_progress(status: str) -> int:
+    """Avancement d'une vidéo dans le pipeline, en pourcentage (pour la barre de progression)."""
+    from ..db import VIDEO_STEPS
+
+    if status not in VIDEO_STEPS:
+        return 0
+    return round(100 * (VIDEO_STEPS.index(status) + 0.5) / len(VIDEO_STEPS))
+
+
+def youtube_thumb(video_id: str, url: str | None) -> str | None:
+    """Vignette publique de la vidéo YouTube d'origine (aucune pour un fichier envoyé)."""
+    if url and url.startswith("http") and ("youtu" in url):
+        return f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
+    return None
+
+
 def set_env_value(path: Path, name: str, value: str) -> None:
     """Écrit ou remplace NAME=valeur dans le fichier .env (créé au besoin)."""
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
@@ -164,6 +180,8 @@ def create_app(cfg: Config) -> FastAPI:
                 "n_candidates": sum(c["status"] == "candidat" for c in clips),
                 "n_valid": sum(c["status"] in ("valide", "upload_en_cours", "programme") for c in clips),
                 "n_total": sum(c["status"] != "hors_duree" for c in clips),
+                "progress": video_progress(v["status"]),
+                "thumb": youtube_thumb(v["id"], v["url"]),
             })
         queue = [clip_dict(c) for c in publish.queue(d)]
         scheduled = [clip_dict(c) for c in d.conn.execute(
@@ -173,7 +191,7 @@ def create_app(cfg: Config) -> FastAPI:
             "total_cost": d.total_cost(), "quota_left": quota.remaining(cfg, d),
             "quota_max": quota.daily_limit(cfg), "uploads_left": quota.uploads_left(cfg, d),
             "quota_per_clip": quota.cost_per_clip(cfg),
-            "stats": d.all_stats(),
+            "stats": d.all_stats(), "nav": "home",
         })
 
     @app.get("/video/{video_id}", response_class=HTMLResponse)
@@ -186,7 +204,7 @@ def create_app(cfg: Config) -> FastAPI:
         main = [c for c in clips if c["status"] != "hors_duree"]
         rejected = [c for c in clips if c["status"] == "hors_duree"]
         return templates.TemplateResponse(request, "video.html", {
-            "video": v, "clips": main, "rejected": rejected, "cost": d.cost_by_video().get(video_id, 0),
+            "nav": "home", "video": v, "clips": main, "rejected": rejected, "cost": d.cost_by_video().get(video_id, 0),
             "limits": {"min": cfg.get("clips.min_duration_s", 120), "max": cfg.get("clips.max_duration_s", 300)},
         })
 
@@ -343,7 +361,7 @@ def create_app(cfg: Config) -> FastAPI:
         keys = {n: bool(os.environ.get(n, "").strip()) for n in secret_names}
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
-            "keys": keys, "youtube_secret": youtube.client_secret_path(cfg).exists(),
+            "nav": "settings", "keys": keys, "youtube_secret": youtube.client_secret_path(cfg).exists(),
             "youtube_connected": youtube.token_path(cfg).exists(),
             "ant_login": shutil.which("ant") is not None, "server": cfg.server_mode,
             "redirect_uri": public_base(request) + "/oauth/callback",
@@ -410,6 +428,16 @@ def create_app(cfg: Config) -> FastAPI:
             return RedirectResponse("/settings?youtube=erreur")
         get_logger("web").info("Chaîne YouTube connectée")
         return RedirectResponse("/settings?youtube=ok")
+
+    @app.post("/api/settings/test-youtube")
+    def api_test_youtube():
+        """Essaie de lire une vidéo YouTube publique avec les réglages actuels (proxy, cookies)."""
+        from ..selftest import TEST_URL, _try
+
+        res = _try(cfg, TEST_URL, "default", download=False)
+        ok = res.startswith("OK")
+        return {"ok": ok, "message": "YouTube accepte le téléchargement ✓" if ok
+                else str(ingest._friendly(Exception(res)))}
 
     @app.post("/api/settings/publish")
     async def api_settings_publish(request: Request):

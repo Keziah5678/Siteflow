@@ -1,75 +1,84 @@
 {% extends "base.html" %}
 {% block title %}{{ video.title }} · Clipper{% endblock %}
-{% block topbar %}
-  <div class="topbar-info">
-    <a href="/">← Toutes les vidéos</a>
-    <span class="video-title">{{ video.title }}</span>
-    <span>{{ clips|length }} clip(s) · coût {{ "%.2f"|format(cost) }} $</span>
-  </div>
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Toutes les vidéos</a>
+  <h1 class="video-h1">{{ video.title }}</h1>
+  <ul class="stats-chips">
+    <li><strong>{{ clips|length }}</strong> clip(s) proposé(s)</li>
+    <li><strong>{{ "%.2f"|format(cost) }} $</strong> pour cette vidéo</li>
+  </ul>
+</div>
 {% endblock %}
 
 {% block content %}
-<aside class="shortcuts">
+<aside class="shortcuts" aria-label="Raccourcis clavier">
   <strong>Raccourcis</strong>
-  <span><kbd>J</kbd>/<kbd>K</kbd> clip suivant / précédent</span>
+  <span><kbd>J</kbd>/<kbd>K</kbd> suivant / précédent</span>
   <span><kbd>V</kbd> valider</span><span><kbd>X</kbd> rejeter</span>
-  <span><kbd>A</kbd>/<kbd>Z</kbd> début −1 s / +1 s</span>
-  <span><kbd>Q</kbd>/<kbd>S</kbd> fin −1 s / +1 s</span>
-  <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> choisir un titre</span>
-  <span><kbd>Espace</kbd> lecture / pause</span>
+  <span><kbd>A</kbd>/<kbd>Z</kbd> début ∓1 s</span>
+  <span><kbd>Q</kbd>/<kbd>S</kbd> fin ∓1 s</span>
+  <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> titre</span>
+  <span><kbd>Espace</kbd> lecture</span>
 </aside>
 
+{% if not clips %}
+  <div class="empty-state card"><p><strong>Aucun clip à revoir pour cette vidéo.</strong></p></div>
+{% endif %}
+
 {% for c in clips %}
-<article class="clip card status-{{ c.status }}" data-clip="{{ c.id }}" tabindex="-1">
+<article class="clip card status-{{ c.status }}" data-clip="{{ c.id }}" tabindex="-1" aria-labelledby="clip-topic-{{ c.id }}">
   <div class="clip-media">
-    <video controls preload="metadata" src="{{ c.clip_url or '' }}" poster="{{ c.thumb_url or '' }}"></video>
-    <div class="recut-note" {{ '' if c.recut_pending else 'hidden' }}>Re-découpe en cours… la vidéo se mettra à jour toute seule.</div>
-    <div class="bounds">
+    <video controls playsinline preload="metadata" src="{{ c.clip_url or '' }}" poster="{{ c.thumb_url or '' }}" aria-label="Aperçu du clip"></video>
+    <div class="recut-note" role="status" {{ '' if c.recut_pending else 'hidden' }}>Re-découpe en cours… la vidéo se mettra à jour toute seule.</div>
+    <div class="bounds" role="group" aria-label="Ajuster les bornes du clip">
       <div class="bound">
         <span class="label">Début</span>
-        <button class="btn small" data-adjust="start" data-delta="-1" title="A">−1 s</button>
+        <button class="btn small" type="button" data-adjust="start" data-delta="-1" aria-label="Début : une seconde plus tôt">−1 s</button>
         <strong data-field="start_label">{{ c.start_label }}</strong>
-        <button class="btn small" data-adjust="start" data-delta="1" title="Z">+1 s</button>
+        <button class="btn small" type="button" data-adjust="start" data-delta="1" aria-label="Début : une seconde plus tard">+1 s</button>
       </div>
       <div class="bound">
         <span class="label">Fin</span>
-        <button class="btn small" data-adjust="end" data-delta="-1" title="Q">−1 s</button>
+        <button class="btn small" type="button" data-adjust="end" data-delta="-1" aria-label="Fin : une seconde plus tôt">−1 s</button>
         <strong data-field="end_label">{{ c.end_label }}</strong>
-        <button class="btn small" data-adjust="end" data-delta="1" title="S">+1 s</button>
+        <button class="btn small" type="button" data-adjust="end" data-delta="1" aria-label="Fin : une seconde plus tard">+1 s</button>
       </div>
-      <span class="duration">Durée : <strong data-field="duration_label">{{ c.duration_label }}</strong></span>
+      <span class="duration">Durée <strong data-field="duration_label">{{ c.duration_label }}</strong></span>
     </div>
   </div>
 
   <div class="clip-body">
     <div class="clip-head">
-      <span class="score-big" title="Note de Claude">{{ c.score }}<small>/100</small></span>
-      <div>
-        <div class="topic">{{ c.topic }}</div>
+      <div class="score-ring" style="--score: {{ c.score }}" title="Note de Claude" aria-label="Note {{ c.score }} sur 100"><span>{{ c.score }}</span></div>
+      <div class="clip-head-text">
+        <div class="topic" id="clip-topic-{{ c.id }}">{{ c.topic }}</div>
         <div class="reason">{{ c.reason }}</div>
       </div>
       <span class="pill clip-status" data-field="status_label">{{ c.status_label }}</span>
     </div>
 
-    <label class="field-label">Titre <span class="counter"><span data-counter>{{ c.title|length }}</span>/60</span></label>
-    <input class="title-input" type="text" maxlength="60" value="{{ c.title }}" data-save="title">
-    <div class="title-options">
+    <label class="field-label" for="title-{{ c.id }}">Titre <span class="counter"><span data-counter>{{ c.title|length }}</span>/60</span></label>
+    <input id="title-{{ c.id }}" class="title-input" type="text" maxlength="60" value="{{ c.title }}" data-save="title">
+    <div class="title-options" role="group" aria-label="Titres proposés">
       {% for t in c.titles %}
-        <button class="title-option {{ 'active' if t == c.title }}" data-title="{{ t }}"><kbd>{{ loop.index }}</kbd> {{ t }}</button>
+        <button type="button" class="title-option {{ 'active' if t == c.title }}" data-title="{{ t }}"><kbd>{{ loop.index }}</kbd> {{ t }}</button>
       {% endfor %}
     </div>
 
     <div class="thumb-row">
       <div class="thumb-main">
-        <img class="thumb" src="{{ c.thumb_url or '' }}" alt="Miniature">
-        <label class="field-label">Texte de la miniature</label>
-        <input type="text" value="{{ c.thumb_text }}" data-save="thumb_text">
+        <img class="thumb" src="{{ c.thumb_url or '' }}" alt="Miniature du clip">
+        <label class="field-label" for="thumbtext-{{ c.id }}">Texte de la miniature</label>
+        <input id="thumbtext-{{ c.id }}" type="text" value="{{ c.thumb_text }}" data-save="thumb_text">
       </div>
       <div class="frames">
-        <span class="field-label">Changer l'image (clic)</span>
-        <div class="frame-grid">
+        <span class="field-label">Changer l'image</span>
+        <div class="frame-grid" role="group" aria-label="Images possibles pour la miniature">
           {% for f in c.frames %}
-            <img src="{{ f.url }}" data-frame="{{ loop.index0 }}" class="{{ 'active' if loop.index0 == c.thumb_frame }}" title="{{ 'Visage détecté' if f.face else '' }}">
+            <button type="button" class="frame-btn {{ 'active' if loop.index0 == c.thumb_frame }}" data-frame="{{ loop.index0 }}" aria-label="Image {{ loop.index }}{{ ' (visage détecté)' if f.face }}">
+              <img src="{{ f.url }}" alt="" loading="lazy">
+            </button>
           {% endfor %}
         </div>
       </div>
@@ -77,26 +86,26 @@
 
     <details>
       <summary>Description et tags</summary>
-      <label class="field-label">Description</label>
-      <textarea rows="5" data-save="description">{{ c.description }}</textarea>
-      <label class="field-label">Tags (séparés par des virgules)</label>
-      <input type="text" value="{{ c.tags|join(', ') }}" data-save="tags">
+      <label class="field-label" for="desc-{{ c.id }}">Description</label>
+      <textarea id="desc-{{ c.id }}" rows="5" data-save="description">{{ c.description }}</textarea>
+      <label class="field-label" for="tags-{{ c.id }}">Tags (séparés par des virgules)</label>
+      <input id="tags-{{ c.id }}" type="text" value="{{ c.tags|join(', ') }}" data-save="tags">
     </details>
 
     <div class="decision">
-      <button class="btn primary" data-decision="valide">Valider <kbd>V</kbd></button>
-      <button class="btn danger" data-decision="rejete">Rejeter <kbd>X</kbd></button>
-      <button class="btn ghost" data-decision="candidat">Remettre à décider</button>
+      <button class="btn primary" type="button" data-decision="valide">✓ Valider <kbd>V</kbd></button>
+      <button class="btn danger" type="button" data-decision="rejete">✕ Rejeter <kbd>X</kbd></button>
+      <button class="btn ghost" type="button" data-decision="candidat">Remettre à décider</button>
     </div>
   </div>
 </article>
 {% endfor %}
 
 {% if rejected %}
-<section class="card rejected">
-  <h2>Écartés automatiquement</h2>
+<section class="card rejected" aria-labelledby="t-rejected">
+  <h2 id="t-rejected">Écartés automatiquement</h2>
   {% for c in rejected %}
-    <div class="row-item"><span class="score">{{ c.score }}</span> {{ c.topic }} — <em>{{ c.reject_reason }}</em> ({{ c.start_label }} → {{ c.end_label }})</div>
+    <div class="row-item"><span class="score">{{ c.score }}</span><span>{{ c.topic }} — <em>{{ c.reject_reason }}</em> ({{ c.start_label }} → {{ c.end_label }})</span></div>
   {% endfor %}
 </section>
 {% endif %}
