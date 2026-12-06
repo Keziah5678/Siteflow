@@ -152,3 +152,26 @@ def test_ajustement_refuse_si_source_supprimee(server, cfg, db):
     cid = db.clips("v")[0]["id"]
     r = server.post(f"/api/clip/{cid}/adjust", json={"which": "end", "delta": 1})
     assert r.status_code == 409 and "supprimée" in r.json()["error"]
+
+
+def test_blocage_youtube_explique_en_clair():
+    from clipper import ingest
+    err = ingest._friendly(Exception("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies"))
+    assert "Envoyer un fichier vidéo" in str(err)
+    autre = ValueError("autre")
+    assert ingest._friendly(autre) is autre
+
+
+def test_dernier_echec_visible(cfg):
+    from clipper.web.jobs import JobRunner
+    r = JobRunner(cfg)
+    r.start()
+    def boom(c, d):
+        raise RuntimeError("raté")
+    r.submit("x", "Lecture de l'URL", boom)
+    import time
+    for _ in range(50):
+        if r.state()["error"]:
+            break
+        time.sleep(0.05)
+    assert r.state()["error"]["message"] == "raté"

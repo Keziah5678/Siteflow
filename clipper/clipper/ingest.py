@@ -57,6 +57,19 @@ def _ydl(cfg: Config, extra: dict[str, Any]):
     return yt_dlp.YoutubeDL(opts)
 
 
+BLOCKED_MSG = ("YouTube bloque le téléchargement depuis le serveur (« confirmez que vous n'êtes pas un robot »). "
+               "Solution simple : téléchargez la vidéo depuis YouTube Studio puis utilisez le bouton "
+               "« Envoyer un fichier vidéo ». Autres solutions : page Réglages → « Si YouTube bloque ».")
+
+
+def _friendly(exc: Exception) -> Exception:
+    """Remplace l'erreur technique de yt-dlp par une explication claire quand YouTube bloque."""
+    text = str(exc).lower()
+    if "not a bot" in text or "sign in to confirm" in text:
+        return RuntimeError(BLOCKED_MSG)
+    return exc
+
+
 def classify_url(url: str) -> tuple[str, str]:
     """Renvoie (type, url normalisée). Une URL de chaîne pointe vers l'onglet Vidéos."""
     url = url.strip()
@@ -72,8 +85,11 @@ def classify_url(url: str) -> tuple[str, str]:
 def expand(cfg: Config, url: str) -> tuple[str, list[dict[str, Any]]]:
     """Liste les vidéos derrière une URL, sans rien télécharger."""
     kind, norm = classify_url(url)
-    with _ydl(cfg, {"extract_flat": "in_playlist", "skip_download": True}) as ydl:
-        info = ydl.extract_info(norm, download=False)
+    try:
+        with _ydl(cfg, {"extract_flat": "in_playlist", "skip_download": True}) as ydl:
+            info = ydl.extract_info(norm, download=False)
+    except Exception as exc:  # noqa: BLE001
+        raise _friendly(exc) from exc
     if info.get("_type") in ("playlist", "multi_video"):
         if kind == "video":
             kind = "playlist"
@@ -137,8 +153,11 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         "continuedl": True,  # reprise d'un téléchargement interrompu
     }
     log.info("[%s] Téléchargement (≤ %sp)…", video_id, h)
-    with _ydl(cfg, opts) as ydl:
-        info = ydl.extract_info(row["url"], download=True)
+    try:
+        with _ydl(cfg, opts) as ydl:
+            info = ydl.extract_info(row["url"], download=True)
+    except Exception as exc:  # noqa: BLE001
+        raise _friendly(exc) from exc
     path = find_downloaded(cfg, video_id)
     if not path:
         raise RuntimeError("yt-dlp n'a produit aucun fichier vidéo")

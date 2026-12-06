@@ -33,8 +33,27 @@ const Clipper = (() => {
     }
   }
 
+  // Bandeau d'erreur durable (survit au rechargement de la page) : l'échec d'une tâche
+  // de fond ne doit pas passer inaperçu sur téléphone.
+  function showAlert() {
+    const raw = sessionStorage.getItem("clipperAlert");
+    if (!raw) return;
+    const err = JSON.parse(raw);
+    const box = document.getElementById("alert");
+    box.querySelector(".alert-text").textContent = `${err.label} : ${err.message}`;
+    box.hidden = false;
+    box.querySelector("button").onclick = () => { box.hidden = true; sessionStorage.removeItem("clipperAlert"); };
+  }
+  function rememberError(err) {
+    if (!err || String(err.id) === localStorage.getItem("clipperAlertSeen")) return;
+    localStorage.setItem("clipperAlertSeen", String(err.id));
+    sessionStorage.setItem("clipperAlert", JSON.stringify(err));
+    showAlert();
+  }
+
   // --- Page d'accueil -------------------------------------------------------------
   function initIndex() {
+    showAlert();
     const form = document.getElementById("add-form");
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -98,6 +117,7 @@ const Clipper = (() => {
         if (lastStatuses && statuses !== lastStatuses) location.reload();
         lastStatuses = statuses;
         if (!busy) {
+          if (wasBusy) rememberError(st.error);
           if (wasBusy) location.reload();
           break;
         }

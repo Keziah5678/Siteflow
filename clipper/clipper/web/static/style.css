@@ -154,3 +154,9 @@ summary { cursor: pointer; color: var(--muted); font-size: 14px; }
   .frame-grid { grid-template-columns: repeat(5, 1fr); }
   .quota { flex-wrap: wrap; }
 }
+
+/* Bandeau d'erreur d'une tâche de fond */
+.alert { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; padding: 12px 14px; border-radius: 8px;
+  background: #fdecea; color: var(--bad); border: 1px solid #f2c4bf; line-height: 1.45; }
+.alert .alert-text { flex: 1; }
+.alert .btn { padding: 2px 8px; color: var(--bad); }

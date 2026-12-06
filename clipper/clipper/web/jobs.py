@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Callable
@@ -44,6 +45,7 @@ class JobRunner:
     q: "queue.Queue[Job]" = field(default_factory=queue.Queue)
     pending: list[str] = field(default_factory=list)
     current: str | None = None
+    last_error: dict | None = None  # dernier échec d'une tâche, affiché en clair sur l'accueil
     memory: _MemoryHandler = field(default_factory=_MemoryHandler)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -62,7 +64,7 @@ class JobRunner:
     def state(self) -> dict:
         with self._lock:
             return {"current": self.current, "pending": len(self.pending) - (1 if self.current else 0),
-                    "logs": list(self.memory.lines)[-60:]}
+                    "logs": list(self.memory.lines)[-60:], "error": self.last_error}
 
     def busy_with(self, key: str) -> bool:
         with self._lock:
@@ -78,6 +80,8 @@ class JobRunner:
                 job.fn(self.cfg, db)
             except Exception as exc:  # noqa: BLE001 — l'ouvrier ne doit jamais mourir
                 log.error("%s : échec (%s)", job.label, exc)
+                with self._lock:
+                    self.last_error = {"id": time.time(), "label": job.label, "message": str(exc)}
                 log.debug("Détail", exc_info=True)
             finally:
                 db.conn.close()
