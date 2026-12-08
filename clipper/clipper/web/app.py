@@ -192,6 +192,9 @@ def create_app(cfg: Config) -> FastAPI:
             "quota_max": quota.daily_limit(cfg), "uploads_left": quota.uploads_left(cfg, d),
             "quota_per_clip": quota.cost_per_clip(cfg),
             "stats": d.all_stats(), "nav": "home",
+            # Sur un serveur sans proxy ni cookies, YouTube bloque les liens : l'envoi de fichier passe en premier.
+            "links_ok": not cfg.server_mode or bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")
+                                                   or (cfg.data_dir / "cookies.txt").exists()),
         })
 
     @app.get("/video/{video_id}", response_class=HTMLResponse)

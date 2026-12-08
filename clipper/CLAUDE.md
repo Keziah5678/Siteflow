@@ -51,6 +51,7 @@ clipper add URL | run [--video ID] [--force] | publish [--limit N] | status [ID]
 - Contournements des blocages YouTube : envoi direct d'un fichier (`PUT /api/upload`, puis `ingest.register_file`, avec des ids `f…`), `data/cookies.txt`, `ingest.proxy` / `CLIPPER_PROXY`.
 - YouTube bloque l'IP des serveurs Railway pour tous les clients yt-dlp (diagnostic du 06/12/2026) : seuls un proxy résidentiel, des cookies ou l'envoi direct du fichier marchent. Bouton « Tester le téléchargement » (`/api/settings/test-youtube`) ; diagnostic complet au démarrage avec la variable `CLIPPER_SELFTEST_URL` (`selftest.py`).
 - Design : palette du logo (dégradé violet → rose, éclat doré) dans `static/style.css` ; boutons ≥ 44 px, `:focus-visible`, `prefers-reduced-motion`, libellés ARIA.
+- Sans proxy ni cookies en mode serveur, l'accueil met « Choisir une vidéo » (envoi de fichier) en action principale à la place du champ de lien (`links_ok`).
 - Un ajustement ±1 s est refusé (409) si la source a déjà été effacée par le ménage.
 
 ## Avancement

@@ -2,8 +2,9 @@
 {% block hero %}
 <div class="hero">
   <h1>Vos longues vidéos,<br><span class="grad-text">transformées en clips.</span></h1>
-  <p class="hero-sub">Collez un lien YouTube : Clipper repère les meilleurs moments, écrit les titres, crée les miniatures et les programme sur votre chaîne.</p>
+  <p class="hero-sub">Envoyez une vidéo : Clipper repère les meilleurs moments, écrit les titres, crée les miniatures et les programme sur votre chaîne.</p>
 
+  {% if links_ok %}
   <form id="add-form" class="add-form" aria-label="Ajouter une vidéo">
     <label for="add-url" class="sr-only">Lien YouTube (vidéo, playlist ou chaîne)</label>
     <input id="add-url" type="url" inputmode="url" placeholder="Collez un lien YouTube…" required autocomplete="off">
@@ -17,6 +18,17 @@
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only">
   </div>
+  {% else %}
+  <div class="upload-hero">
+    <label class="btn primary big upload-big" for="upload-file">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
+      Choisir une vidéo
+    </label>
+    <input id="upload-file" type="file" accept="video/*" class="sr-only">
+    <p>Depuis vos Photos ou vos Fichiers. Clipper s'occupe du reste : clips, titres, miniatures.</p>
+  </div>
+  <form id="add-form" hidden><input id="add-url" type="url"></form>
+  {% endif %}
   <div id="upload-progress" class="upload-progress" hidden role="progressbar" aria-label="Envoi du fichier"><div></div><span></span></div>
 
   <ul class="stats-chips" aria-label="Résumé">
