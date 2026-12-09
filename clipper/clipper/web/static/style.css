@@ -263,3 +263,10 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .upload-hero { background: #fff; border-radius: 20px; padding: 20px; box-shadow: var(--shadow-lg); max-width: 560px; text-align: center; color: var(--muted); }
 .upload-hero p { margin: 12px 0 0; font-size: 15px; }
 .upload-big { width: 100%; font-size: 19px; min-height: 60px; cursor: pointer; }
+
+/* Téléphone : l'étiquette de statut passe sous le sujet pour lui laisser la largeur */
+@media (max-width: 700px) {
+  .clip-head { flex-wrap: wrap; }
+  .clip-head-text { flex: 1 1 calc(100% - 72px); }
+  .clip-status { margin-left: 72px; }
+}
