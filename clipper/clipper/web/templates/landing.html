@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Clipper · Vos vidéos transformées en clips viraux par l'IA{% endblock %}
+{% block hero %}
+<div class="hero landing-hero">
+  <p class="eyebrow">Pour youtubeurs, TikTokers, podcasteurs et agences</p>
+  <h1>Collez un lien.<br><span class="grad-text">Récupérez vos meilleurs clips.</span></h1>
+  <p class="hero-sub">L'IA de Clipper regarde votre vidéo, repère les moments les plus forts et vous rend des clips prêts à publier : cadrés en vertical, sous-titrés, avec leurs titres.</p>
+  <div class="cta-row">
+    <a class="btn gold big" href="/inscription">Créer mes clips</a>
+    <a class="btn glass big" href="#tarifs">Voir les tarifs</a>
+  </div>
+  <ul class="source-chips" aria-label="Sources acceptées">
+    <li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Vimeo</li><li>Google Drive</li><li>Dropbox</li><li>Fichier vidéo</li>
+  </ul>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="section" aria-labelledby="t-how">
+  <h2 id="t-how" class="center-title">Comment ça marche</h2>
+  <ol class="how-grid">
+    <li class="card"><span class="how-num">1</span><h3>Collez le lien</h3><p>Une vidéo YouTube, TikTok, Instagram, un live Twitch, un lien Drive… ou envoyez directement le fichier depuis votre téléphone.</p></li>
+    <li class="card"><span class="how-num">2</span><h3>L'IA trouve les pépites</h3><p>Clipper écoute tout, choisit les passages qui accrochent et décide lui-même combien de clips valent la peine (de 5 à 15).</p></li>
+    <li class="card"><span class="how-num">3</span><h3>Téléchargez et publiez</h3><p>Chaque clip arrive avec une note, 3 idées de titre, une description et une miniature. Un clic pour le télécharger.</p></li>
+  </ol>
+</section>
+
+<section class="section" aria-labelledby="t-feat">
+  <h2 id="t-feat" class="center-title">Tout ce qu'il faut pour percer</h2>
+  <ul class="feature-grid">
+    <li class="card"><strong>Format vertical 9:16</strong><span>Cadré automatiquement sur le visage, pour TikTok, Reels et Shorts.</span></li>
+    <li class="card"><strong>Sous-titres incrustés</strong><span>Gros sous-titres mot à mot, lisibles sans le son.</span></li>
+    <li class="card"><strong>Format YouTube 16:9</strong><span>Des extraits de 2 à 5 min pour une chaîne de clips.</span></li>
+    <li class="card"><strong>Titres qui donnent envie</strong><span>3 propositions par clip, une description et des tags.</span></li>
+    <li class="card"><strong>Note de viralité</strong><span>Chaque clip est noté sur 100 : publiez les meilleurs d'abord.</span></li>
+    <li class="card"><strong>Ajustement à la seconde</strong><span>Début et fin modifiables en un geste, depuis le téléphone.</span></li>
+  </ul>
+</section>
+
+<section class="section" id="tarifs" aria-labelledby="t-price">
+  <h2 id="t-price" class="center-title">Des tarifs simples, sans engagement</h2>
+  <div class="billing-toggle" role="group" aria-label="Période de facturation">
+    <button type="button" class="toggle-btn active" data-interval="month" aria-pressed="true">Mensuel</button>
+    <button type="button" class="toggle-btn" data-interval="year" aria-pressed="false">Annuel <span class="save">2 mois offerts</span></button>
+  </div>
+  {% include "_plans.html" %}
+  <p class="center-note">Paiement sécurisé par Stripe. Résiliable en deux clics depuis votre compte.</p>
+</section>
+
+<section class="section faq" aria-labelledby="t-faq">
+  <h2 id="t-faq" class="center-title">Questions fréquentes</h2>
+  <details class="card"><summary>Quelles vidéos puis-je clipper ?</summary><p>Vos propres vidéos, ou celles d'un créateur qui vous a donné son accord. Clipper peut mentionner automatiquement le créateur dans chaque description.</p></details>
+  <details class="card"><summary>Combien de clips par vidéo ?</summary><p>L'IA décide selon la richesse de la vidéo : généralement 5 à 15 clips pour une vidéo d'une heure. Mieux vaut 5 excellents clips que 15 moyens.</p></details>
+  <details class="card"><summary>Que veut dire « heures de vidéo » ?</summary><p>C'est la durée des vidéos que vous envoyez chaque mois. Une vidéo de 45 min compte pour 45 min, quel que soit le nombre de clips obtenus.</p></details>
+  <details class="card"><summary>Puis-je changer d'offre ou arrêter ?</summary><p>Oui, à tout moment depuis la page Compte. L'abonnement reste actif jusqu'à la fin de la période payée.</p></details>
+</section>
+
+<section class="final-cta card" aria-labelledby="t-cta">
+  <h2 id="t-cta">Prêt à publier plus, sans passer vos nuits au montage ?</h2>
+  <a class="btn primary big" href="/inscription">Créer mon compte</a>
+</section>
+{% endblock %}
+
+{% block scripts %}<script>Clipper.initPlans();</script>{% endblock %}

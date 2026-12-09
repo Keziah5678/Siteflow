@@ -45,6 +45,18 @@ class Config:
         self.overrides_path.write_text(yaml.safe_dump(current, allow_unicode=True), encoding="utf-8")
         _deep_merge(self.data, current)
 
+    def for_format(self, fmt: str | None) -> "Config":
+        """Copie des réglages adaptée au format d'une vidéo (section `formats` de config.yaml)."""
+        import copy
+
+        extra = (self.data.get("formats") or {}).get(fmt or "horizontal")
+        if not extra:
+            return self
+        data = copy.deepcopy(self.data)
+        _deep_merge(data, {k: v for k, v in extra.items() if k != "label"})
+        data["format"] = fmt
+        return Config(data, self.root)
+
     @property
     def env_path(self) -> Path:
         """Fichier .env modifiable par l'interface : dans data/ en mode serveur (disque persistant)."""

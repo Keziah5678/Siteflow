@@ -1,15 +1,21 @@
 {% extends "base.html" %}
 {% block hero %}
 <div class="hero">
-  <h1>Vos longues vidéos,<br><span class="grad-text">transformées en clips.</span></h1>
-  <p class="hero-sub">Envoyez une vidéo : Clipper repère les meilleurs moments, écrit les titres, crée les miniatures et les programme sur votre chaîne.</p>
+  <h1>Collez un lien,<br><span class="grad-text">récupérez vos clips.</span></h1>
+  <p class="hero-sub">YouTube, TikTok, Instagram, Twitch, Google Drive, Dropbox… ou un fichier de votre téléphone. L'IA trouve les meilleurs moments et prépare les clips.</p>
 
-  {% if links_ok %}
-  <form id="add-form" class="add-form" aria-label="Ajouter une vidéo">
-    <label for="add-url" class="sr-only">Lien YouTube (vidéo, playlist ou chaîne)</label>
-    <input id="add-url" type="url" inputmode="url" placeholder="Collez un lien YouTube…" required autocomplete="off">
+  {% if usage.active %}
+  <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
+    <label for="add-url" class="sr-only">Lien de la vidéo</label>
+    <input id="add-url" type="url" inputmode="url" placeholder="Collez le lien d'une vidéo…" required autocomplete="off">
     <button class="btn primary big" type="submit">Créer les clips</button>
   </form>
+  <fieldset class="format-choice">
+    <legend class="sr-only">Format des clips</legend>
+    {% for key, f in FORMATS.items() %}
+    <label class="format-opt"><input type="radio" name="format" value="{{ key }}" {{ 'checked' if key == 'vertical' }}><span>{{ f.label }}</span></label>
+    {% endfor %}
+  </fieldset>
   <div class="upload-row">
     <span>ou</span>
     <label class="btn glass" for="upload-file">
@@ -20,22 +26,20 @@
   </div>
   {% else %}
   <div class="upload-hero">
-    <label class="btn primary big upload-big" for="upload-file">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
-      Choisir une vidéo
-    </label>
-    <input id="upload-file" type="file" accept="video/*" class="sr-only">
-    <p>Depuis vos Photos ou vos Fichiers. Clipper s'occupe du reste : clips, titres, miniatures.</p>
-    <a class="help-link" href="/aide/recuperer-video">Votre vidéo est sur YouTube ? Récupérez-la en 1 minute →</a>
+    <a class="btn gold big" href="/compte#offres">Choisir un abonnement</a>
+    <p>Choisissez une offre pour créer vos premiers clips. Sans engagement, résiliable en deux clics.</p>
   </div>
-  <form id="add-form" hidden><input id="add-url" type="url"></form>
   {% endif %}
   <div id="upload-progress" class="upload-progress" hidden role="progressbar" aria-label="Envoi du fichier"><div></div><span></span></div>
 
   <ul class="stats-chips" aria-label="Résumé">
     <li><strong>{{ videos|length }}</strong> vidéo(s)</li>
+    {% if user.is_admin %}
     <li><strong>{{ uploads_left }}</strong> publication(s) possible(s) aujourd'hui</li>
     <li><strong>{{ "%.2f"|format(total_cost) }} $</strong> dépensés</li>
+    {% elif usage.active %}
+    <li><strong>{{ "%.1f"|format(usage.used_h)|replace('.', ',') }} h</strong> sur {{ usage.limit_h|int }} h utilisées ce mois-ci</li>
+    {% endif %}
   </ul>
 </div>
 {% endblock %}
@@ -62,7 +66,7 @@
   {% if not videos %}
     <div class="empty-state card">
       <img src="/static/logo.svg" alt="" width="56" height="56">
-      <p><strong>Aucune vidéo pour l'instant.</strong><br>Collez un lien YouTube en haut de la page pour commencer.</p>
+      <p><strong>Aucune vidéo pour l'instant.</strong><br>Collez un lien en haut de la page pour commencer.</p>
     </div>
   {% else %}
   <ul class="video-list">
@@ -79,7 +83,7 @@
           <span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span>
           <span>{{ v.duration|ts }}</span>
           {% if v.n_total %}<span>{{ v.n_total }} clip(s){% if v.n_valid %} · {{ v.n_valid }} validé(s){% endif %}</span>{% endif %}
-          <span>{{ "%.2f"|format(v.cost) }} $</span>
+          {% if user.is_admin %}<span>{{ "%.2f"|format(v.cost) }} $</span>{% endif %}
         </div>
         {% if v.status == 'attente_fichier' %}
         <p class="new-video-note">Nouvelle vidéo sur votre chaîne ! Envoyez son fichier et l'IA prépare les clips. <a href="/aide/recuperer-video">Comment le récupérer ?</a></p>
@@ -96,7 +100,7 @@
           <input id="attach-{{ v.id }}" type="file" accept="video/*" class="sr-only" data-attach="{{ v.id }}">
         {% endif %}
         {% if v.status == 'en_revue' %}
-          <a class="btn primary" href="/video/{{ v.id }}">{% if v.n_candidates %}Revoir {{ v.n_candidates }} clip(s){% else %}Ouvrir{% endif %}</a>
+          <a class="btn primary" href="/video/{{ v.id }}">{% if user.is_admin and v.n_candidates %}Revoir {{ v.n_candidates }} clip(s){% else %}Voir les {{ v.n_total }} clip(s){% endif %}</a>
         {% endif %}
         {% if v.error %}<button class="btn" type="button" data-retry="{{ v.id }}">Réessayer</button>{% endif %}
       </div>
@@ -106,6 +110,7 @@
   {% endif %}
 </section>
 
+{% if user.is_admin %}
 <section class="section" aria-labelledby="t-publish">
   <div class="section-head">
     <h2 id="t-publish"><span class="step">2</span> Publication YouTube</h2>
@@ -162,6 +167,7 @@
     {% else %}<p class="empty">Les vues et la durée moyenne de visionnage s'affichent 2 puis 7 jours après chaque publication.</p>{% endif %}
   </div>
 </section>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}<script>Clipper.initIndex();</script>{% endblock %}

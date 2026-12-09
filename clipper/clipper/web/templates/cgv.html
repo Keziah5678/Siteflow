@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Conditions générales · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact"><h1>Conditions générales de vente et d'utilisation</h1></div>
+{% endblock %}
+{% block content %}
+<article class="card section-card legal">
+  <h2>1. Le service</h2>
+  <p>Clipper, édité par {{ legal.editor or 'Clipper' }}{% if legal.contact %} (contact : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>){% endif %}, est un logiciel en ligne qui crée des extraits courts (« clips ») à partir des vidéos que vous lui confiez, à l'aide de l'intelligence artificielle.</p>
+  <h2>2. Vos vidéos et vos droits</h2>
+  <p>Vous n'importez que des vidéos dont vous détenez les droits ou pour lesquelles vous avez l'autorisation écrite de l'auteur. Vous restez seul responsable des contenus importés et des clips que vous publiez. Clipper peut suspendre un compte en cas d'usage manifestement illicite (contenus volés, haineux, illégaux).</p>
+  <p>Vos vidéos ne sont utilisées que pour produire vos clips. Les fichiers sources sont supprimés automatiquement du serveur après traitement pour libérer de la place ; pensez à télécharger vos clips.</p>
+  <h2>3. Abonnements et paiement</h2>
+  <p>Les offres, leurs prix TTC et le volume d'heures de vidéo inclus sont indiqués sur la page Tarifs. L'abonnement est payable d'avance, chaque mois ou chaque année, par carte bancaire via Stripe. Il se renouvelle automatiquement jusqu'à sa résiliation. Les heures non utilisées ne sont pas reportées sur le mois suivant.</p>
+  <h2>4. Résiliation</h2>
+  <p>Vous pouvez résilier à tout moment depuis la page Compte. L'accès reste ouvert jusqu'à la fin de la période déjà payée ; aucune somme n'est remboursée au prorata.</p>
+  <h2>5. Droit de rétractation</h2>
+  <p>En demandant l'accès immédiat au service, vous reconnaissez que son exécution commence dès le paiement et renoncez à votre droit de rétractation de 14 jours pour la période en cours (article L221-28 du Code de la consommation). Vous pouvez toutefois écrire au support dans les 14 jours si le service ne vous convient pas : nous étudierons votre demande.</p>
+  <h2>6. Disponibilité</h2>
+  <p>Le service est fourni « en l'état ». Nous faisons de notre mieux pour qu'il fonctionne en continu, mais certaines plateformes (YouTube, TikTok…) peuvent bloquer temporairement la lecture de liens ; l'envoi direct du fichier reste toujours possible.</p>
+  <h2>7. Données personnelles</h2>
+  <p>Nous conservons votre adresse e-mail, votre mot de passe chiffré et l'historique de vos vidéos pour faire fonctionner le service. Les paiements sont traités par Stripe ; nous ne voyons jamais votre numéro de carte. Vous pouvez demander la suppression de votre compte à tout moment.</p>
+</article>
+{% endblock %}

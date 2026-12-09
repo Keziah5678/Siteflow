@@ -55,13 +55,18 @@ const Clipper = (() => {
   function initIndex() {
     showAlert();
     const form = document.getElementById("add-form");
-    form.addEventListener("submit", async (e) => {
+    const chosenFormat = () => (document.querySelector("input[name=format]:checked") || {}).value || "vertical";
+    if (form) form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = document.getElementById("add-url");
-      if (await safe(() => api("/api/add", { url: input.value }), "URL ajoutée : traitement lancé")) {
-        input.value = "";
-        poll();
-      }
+      const btn = form.querySelector("button");
+      btn.disabled = true;
+      btn.textContent = "Lecture du lien…";
+      const ok = await safe(() => api("/api/add", { url: input.value, format: chosenFormat() }),
+        "C'est parti : l'IA prépare vos clips");
+      btn.disabled = false;
+      btn.textContent = "Créer les clips";
+      if (ok) { input.value = ""; setTimeout(() => location.reload(), 900); }
     });
     // Envoi d'un fichier vidéo (XMLHttpRequest plutôt que fetch : il donne la progression).
     // attach : identifiant d'une vidéo détectée sur la chaîne, qui attendait son fichier.
@@ -73,7 +78,7 @@ const Clipper = (() => {
       box.hidden = false;
       box.scrollIntoView({ behavior: "smooth", block: "center" });
       const xhr = new XMLHttpRequest();
-      xhr.open("PUT", `/api/upload?name=${encodeURIComponent(file.name)}${attach ? `&attach=${encodeURIComponent(attach)}` : ""}`);
+      xhr.open("PUT", `/api/upload?name=${encodeURIComponent(file.name)}&format=${chosenFormat()}${attach ? `&attach=${encodeURIComponent(attach)}` : ""}`);
       xhr.upload.onprogress = (e) => {
         if (!e.lengthComputable) return;
         const pct = Math.round((100 * e.loaded) / e.total);
@@ -94,9 +99,10 @@ const Clipper = (() => {
     if (fileInput) fileInput.addEventListener("change", () => sendFile(fileInput, null));
     document.querySelectorAll("input[data-attach]").forEach((inp) =>
       inp.addEventListener("change", () => sendFile(inp, inp.dataset.attach)));
-    document.getElementById("run-btn").onclick = () => safe(() => api("/api/run", {}), "Traitement relancé").then(poll);
-    document.getElementById("publish-btn").onclick = () => safe(() => api("/api/publish", {}), "Publication lancée").then(poll);
-    document.getElementById("stats-btn").onclick = () => safe(() => api("/api/stats", {}), "Relevé lancé").then(poll);
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    on("run-btn", () => safe(() => api("/api/run", {}), "Traitement relancé").then(poll));
+    on("publish-btn", () => safe(() => api("/api/publish", {}), "Publication lancée").then(poll));
+    on("stats-btn", () => safe(() => api("/api/stats", {}), "Relevé lancé").then(poll));
     document.querySelectorAll("[data-retry]").forEach((b) =>
       (b.onclick = () => safe(() => api(`/api/video/${b.dataset.retry}/retry`, {}), "Nouvel essai lancé").then(poll)));
     poll();
@@ -147,7 +153,10 @@ const Clipper = (() => {
     }
 
     function update(card, clip) {
-      card.className = `clip card status-${clip.status}` + (cards.indexOf(card) === current ? " focused" : "");
+      const vertical = card.classList.contains("is-vertical") ? " is-vertical" : "";
+      card.className = `clip card status-${clip.status}${vertical}` + (cards.indexOf(card) === current ? " focused" : "");
+      const dl = card.querySelector("[data-download]");
+      if (dl && clip.clip_url) dl.href = clip.clip_url;
       card.querySelectorAll("[data-field]").forEach((el) => (el.textContent = clip[el.dataset.field] ?? ""));
       card.querySelector(".recut-note").hidden = !(clip.recut_pending || clip.busy);
       if (clip.thumb_url) card.querySelector("img.thumb").src = clip.thumb_url;
@@ -190,7 +199,9 @@ const Clipper = (() => {
     const decide = (card, decision) =>
       act(card, (id) => api(`/api/clip/${id}/decision`, { decision })).then((clip) => {
         if (clip && decision !== "candidat") {
-          toast(decision === "valide" ? "Validé : ajouté à la file de publication" : "Rejeté");
+          const admin = document.body.dataset.admin === "1";
+          toast(decision === "valide" ? (admin ? "Validé : ajouté à la file de publication" : "Gardé")
+            : (admin ? "Rejeté" : "Écarté"));
           focusCard(cards.indexOf(card) + 1);
         }
       });
@@ -221,6 +232,12 @@ const Clipper = (() => {
         counter.parentElement.classList.toggle("over", titleInput.value.length > 60);
       });
       card.querySelectorAll("[data-title]").forEach((b) => (b.onclick = () => chooseTitle(card, b)));
+      const copyBtn = card.querySelector("[data-copy-text]");
+      if (copyBtn) copyBtn.onclick = async () => {
+        const text = `${card.querySelector(".title-input").value}\n\n${card.querySelector("textarea[data-save=description]").value}`;
+        try { await navigator.clipboard.writeText(text); toast("Titre et description copiés"); }
+        catch (_) { toast("Copie impossible : sélectionnez le texte à la main", true); }
+      };
       // Si une re-découpe était déjà en cours au chargement de la page.
       if (!card.querySelector(".recut-note").hidden) {
         pendingRecut.add(card.dataset.clip);
@@ -259,5 +276,34 @@ const Clipper = (() => {
     focusCard(0, false);
   }
 
-  return { initIndex, initVideo, toast };
+  // --- Tarifs et abonnement ---------------------------------------------------------
+  function initPlans(wanted) {
+    let interval = "month";
+    document.querySelectorAll(".toggle-btn").forEach((b) => (b.onclick = () => {
+      interval = b.dataset.interval;
+      document.querySelectorAll(".toggle-btn").forEach((x) => {
+        x.classList.toggle("active", x === b);
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+      document.querySelectorAll("[data-price-month]").forEach((el) => (el.hidden = interval !== "month"));
+      document.querySelectorAll("[data-price-year]").forEach((el) => (el.hidden = interval !== "year"));
+    }));
+    async function go(url, body, btn) {
+      btn.disabled = true;
+      const old = btn.textContent;
+      btn.textContent = "Ouverture du paiement sécurisé…";
+      const data = await safe(() => api(url, body));
+      if (data && data.url) location.href = data.url;
+      else { btn.disabled = false; btn.textContent = old; }
+    }
+    document.querySelectorAll("[data-plan]").forEach((b) =>
+      (b.onclick = () => go("/api/checkout", { plan: b.dataset.plan, interval }, b)));
+    document.querySelectorAll("[data-portal]").forEach((b) => (b.onclick = () => go("/api/portal", {}, b)));
+    if (wanted) {
+      const card = document.querySelector(`[data-plan="${wanted}"]`);
+      if (card) { card.closest(".plan").classList.add("wanted"); card.scrollIntoView({ block: "center" }); }
+    }
+  }
+
+  return { initIndex, initVideo, initPlans, toast };
 })();

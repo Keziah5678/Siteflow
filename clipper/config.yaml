@@ -80,3 +80,29 @@ pricing:
     claude-opus-5-5:   {input: 4.00, output: 20.00}
     claude-sonnet-5-5: {input: 2.00, output: 10.00}
     claude-haiku-5-5:  {input: 0.10, output: 0.50}
+
+# Formats de clips proposés au client. Chaque format remplace les réglages ci-dessus pour la vidéo.
+formats:
+  vertical:               # TikTok, Reels, Shorts : 9:16, cadré sur le visage, sous-titres incrustés
+    label: "Vertical · TikTok, Reels, Shorts"
+    clips: {min_duration_s: 30, max_duration_s: 90}
+    ingest: {min_duration_s: 60}
+    captions: true
+  horizontal:             # YouTube : 16:9, 2 à 5 min
+    label: "Horizontal · YouTube"
+    clips: {min_duration_s: 120, max_duration_s: 300}
+    captions: false
+
+# Abonnements (prix TTC en euros ; « hours » = heures de vidéo source traitées par mois).
+# Les produits et les prix sont créés tout seuls dans Stripe au premier passage (clé STRIPE_SECRET_KEY).
+plans:
+  essentiel: {name: Essentiel, monthly: 19, yearly: 190, hours: 3,
+              pitch: "Pour se lancer et tester sur ses propres vidéos."}
+  createur:  {name: Créateur, monthly: 49, yearly: 490, hours: 10, popular: true,
+              pitch: "Pour les youtubeurs et TikTokers qui publient chaque semaine."}
+  pro:       {name: Pro, monthly: 119, yearly: 1190, hours: 30,
+              pitch: "Pour les agences, monteurs et créateurs à gros volume."}
+
+legal:
+  editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
+  contact: ""             # e-mail de contact affiché aux clients

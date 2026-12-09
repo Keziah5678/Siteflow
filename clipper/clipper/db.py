@@ -45,7 +45,28 @@ CLIP_COLUMNS = {
     "playlist_done": "INTEGER NOT NULL DEFAULT 0",
 }
 
+VIDEO_COLUMNS = {
+    "user_id": "INTEGER",                        # propriétaire (NULL = administrateur)
+    "format": "TEXT NOT NULL DEFAULT 'horizontal'",  # vertical | horizontal
+}
+
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    email           TEXT NOT NULL UNIQUE,
+    pw_hash         TEXT NOT NULL,
+    slug            TEXT NOT NULL,             -- préfixe aléatoire des identifiants de vidéo
+    is_admin        INTEGER NOT NULL DEFAULT 0,
+    plan            TEXT,                      -- essentiel | createur | pro
+    billing         TEXT,                      -- month | year
+    stripe_customer TEXT,
+    stripe_sub      TEXT,
+    sub_status      TEXT,                      -- statut Stripe : active, trialing, past_due, canceled…
+    period_end      TEXT,                      -- fin de la période payée (UTC, ISO)
+    cancel_at_end   INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sources (
     url        TEXT PRIMARY KEY,
     kind       TEXT NOT NULL,              -- video | playlist | chaine
@@ -143,11 +164,12 @@ class DB:
         self._migrate()
 
     def _migrate(self) -> None:
-        existing = {r["name"] for r in self.conn.execute("PRAGMA table_info(clips)")}
-        with self.conn:
-            for name, decl in CLIP_COLUMNS.items():
-                if name not in existing:
-                    self.conn.execute(f"ALTER TABLE clips ADD COLUMN {name} {decl}")
+        for table, columns in (("clips", CLIP_COLUMNS), ("videos", VIDEO_COLUMNS)):
+            existing = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+            with self.conn:
+                for name, decl in columns.items():
+                    if name not in existing:
+                        self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:
@@ -162,13 +184,14 @@ class DB:
                       (url, kind, now()))
 
     def add_video(self, video_id: str, url: str, source_url: str | None,
-                  title: str | None = None, duration: float | None = None) -> bool:
+                  title: str | None = None, duration: float | None = None,
+                  user_id: int | None = None, fmt: str = "horizontal") -> bool:
         """Ajoute une vidéo. Renvoie False si elle existait déjà (doublon ignoré)."""
         with self.tx() as c:
             cur = c.execute(
-                "INSERT OR IGNORE INTO videos(id, url, source_url, title, duration, created_at, updated_at)"
-                " VALUES (?,?,?,?,?,?,?)",
-                (video_id, url, source_url, title, duration, now(), now()),
+                "INSERT OR IGNORE INTO videos(id, url, source_url, title, duration, user_id, format,"
+                " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                (video_id, url, source_url, title, duration, user_id, fmt, now(), now()),
             )
             return cur.rowcount == 1
 
@@ -183,6 +206,14 @@ class DB:
             ).fetchall()
         return self.conn.execute("SELECT * FROM videos ORDER BY created_at").fetchall()
 
+    def user_videos(self, user_id: int | None, admin: bool = False) -> list[sqlite3.Row]:
+        """Vidéos d'un compte (l'administrateur voit aussi les vidéos d'avant les comptes)."""
+        if admin:
+            return self.conn.execute("SELECT * FROM videos WHERE user_id IS NULL OR user_id=?"
+                                     " ORDER BY created_at", (user_id,)).fetchall()
+        return self.conn.execute("SELECT * FROM videos WHERE user_id=? ORDER BY created_at",
+                                 (user_id,)).fetchall()
+
     def update_video(self, video_id: str, **fields: Any) -> None:
         if "meta" in fields:
             fields["meta_json"] = json.dumps(fields.pop("meta"), ensure_ascii=False)
@@ -195,6 +226,27 @@ class DB:
         with self.tx() as c:
             c.execute("UPDATE videos SET error=?, attempts=attempts+1, updated_at=? WHERE id=?",
                       (message[:2000], now(), video_id))
+
+    # --- Comptes -----------------------------------------------------------
+    def user(self, user_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+
+    def user_by_email(self, email: str) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM users WHERE email=?", (email.lower(),)).fetchone()
+
+    def add_user(self, email: str, pw_hash: str, slug: str, is_admin: bool = False) -> int:
+        with self.tx() as c:
+            cur = c.execute("INSERT INTO users(email, pw_hash, slug, is_admin, created_at) VALUES (?,?,?,?,?)",
+                            (email.lower(), pw_hash, slug, int(is_admin), now()))
+            return int(cur.lastrowid)
+
+    def update_user(self, user_id: int, **fields: Any) -> None:
+        cols = ", ".join(f"{k}=?" for k in fields)
+        with self.tx() as c:
+            c.execute(f"UPDATE users SET {cols} WHERE id=?", (*fields.values(), user_id))
+
+    def users(self) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM users ORDER BY id").fetchall()
 
     # --- Transcriptions ----------------------------------------------------
     def transcript(self, video_id: str) -> sqlite3.Row | None:

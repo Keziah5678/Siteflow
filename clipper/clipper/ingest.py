@@ -57,9 +57,8 @@ def _ydl(cfg: Config, extra: dict[str, Any]):
     return yt_dlp.YoutubeDL(opts)
 
 
-BLOCKED_MSG = ("YouTube bloque le téléchargement depuis le serveur (« confirmez que vous n'êtes pas un robot »). "
-               "Solution simple : téléchargez la vidéo depuis YouTube Studio puis utilisez le bouton "
-               "« Envoyer un fichier vidéo ». Autres solutions : page Réglages → « Si YouTube bloque ».")
+BLOCKED_MSG = ("La plateforme refuse momentanément la lecture de ce lien. Solution immédiate : téléchargez "
+               "la vidéo sur votre téléphone puis utilisez « Envoyer un fichier vidéo » (guide dans Aide).")
 
 
 def _friendly(exc: Exception) -> Exception:
@@ -105,18 +104,37 @@ def expand(cfg: Config, url: str) -> tuple[str, list[dict[str, Any]]]:
     return kind, videos
 
 
-def add_url(cfg: Config, db: DB, url: str) -> tuple[int, int, int]:
-    """Enregistre une URL. Renvoie (ajoutées, doublons, ignorées car trop courtes)."""
+def add_url(cfg: Config, db: DB, url: str, user=None, fmt: str = "horizontal") -> tuple[int, int, int]:
+    """Enregistre une URL (YouTube, TikTok, Instagram, Twitch, Vimeo…).
+
+    Renvoie (ajoutées, doublons, ignorées car trop courtes). Pour un client (user non admin),
+    une seule vidéo par lien et le forfait du mois est vérifié avant l'ajout.
+    """
+    from . import accounts
+
     kind, videos = expand(cfg, url)
+    customer = user is not None and not user["is_admin"]
+    if customer and len(videos) > 1:
+        raise ValueError("Collez le lien d'une seule vidéo (pas d'une playlist ou d'un profil entier)")
+    if not videos:
+        raise ValueError("Aucune vidéo trouvée derrière ce lien")
     db.add_source(url, kind)
-    min_duration = float(cfg.get("ingest.min_duration_s", 0) or 0)
+    min_duration = float(cfg.for_format(fmt).get("ingest.min_duration_s", 0) or 0)
+    prefix = accounts.video_prefix(user)
     added = dupes = short = 0
     for v in videos:
         if v["duration"] and v["duration"] < min_duration:
             short += 1
             log.debug("Ignorée (trop courte, %ss) : %s", v["duration"], v["title"])
+            if customer:
+                raise ValueError(f"Vidéo trop courte ({int(v['duration'])} s) : il faut au moins "
+                                 f"{int(min_duration)} s pour en tirer des clips")
             continue
-        if db.add_video(v["id"], v["url"], url, v["title"], v["duration"]):
+        if customer:
+            accounts.check_room(cfg, db, user, v["duration"] or 0)
+        vid = prefix + re.sub(r"[^\w-]", "_", str(v["id"]))[:40]
+        if db.add_video(vid, v["url"], url, v["title"], v["duration"],
+                        user_id=user["id"] if user is not None else None, fmt=fmt):
             added += 1
             log.info("Ajoutée : %s — %s", v["id"], v["title"] or "?")
         else:
@@ -147,7 +165,7 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         # Meilleure vidéo jusqu'à max_height + meilleur audio, fusionnés sans réencodage.
         "format": f"bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b",
         "merge_output_format": "mkv",
-        "outtmpl": str(cfg.subdir("videos") / "%(id)s.%(ext)s"),
+        "outtmpl": str(cfg.subdir("videos") / f"{video_id}.%(ext)s"),
         "retries": 10,
         "fragment_retries": 10,
         "continuedl": True,  # reprise d'un téléchargement interrompu
@@ -181,7 +199,8 @@ def probe_duration(path: Path) -> float:
 
 
 def register_file(cfg: Config, db: DB, path: Path, original_name: str,
-                  credit: dict | None = None, attach_to: str | None = None) -> str:
+                  credit: dict | None = None, attach_to: str | None = None,
+                  user=None, fmt: str = "horizontal") -> str:
     """Ajoute une vidéo envoyée directement (sans télécharger depuis YouTube). Renvoie son identifiant.
 
     credit : {"name", "channel_url"} quand on clippe un autre créateur avec son autorisation.
@@ -189,6 +208,9 @@ def register_file(cfg: Config, db: DB, path: Path, original_name: str,
     attendait son fichier ; elle garde alors son identifiant et son lien YouTube.
     """
     duration = probe_duration(path)
+    if user is not None and not user["is_admin"] and not attach_to:
+        from . import accounts
+        accounts.check_room(cfg, db, user, duration)
     existing = db.video(attach_to) if attach_to else None
     if attach_to and not existing:
         raise ValueError("Vidéo inconnue")
@@ -199,7 +221,8 @@ def register_file(cfg: Config, db: DB, path: Path, original_name: str,
         title = existing["title"] or video_id
     else:
         title = Path(original_name).stem.replace("_", " ").strip() or video_id
-        db.add_video(video_id, f"fichier:{original_name}", None, title, duration)
+        db.add_video(video_id, f"fichier:{original_name}", None, title, duration,
+                     user_id=user["id"] if user is not None else None, fmt=fmt)
     meta = {"title": title, "channel": (credit or {}).get("name", ""), "duration": duration, "chapters": []}
     if credit:
         meta["credit"] = credit
@@ -231,7 +254,12 @@ def direct_link(url: str) -> str:
     return url
 
 
-def import_link(cfg: Config, db: DB, url: str, credit: dict | None = None) -> str:
+def is_share_link(url: str) -> bool:
+    return any(h in url for h in ("drive.google.com", "drive.usercontent.google.com", "dropbox.com"))
+
+
+def import_link(cfg: Config, db: DB, url: str, credit: dict | None = None,
+                user=None, fmt: str = "horizontal") -> str:
     """Télécharge une vidéo depuis un lien de partage puis l'enregistre comme un fichier envoyé."""
     import httpx
 
@@ -261,7 +289,7 @@ def import_link(cfg: Config, db: DB, url: str, credit: dict | None = None) -> st
         suffix = Path(name).suffix.lower() or ".mp4"
         video = tmp.with_suffix(suffix)
         tmp.replace(video)
-        return register_file(cfg, db, video, name, credit=credit)
+        return register_file(cfg, db, video, name, credit=credit, user=user, fmt=fmt)
     except Exception:
         tmp.unlink(missing_ok=True)
         raise

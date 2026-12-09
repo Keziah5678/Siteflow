@@ -58,6 +58,15 @@ clipper add URL | run [--video ID] [--force] | publish [--limit N] | status [ID]
 - Veille de chaîne (`watch.py`, Réglages → « Nouvelles vidéos automatiques ») : `maintenance.tick` lit les dernières vidéos de `watch.channel` publiées après `watch.since` (2 unités de quota). Si les liens YouTube sont bloqués (`links_ok` faux), la vidéo attend au statut `attente_fichier` et l'accueil propose « Envoyer le fichier » (`PUT /api/upload?attach=ID`, rattaché par `register_file(attach_to=…)`).
 - Un ajustement ±1 s est refusé (409) si la source a déjà été effacée par le ménage.
 
+## Version commerciale (comptes clients et abonnements)
+- `accounts.py` : comptes (PBKDF2), compte `admin` créé au démarrage avec `CLIPPER_PASSWORD`, forfait en heures de vidéo par mois calendaire (`used_seconds`, `check_room`), préfixe d'identifiant `u<slug>-` par client (deux clients peuvent clipper la même vidéo).
+- `billing.py` : Stripe sans webhook. Prix retrouvés ou créés par `lookup_key` (`clipper_<offre>_<month|year>`), Checkout en mode abonnement, confirmation au retour (`/compte?session=…`, vérifie `client_reference_id`), `sync_all` dans `maintenance.tick`, portail client (configuration créée au premier besoin, changement d'offre inclus). Clé `STRIPE_SECRET_KEY` saisie dans Réglages.
+- Offres dans `config.yaml` → `plans` (prix TTC, heures/mois) ; formats dans `formats` (`Config.for_format` fusionne les réglages du format : durées, `captions`).
+- Format vertical : `cut.video_filter` recadre en 9:16 sur la médiane des visages (`face_center`), sous-titres ASS incrustés par groupes de 3 mots (`caption_groups`, police Inter fournie, filtre `subtitles` = libass).
+- Web : `/` = page de vente si déconnecté, tableau de bord sinon ; `/inscription`, `/login` (e-mail + mot de passe ; l'admin se connecte avec « admin »), `/compte`, `/cgv`. Chaque vidéo et chaque clip est filtré par propriétaire (`own_video`, `get_clip`) ; Réglages, publication YouTube, stats : administrateur seulement (`need_admin`). La file de publication ne prend que les clips de l'administrateur ; les clients téléchargent leurs clips.
+- Un client colle un seul lien vidéo (pas de chaîne entière) ; le lien est lu pendant la requête pour afficher l'erreur tout de suite. Les liens Drive/Dropbox passent par `ingest.import_link`.
+- Limite connue : YouTube (et parfois TikTok) bloquent l'IP de Railway ; il faut un proxy résidentiel (Réglages → téléchargement) pour que les liens marchent en ligne.
+
 ## Avancement
 - [x] Phase 1 : ingestion, transcription, sélection
 - [x] Phase 2 : bornes, titres, découpe, miniatures, revue web

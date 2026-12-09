@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Mon compte · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Mon compte</h1>
+  <p class="hero-sub">{{ user.email }}</p>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if message %}<div class="alert alert-info" role="status"><span class="alert-text">{{ message }}</span></div>{% endif %}
+
+<section class="card section-card" aria-labelledby="t-sub">
+  <h2 id="t-sub">Mon abonnement</h2>
+  {% if user.is_admin %}
+    <p class="hint">Compte administrateur : aucune limite, rien à payer.</p>
+  {% elif usage.active %}
+    <p class="sub-line"><span class="pill pill-ok">Actif</span> Offre <strong>{{ plan.name }}</strong>, paiement {{ 'annuel' if user.billing == 'year' else 'mensuel' }}.
+      {% if user.cancel_at_end %}Se termine le {{ period_end }}.{% else %}Prochain renouvellement le {{ period_end }}.{% endif %}</p>
+    <div class="usage">
+      <div class="usage-bar" role="progressbar" aria-label="Heures de vidéo utilisées ce mois-ci" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ usage.pct }}"><div style="width: {{ usage.pct }}%"></div></div>
+      <span><strong>{{ "%.1f"|format(usage.used_h)|replace('.', ',') }} h</strong> utilisées sur {{ usage.limit_h|int }} h ce mois-ci</span>
+    </div>
+    <button class="btn" type="button" data-portal>Factures, carte bancaire, résiliation</button>
+  {% else %}
+    <p class="hint">Vous n'avez pas encore d'abonnement. Choisissez une offre pour créer vos clips : le paiement se fait en toute sécurité sur Stripe.</p>
+  {% endif %}
+</section>
+
+{% if not user.is_admin %}
+<section class="section" aria-labelledby="t-plans" id="offres">
+  <h2 id="t-plans" class="center-title">{{ 'Changer d\'offre' if usage.active else 'Choisissez votre offre' }}</h2>
+  {% if not billing_on %}<p class="center-note">Les paiements ouvrent très bientôt.</p>{% endif %}
+  <div class="billing-toggle" role="group" aria-label="Période de facturation">
+    <button type="button" class="toggle-btn active" data-interval="month" aria-pressed="true">Mensuel</button>
+    <button type="button" class="toggle-btn" data-interval="year" aria-pressed="false">Annuel <span class="save">2 mois offerts</span></button>
+  </div>
+  {% include "_plans.html" %}
+</section>
+{% endif %}
+
+<p class="center-note"><a href="/logout">Se déconnecter</a></p>
+{% endblock %}
+
+{% block scripts %}<script>Clipper.initPlans({{ wanted|tojson }});</script>{% endblock %}

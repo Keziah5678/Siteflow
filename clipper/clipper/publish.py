@@ -89,7 +89,10 @@ def build_body(cfg: Config, clip, publish_at: datetime) -> dict:
 def queue(db: DB) -> list:
     """File de publication : clips validés, dans l'ordre de validation."""
     return db.conn.execute(
-        "SELECT * FROM clips WHERE status='valide' ORDER BY COALESCE(queued_at, updated_at), id"
+        # Seuls les clips de l'administrateur partent sur sa chaîne : les clients téléchargent les leurs.
+        "SELECT c.* FROM clips c JOIN videos v ON v.id = c.video_id LEFT JOIN users u ON u.id = v.user_id"
+        " WHERE c.status='valide' AND (v.user_id IS NULL OR u.is_admin = 1)"
+        " ORDER BY COALESCE(c.queued_at, c.updated_at), c.id"
     ).fetchall()
 
 

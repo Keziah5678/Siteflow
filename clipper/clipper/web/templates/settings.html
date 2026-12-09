@@ -40,6 +40,35 @@
       <form data-key="ANTHROPIC_API_KEY"><input type="password" placeholder="Collez la clé Anthropic ici" autocomplete="off" aria-label="Clé Anthropic"><button class="btn primary">Enregistrer</button></form>
     </div>
   </div>
+
+  <div class="setting">
+    <div>
+      <div class="name">Stripe (paiement des abonnements)</div>
+      <div class="state {{ 'ok' if keys.STRIPE_SECRET_KEY else 'missing' }}">{{ '✓ Clé enregistrée : les clients peuvent payer' if keys.STRIPE_SECRET_KEY else '✗ Clé manquante : les clients ne peuvent pas encore payer' }}</div>
+    </div>
+    <div>
+      <ol>
+        <li>Sur <a href="https://dashboard.stripe.com/apikeys" target="_blank">dashboard.stripe.com</a> → <em>Développeurs</em> → <em>Clés API</em>.</li>
+        <li>Copiez la <em>clé secrète</em> (<code>sk_live_…</code> pour de vrais paiements, <code>sk_test_…</code> pour essayer).</li>
+      </ol>
+      <p class="hint small">Les offres (prix mensuels et annuels) se créent toutes seules dans Stripe au premier paiement.</p>
+      <form data-key="STRIPE_SECRET_KEY"><input type="password" placeholder="Collez la clé secrète Stripe ici" autocomplete="off" aria-label="Clé Stripe"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+</section>
+
+<section class="card section-card" aria-labelledby="t-clients">
+  <h2 id="t-clients">Clients</h2>
+  {% if clients %}
+  <p class="hint">{{ clients|selectattr('active')|list|length }} abonné(s) actif(s) sur {{ clients|length }} compte(s).</p>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">E-mail</th><th scope="col">Offre</th><th scope="col">Statut</th><th scope="col">Ce mois-ci</th><th scope="col">Inscrit le</th></tr></thead>
+    <tbody>{% for c in clients %}
+      <tr><td>{{ c.email }}</td><td>{{ c.plan }} {{ c.billing }}</td><td>{{ '✓ Actif' if c.active else 'Sans abonnement' }}</td>
+        <td>{{ "%.1f"|format(c.used_h) }} h</td><td>{{ c.created }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucun client pour l'instant. Partagez l'adresse du site : chacun crée son compte et choisit son offre.</p>{% endif %}
 </section>
 
 <section class="card section-card">

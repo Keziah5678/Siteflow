@@ -22,13 +22,15 @@ def server(cfg, monkeypatch):
 
 
 def login(c):
-    return c.post("/login", data={"password": "secret-test"}, follow_redirects=False)
+    return c.post("/login", data={"email": "admin", "password": "secret-test"}, follow_redirects=False)
 
 
 def test_tout_est_protege_sauf_connexion_et_sante(server):
     assert server.get("/healthz").status_code == 200
     assert server.get("/login").status_code == 200
     r = server.get("/", follow_redirects=False)
+    assert r.status_code == 200 and "Tarifs" in r.text and "49 €" in r.text  # page de vente publique
+    r = server.get("/compte", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
     assert server.get("/api/state").status_code == 401
     assert server.get("/media/clips/x.mp4", follow_redirects=False).status_code == 303
@@ -55,8 +57,8 @@ def test_connexion_ouvre_l_acces(server):
 
 def test_jeton_signe_et_expiration(tmp_path):
     key = auth.secret_key(tmp_path)
-    tok = auth.make_token(key, now=1000)
-    assert auth.check_token(key, tok, now=2000)
+    tok = auth.make_token(key, 7, now=1000)
+    assert auth.check_token(key, tok, now=2000) == 7
     assert not auth.check_token(key, tok, now=1000 + auth.DURATION + 1)
     assert not auth.check_token(key, tok.replace(tok[-1], "0" if tok[-1] != "0" else "1"), now=2000)
     assert not auth.check_token(b"autre-cle", tok, now=2000)

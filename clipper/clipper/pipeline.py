@@ -37,8 +37,9 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
         if row["status"] not in STEPS:
             return row["status"] == FINAL_STATUS
         label, step = STEPS[row["status"]]
+        vcfg = cfg.for_format(row["format"] if "format" in row.keys() else None)
         try:
-            step(cfg, db, video_id)
+            step(vcfg, db, video_id)
         except ConfigError:
             raise  # erreur de configuration : inutile de continuer avec les autres vidéos
         except KeyboardInterrupt:

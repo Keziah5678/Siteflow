@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#5b21d6">
-  <title>Connexion · Clipper</title>
-  <link rel="stylesheet" href="/static/style.css?v=2">
+  <title>{{ 'Créer un compte' if mode == 'signup' else 'Connexion' }} · Clipper</title>
+  <link rel="stylesheet" href="/static/style.css?v=3">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,15 +13,30 @@
 </head>
 <body class="login-body">
   <main class="login-wrap">
-    <img class="login-logo" src="/static/logo.svg" alt="" width="84" height="84">
-    <h1>Clipper</h1>
-    <p class="login-sub">Vos longues vidéos, transformées en clips.</p>
-    <form class="card login-card" method="post" action="/login">
-      <label class="field-label" for="password">Mot de passe</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" autofocus required
-             {% if error %}aria-invalid="true" aria-describedby="pw-error"{% endif %}>
-      {% if error %}<p class="error-line" id="pw-error" role="alert">Mot de passe incorrect.</p>{% endif %}
-      <button class="btn primary big" type="submit">Entrer</button>
+    <a href="/" aria-label="Clipper, accueil"><img class="login-logo" src="/static/logo.svg" alt="" width="84" height="84"></a>
+    <h1>{{ 'Créez votre compte' if mode == 'signup' else 'Bon retour !' }}</h1>
+    <p class="login-sub">{{ 'Vos premiers clips dans quelques minutes.' if mode == 'signup' else 'Connectez-vous pour retrouver vos clips.' }}</p>
+    <form class="card login-card" method="post" action="{{ '/inscription' if mode == 'signup' else '/login' }}">
+      <label class="field-label" for="email">Adresse e-mail</label>
+      <input id="email" name="email" type="{{ 'email' if mode == 'signup' else 'text' }}" autocomplete="{{ 'email' if mode == 'signup' else 'username' }}"
+             value="{{ email or '' }}" inputmode="email" autocapitalize="none" required autofocus
+             {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
+      <label class="field-label" for="password">Mot de passe{% if mode == 'signup' %} <span class="counter">8 caractères minimum</span>{% endif %}</label>
+      <input id="password" name="password" type="password" minlength="{{ 8 if mode == 'signup' else 1 }}"
+             autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}" required>
+      {% if mode == 'signup' %}
+        <input type="hidden" name="plan" value="{{ plan or '' }}">
+        <label class="check consent">
+          <input type="checkbox" name="cgv" value="1" required>
+          <span>J'accepte les <a href="/cgv" target="_blank">conditions générales</a> et je n'importe que des vidéos dont j'ai les droits ou l'autorisation.</span>
+        </label>
+      {% endif %}
+      {% if error %}<p class="error-line" id="form-error" role="alert">{{ error }}</p>{% endif %}
+      <button class="btn primary big" type="submit">{{ 'Créer mon compte' if mode == 'signup' else 'Se connecter' }}</button>
+      <p class="switch-line">
+        {% if mode == 'signup' %}Déjà un compte ? <a href="/login">Se connecter</a>
+        {% else %}Pas encore de compte ? <a href="/inscription">Créer un compte</a>{% endif %}
+      </p>
     </form>
   </main>
 </body>

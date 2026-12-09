@@ -61,6 +61,12 @@ def youtube_connected(cfg: Config) -> bool:
 def tick(cfg: Config, db: DB) -> None:
     """Un passage complet. Chaque partie est isolée : l'échec de l'une n'empêche pas les autres."""
     try:
+        from . import billing
+
+        billing.sync_all(db)  # résiliations, impayés et renouvellements des abonnements clients
+    except Exception as exc:  # noqa: BLE001
+        log.error("Synchronisation des abonnements : %s", exc)
+    try:
         pipeline.run(cfg, db)
     except ConfigError as exc:
         log.warning("Traitement en pause : %s", exc)

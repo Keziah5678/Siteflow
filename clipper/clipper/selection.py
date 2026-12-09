@@ -12,6 +12,7 @@ import json
 from typing import Any
 
 from . import llm
+from .bounds import fmt_duration
 from .config import Config
 from .db import DB
 from .llm import ClaudeResult, Caller, extract_json, load_prompt, render  # noqa: F401 (réexport)
@@ -143,6 +144,14 @@ def merge_candidates(cands: list[dict], max_overlap: float, max_clips: int) -> l
     return kept
 
 
+FORMAT_DESC = {
+    "horizontal": "des extraits horizontaux publiés comme des vidéos YouTube autonomes",
+    "vertical": ("des clips verticaux courts pour TikTok, Instagram Reels et YouTube Shorts : "
+                 "il faut une accroche dans les 3 premières secondes (phrase choc, question, "
+                 "promesse), du rythme, et une chute nette"),
+}
+
+
 # --- Étape complète ---------------------------------------------------------------
 
 def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> list[dict]:
@@ -173,8 +182,9 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
         })
         sys_txt = render(system, {
             "min_clips": min_clips, "max_clips": max_clips,
-            "min_duration": cfg.get("clips.min_duration_s", 120) // 60,
-            "max_duration": cfg.get("clips.max_duration_s", 300) // 60,
+            "min_duration": fmt_duration(cfg.get("clips.min_duration_s", 120)),
+            "max_duration": fmt_duration(cfg.get("clips.max_duration_s", 300)),
+            "format_desc": FORMAT_DESC.get(cfg.get("format") or "horizontal", FORMAT_DESC["horizontal"]),
         })
         text = llm.cached_call(cfg, db, video_id, "selection", f"selection-bloc{n}",
                                sys_txt, user, CANDIDATES_SCHEMA, caller)

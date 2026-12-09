@@ -1,4 +1,7 @@
-"""Découpe ffmpeg : précise à la frame, 1080p 16:9, fondu audio, volume normalisé (−14 LUFS).
+"""Découpe ffmpeg : précise à la frame, fondu audio, volume normalisé (−14 LUFS).
+
+Deux formats : horizontal 1920×1080 (YouTube) ou vertical 1080×1920 (TikTok, Reels, Shorts),
+recadré sur le visage principal, avec sous-titres incrustés mot à mot.
 
 Le `-ss` placé avant `-i` avec réencodage est précis à la frame (ffmpeg décode depuis
 l'image clé précédente et jette ce qui précède). La normalisation se fait en deux
@@ -56,13 +59,115 @@ def audio_filter(duration: float, fade: float, target: float, measured: dict | N
             f"afade=t=out:st={fade_out:.3f}:d={fade}")
 
 
-def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float) -> None:
+FONTS_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
+
+
+def face_center(src: Path, start: float, end: float, samples: int = 7) -> float:
+    """Position horizontale (0 à 1) du visage principal sur le segment ; 0,5 si aucun visage."""
+    import cv2
+
+    detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    cap = cv2.VideoCapture(str(src))
+    centers: list[float] = []
+    try:
+        for i in range(samples):
+            t = start + (end - start) * (i + 0.5) / samples
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+            ok, img = cap.read()
+            if not ok:
+                continue
+            h, w = img.shape[:2]
+            scale = 640 / w if w > 640 else 1.0
+            gray = cv2.cvtColor(cv2.resize(img, None, fx=scale, fy=scale), cv2.COLOR_BGR2GRAY)
+            faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=6,
+                                              minSize=(gray.shape[1] // 20, gray.shape[1] // 20))
+            if len(faces):
+                x, _y, fw, _fh = max(faces, key=lambda f: f[2] * f[3])
+                centers.append((x + fw / 2) / gray.shape[1])
+    finally:
+        cap.release()
+    if not centers:
+        return 0.5
+    centers.sort()
+    return round(centers[len(centers) // 2], 4)  # médiane : un faux positif ne fait pas sauter le cadre
+
+
+def _ass_time(t: float) -> str:
+    cs = int(round(max(0.0, t) * 100))
+    h, rem = divmod(cs, 360000)
+    m, rem = divmod(rem, 6000)
+    sec, cs = divmod(rem, 100)
+    return f"{h}:{m:02d}:{sec:02d}.{cs:02d}"
+
+
+def caption_groups(words: list, start: float, end: float, max_words: int = 3) -> list[tuple[float, float, str]]:
+    """Petits groupes de mots (≤ 3) calés sur le temps du clip, comme les sous-titres TikTok."""
+    groups: list[tuple[float, float, str]] = []
+    cur: list = []
+
+    def flush() -> None:
+        if cur:
+            groups.append((max(0.0, cur[0].start - start), min(end, cur[-1].end) - start,
+                           " ".join(w.text for w in cur)))
+            cur.clear()
+
+    for w in words:
+        if w.end <= start or w.start >= end:
+            continue
+        if cur and (len(cur) >= max_words or w.start - cur[-1].end > 0.6):
+            flush()
+        cur.append(w)
+        if w.text[-1:] in ".!?,;:":
+            flush()
+    flush()
+    # Chaque groupe reste affiché jusqu'au suivant (pas de clignotement entre deux mots).
+    return [(a, max(b, groups[i + 1][0]) if i + 1 < len(groups) and groups[i + 1][0] - b < 0.6 else b, txt)
+            for i, (a, b, txt) in enumerate(groups)]
+
+
+def write_ass(groups: list[tuple[float, float, str]], out: Path) -> Path:
+    head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n"
+            "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
+            "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, "
+            "Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+            "Style: Clip,Inter Display Black,86,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,"
+            "100,100,0,0,1,7,2,2,80,80,560,1\n\n"
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    lines = []
+    for a, b, text in groups:
+        text = text.replace("\\", "").replace("{", "(").replace("}", ")").upper()
+        lines.append(f"Dialogue: 0,{_ass_time(a)},{_ass_time(b)},Clip,,0,0,0,,{text}")
+    out.write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
+def _filter_path(path: Path) -> str:
+    return str(path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+
+
+def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None) -> str:
+    if fmt != "vertical":
+        return ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
+                "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p")
+    vf = (f"crop=w='min(iw,trunc(ih*9/32)*2)':h=ih:x='min(max(0,{cx:.4f}*iw-ow/2),iw-ow)':y=0,"
+          "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,"
+          "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
+    if ass:
+        vf += f",subtitles=filename='{_filter_path(ass)}':fontsdir='{_filter_path(FONTS_DIR)}'"
+    return vf + ",format=yuv420p"
+
+
+def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
+             words: list | None = None) -> None:
     duration = end - start
     fade = float(cfg.get("clips.fade_s", 0.3))
     target = float(cfg.get("clips.loudness_lufs", -14))
     measured = measure_loudness(src, start, duration, target)
-    vf = ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
-          "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p")
+    fmt = cfg.get("format") or "horizontal"
+    ass = None
+    if fmt == "vertical" and cfg.get("captions") and words:
+        ass = write_ass(caption_groups(words, start, end), out.with_suffix(".ass"))
+    vf = video_filter(fmt, face_center(src, start, end) if fmt == "vertical" else 0.5, ass)
     tmp = out.with_suffix(".tmp.mp4")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
            "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{duration:.3f}",
@@ -73,6 +178,8 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float) -> Non
            "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
            "-movflags", "+faststart", str(tmp)]
     proc = subprocess.run(cmd, capture_output=True, text=True)
+    if ass:
+        ass.unlink(missing_ok=True)
     if proc.returncode != 0:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg a échoué : {proc.stderr.strip()[-400:]}")
@@ -83,12 +190,20 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
     """Découpe un clip si son fichier est absent ou si ses bornes ont changé."""
     clip = db.clip(clip_id)
     video = db.video(clip["video_id"])
+    cfg = cfg.for_format(video["format"])  # appelée aussi depuis l'interface (re-découpe)
     out = cfg.subdir("clips") / f"{clip['video_id']}_{clip_id}.mp4"
     sig = signature(clip["start"], clip["end"])
     if clip["clip_path"] and Path(clip["clip_path"]).exists() and clip["cut_sig"] == sig:
         return Path(clip["clip_path"])
     log.info("[%s] Découpe du clip %d (%.0f s)…", clip["video_id"], clip_id, clip["end"] - clip["start"])
-    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"])
+    words = None
+    if cfg.get("format") == "vertical" and cfg.get("captions"):
+        from .transcript import load_words
+        try:
+            words = load_words(db, clip["video_id"])
+        except Exception:  # noqa: BLE001 — sans transcription, clip sans sous-titres
+            words = None
+    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words)
     db.update_clip(clip_id, clip_path=str(out), cut_sig=sig)
     return out
 

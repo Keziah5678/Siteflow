@@ -22,7 +22,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .. import cut, ingest, maintenance, pipeline, publish, quota, stats, thumbs, watch, youtube
+from starlette.concurrency import run_in_threadpool
+
+from .. import accounts, billing, cut, ingest, maintenance, pipeline, publish, quota, stats, thumbs, watch, youtube
 from ..bounds import fmt_duration
 from ..config import Config
 from ..db import DB, now
@@ -53,8 +55,9 @@ def video_progress(status: str) -> int:
 
 def youtube_thumb(video_id: str, url: str | None) -> str | None:
     """Vignette publique de la vidéo YouTube d'origine (aucune pour un fichier envoyé)."""
-    if url and url.startswith("http") and ("youtu" in url):
-        return f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
+    m = re.search(r"(?:v=|youtu\.be/|shorts/|live/)([\w-]{11})", url or "")
+    if m:
+        return f"https://i.ytimg.com/vi/{m.group(1)}/mqdefault.jpg"
     return None
 
 
@@ -77,35 +80,113 @@ def create_app(cfg: Config) -> FastAPI:
     runner.start()
     key = auth.secret_key(cfg.data_dir)
 
+    boot = DB(cfg.db_path)
+    accounts.ensure_admin(boot)
+    boot.conn.close()
+
+    def local_admin():
+        """Usage local sans mot de passe : on est l'administrateur."""
+        d = DB(cfg.db_path)
+        user = d.user_by_email("admin")
+        if not user:
+            import secrets as _s
+            d.add_user("admin", accounts.hash_password(_s.token_hex(16)), "", True)
+            user = d.user_by_email("admin")
+        return user
+
     @app.middleware("http")
     async def require_login(request: Request, call_next):
-        if auth.password() and not auth.is_public(request.url.path) \
-                and not auth.check_token(key, request.cookies.get(auth.COOKIE)):
+        user = None
+        if not auth.password():
+            user = local_admin()
+        else:
+            uid = auth.check_token(key, request.cookies.get(auth.COOKIE))
+            if uid is not None:
+                user = DB(cfg.db_path).user(uid)
+        request.state.user = user
+        if user is None and not auth.is_public(request.url.path):
             if request.url.path.startswith("/api/"):
                 return JSONResponse({"error": "Session expirée : reconnectez-vous"}, status_code=401)
             return RedirectResponse("/login", status_code=303)
         return await call_next(request)
 
+    def need_admin(request: Request):
+        user = request.state.user
+        if not user or not user["is_admin"]:
+            raise HTTPException(403, "Réservé à l'administrateur de Clipper")
+        return user
+
+    def can_see(user, video) -> bool:
+        if user is None or video is None:
+            return False
+        return video["user_id"] == user["id"] or (bool(user["is_admin"]) and video["user_id"] is None)
+
+    def own_video(d: DB, request: Request, video_id: str):
+        v = d.video(video_id)
+        if not can_see(request.state.user, v):
+            raise HTTPException(404, "Vidéo inconnue")
+        return v
+
+    def set_session(resp, user_id: int):
+        resp.set_cookie(auth.COOKIE, auth.make_token(key, user_id), max_age=auth.DURATION, httponly=True,
+                        samesite="lax", secure=cfg.server_mode)
+        return resp
+
     @app.get("/healthz")
     def healthz():
         return {"ok": True}
 
+    async def form_data(request: Request) -> dict[str, str]:
+        from urllib.parse import parse_qs
+        return {k: v[0] for k, v in parse_qs((await request.body()).decode()).items()}
+
     @app.get("/login", response_class=HTMLResponse)
     def login_page(request: Request):
-        return templates.TemplateResponse(request, "login.html", {"error": request.query_params.get("e")})
+        return templates.TemplateResponse(request, "login.html", {
+            "mode": "login", "error": "Adresse ou mot de passe incorrect." if request.query_params.get("e") else None})
 
     @app.post("/login")
     async def login(request: Request):
-        form = await request.body()
-        from urllib.parse import parse_qs
-        given = parse_qs(form.decode()).get("password", [""])[0]
-        if not auth.check_password(given):
+        form = await form_data(request)
+        d = DB(cfg.db_path)
+        user = accounts.authenticate(d, form.get("email", "admin") or "admin", form.get("password", ""))
+        if not user:
             await asyncio.sleep(1.5)  # freine les essais en série
             return RedirectResponse("/login?e=1", status_code=303)
+        return set_session(RedirectResponse("/", status_code=303), user["id"])
+
+    @app.get("/inscription", response_class=HTMLResponse)
+    def signup_page(request: Request):
+        return templates.TemplateResponse(request, "login.html", {
+            "mode": "signup", "plan": request.query_params.get("offre", ""), "error": None})
+
+    @app.post("/inscription")
+    async def signup(request: Request):
+        form = await form_data(request)
+        error = None
+        if not form.get("cgv"):
+            error = "Acceptez les conditions générales pour créer votre compte."
+        else:
+            try:
+                uid = accounts.create_user(DB(cfg.db_path), form.get("email", ""), form.get("password", ""))
+            except ValueError as exc:
+                error = str(exc)
+        if error:
+            return templates.TemplateResponse(request, "login.html", {
+                "mode": "signup", "error": error, "email": form.get("email", ""), "plan": form.get("plan", "")},
+                status_code=400)
+        target = f"/compte?offre={form['plan']}" if form.get("plan") in accounts.plans(cfg) else "/compte"
+        return set_session(RedirectResponse(target, status_code=303), uid)
+
+    @app.get("/logout")
+    def logout():
         resp = RedirectResponse("/", status_code=303)
-        resp.set_cookie(auth.COOKIE, auth.make_token(key), max_age=auth.DURATION, httponly=True,
-                        samesite="lax", secure=cfg.server_mode)
+        resp.delete_cookie(auth.COOKIE)
         return resp
+
+    @app.get("/cgv", response_class=HTMLResponse)
+    def cgv(request: Request):
+        return templates.TemplateResponse(request, "cgv.html", {"nav": "", "legal": cfg.get("legal", {}) or {}})
 
     if cfg.server_mode or cfg.get("scheduler.enabled", False):
         # Travaux automatiques : traitement, publication, statistiques, ménage.
@@ -125,7 +206,8 @@ def create_app(cfg: Config) -> FastAPI:
         return datetime.fromisoformat(iso).astimezone(tz).strftime("%d/%m/%Y %H:%M")
 
     templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt)
-    templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS)
+    templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,
+                                 PLANS=accounts.plans(cfg), FORMATS=cfg.get("formats", {}) or {})
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
@@ -167,12 +249,22 @@ def create_app(cfg: Config) -> FastAPI:
         }
 
     # --- Pages --------------------------------------------------------------------
+    def usage(d: DB, user) -> dict:
+        used = accounts.used_seconds(d, user["id"])
+        limit = accounts.limit_seconds(cfg, user)
+        return {"used_h": used / 3600, "limit_h": limit / 3600 if limit != float("inf") else None,
+                "pct": min(100, round(100 * used / limit)) if limit and limit != float("inf") else 0,
+                "active": accounts.is_active(user)}
+
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
+        user = request.state.user
+        if user is None:
+            return templates.TemplateResponse(request, "landing.html", {"nav": "", "links_ok": watch.links_ok(cfg)})
         d = db()
         costs = d.cost_by_video()
         videos = []
-        for v in d.videos():
+        for v in d.user_videos(user["id"], bool(user["is_admin"])):
             clips = d.clips(v["id"])
             videos.append({
                 "id": v["id"], "title": v["title"] or v["url"], "status": v["status"],
@@ -191,7 +283,7 @@ def create_app(cfg: Config) -> FastAPI:
             "total_cost": d.total_cost(), "quota_left": quota.remaining(cfg, d),
             "quota_max": quota.daily_limit(cfg), "uploads_left": quota.uploads_left(cfg, d),
             "quota_per_clip": quota.cost_per_clip(cfg),
-            "stats": d.all_stats(), "nav": "home",
+            "stats": d.all_stats(), "nav": "home", "user": user, "usage": usage(d, user),
             # Sur un serveur sans proxy ni cookies, YouTube bloque les liens : l'envoi de fichier passe en premier.
             "links_ok": watch.links_ok(cfg),
         })
@@ -199,34 +291,61 @@ def create_app(cfg: Config) -> FastAPI:
     @app.get("/video/{video_id}", response_class=HTMLResponse)
     def video_page(request: Request, video_id: str):
         d = db()
-        v = d.video(video_id)
-        if not v:
-            raise HTTPException(404, "Vidéo inconnue")
+        v = own_video(d, request, video_id)
+        vcfg = cfg.for_format(v["format"])
         clips = [clip_dict(c) for c in d.clips(video_id)]
         main = [c for c in clips if c["status"] != "hors_duree"]
         rejected = [c for c in clips if c["status"] == "hors_duree"]
         return templates.TemplateResponse(request, "video.html", {
             "nav": "home", "video": v, "clips": main, "rejected": rejected, "cost": d.cost_by_video().get(video_id, 0),
-            "limits": {"min": cfg.get("clips.min_duration_s", 120), "max": cfg.get("clips.max_duration_s", 300)},
+            "user": request.state.user, "vertical": v["format"] == "vertical",
+            "limits": {"min": vcfg.get("clips.min_duration_s", 120), "max": vcfg.get("clips.max_duration_s", 300),
+                       "admin": bool(request.state.user["is_admin"])},
         })
 
     # --- API : traitement ----------------------------------------------------------
     def run_pipeline(c: Config, d: DB) -> None:
         pipeline.run(c, d)
 
+    def pick_format(value) -> str:
+        return value if value in (cfg.get("formats") or {}) else "vertical"
+
+    def need_active(user) -> None:
+        if not accounts.is_active(user):
+            raise HTTPException(402, "Choisissez un abonnement (page Compte) pour créer des clips")
+
     @app.post("/api/add")
     async def api_add(request: Request):
-        url = (await request.json()).get("url", "").strip()
+        body = await request.json()
+        url = str(body.get("url", "")).strip()
+        fmt = pick_format(body.get("format"))
+        user = request.state.user
         if not url.startswith("http"):
-            raise HTTPException(400, "Collez une URL YouTube complète (https://…)")
+            raise HTTPException(400, "Collez un lien complet (https://…) : YouTube, TikTok, Instagram, Drive…")
+        need_active(user)
+        if ingest.is_share_link(url):
+            try:
+                ingest.direct_link(url)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc))
 
-        def job(c: Config, d: DB) -> None:
-            added, dupes, short = ingest.add_url(c, d, url)
-            get_logger("web").info("%d vidéo(s) ajoutée(s), %d déjà connue(s), %d trop courte(s)",
-                                   added, dupes, short)
-        runner.submit(f"add:{url}", "Lecture de l'URL", job)
+            def job(c: Config, d: DB) -> None:
+                ingest.import_link(c, d, url, user=d.user(user["id"]), fmt=fmt)
+                pipeline.run(c, d)
+            runner.submit(f"lien:{url}", "Import de la vidéo", job)
+            return {"ok": True, "added": 1}
+        try:
+            # Lecture du lien tout de suite : le client voit l'erreur (lien privé, forfait…) dans la page.
+            added, dupes, short = await run_in_threadpool(ingest.add_url, cfg, db(), url, user, fmt)
+        except (ValueError, PermissionError) as exc:
+            raise HTTPException(400, str(exc))
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(400, f"Lien illisible : {exc}")
+        get_logger("web").info("%d vidéo(s) ajoutée(s), %d déjà connue(s), %d trop courte(s)", added, dupes, short)
+        if not added:
+            raise HTTPException(400, "Cette vidéo est déjà dans votre liste" if dupes else "Vidéo trop courte pour en tirer des clips")
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
-        return {"ok": True}
+        return {"ok": True, "added": added}
 
     @app.post("/api/run")
     def api_run():
@@ -234,32 +353,42 @@ def create_app(cfg: Config) -> FastAPI:
         return {"ok": True}
 
     @app.post("/api/video/{video_id}/retry")
-    def api_retry(video_id: str):
-        db().update_video(video_id, attempts=0, error=None)
+    def api_retry(request: Request, video_id: str):
+        d = db()
+        own_video(d, request, video_id)
+        d.update_video(video_id, attempts=0, error=None)
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
         return {"ok": True}
 
     @app.get("/api/state")
-    def api_state():
+    def api_state(request: Request):
         d = db()
-        return {**runner.state(), "videos": {v["id"]: v["status"] for v in d.videos()},
-                "quota_left": quota.remaining(cfg, d)}
+        user = request.state.user
+        videos = d.user_videos(user["id"], bool(user["is_admin"]))
+        statuses = {v["id"]: v["status"] for v in videos}
+        if user["is_admin"]:
+            return {**runner.state(), "videos": statuses, "quota_left": quota.remaining(cfg, d)}
+        # Un client ne voit ni le journal ni les travaux des autres comptes.
+        max_attempts = int(cfg.get("run.max_attempts", 3))
+        working = [v for v in videos if v["status"] in pipeline.STEPS and v["attempts"] < max_attempts and not v["error"]]
+        return {"current": "Création de vos clips" if working else None, "pending": 0, "logs": [],
+                "error": None, "videos": statuses}
 
     # --- API : clips ---------------------------------------------------------------
-    def get_clip(d: DB, clip_id: int):
+    def get_clip(d: DB, clip_id: int, request: Request):
         c = d.clip(clip_id)
-        if not c:
+        if not c or not can_see(request.state.user, d.video(c["video_id"])):
             raise HTTPException(404, "Clip inconnu")
         return c
 
     @app.get("/api/clip/{clip_id}")
-    def api_clip(clip_id: int):
-        return clip_dict(get_clip(db(), clip_id))
+    def api_clip(clip_id: int, request: Request):
+        return clip_dict(get_clip(db(), clip_id, request))
 
     @app.post("/api/clip/{clip_id}/decision")
     async def api_decision(clip_id: int, request: Request):
         d = db()
-        c = get_clip(d, clip_id)
+        c = get_clip(d, clip_id, request)
         decision = (await request.json()).get("decision")
         if c["status"] in ("programme", "upload_en_cours"):
             raise HTTPException(409, "Ce clip est déjà envoyé sur YouTube")
@@ -278,7 +407,7 @@ def create_app(cfg: Config) -> FastAPI:
     @app.post("/api/clip/{clip_id}/fields")
     async def api_fields(clip_id: int, request: Request):
         d = db()
-        c = get_clip(d, clip_id)
+        c = get_clip(d, clip_id, request)
         if c["status"] in ("programme", "upload_en_cours"):
             raise HTTPException(409, "Ce clip est déjà envoyé : modifiez-le dans YouTube Studio")
         body = await request.json()
@@ -304,7 +433,7 @@ def create_app(cfg: Config) -> FastAPI:
     @app.post("/api/clip/{clip_id}/frame")
     async def api_frame(clip_id: int, request: Request):
         d = db()
-        get_clip(d, clip_id)
+        get_clip(d, clip_id, request)
         idx = int((await request.json()).get("index", 0))
         d.update_clip(clip_id, thumb_frame=idx)
         thumbs.render_thumb(cfg, d, clip_id)
@@ -313,7 +442,7 @@ def create_app(cfg: Config) -> FastAPI:
     @app.post("/api/clip/{clip_id}/adjust")
     async def api_adjust(clip_id: int, request: Request):
         d = db()
-        c = get_clip(d, clip_id)
+        c = get_clip(d, clip_id, request)
         if c["status"] in ("programme", "upload_en_cours"):
             raise HTTPException(409, "Ce clip est déjà envoyé sur YouTube")
         src = d.video(c["video_id"])["file_path"]
@@ -328,7 +457,8 @@ def create_app(cfg: Config) -> FastAPI:
             end = min(d.video(c["video_id"])["duration"] or end + delta, end + delta)
         else:
             raise HTTPException(400, "Borne inconnue")
-        min_s, max_s = cfg.get("clips.min_duration_s", 120), cfg.get("clips.max_duration_s", 300)
+        vcfg = cfg.for_format(d.video(c["video_id"])["format"])
+        min_s, max_s = vcfg.get("clips.min_duration_s", 120), vcfg.get("clips.max_duration_s", 300)
         if not (min_s <= end - start <= max_s):
             raise HTTPException(400, f"Durée hors limites ({fmt_duration(end - start)}) : "
                                      f"entre {fmt_duration(min_s)} et {fmt_duration(max_s)}")
@@ -346,7 +476,7 @@ def create_app(cfg: Config) -> FastAPI:
         return clip_dict(d.clip(clip_id))
 
     # --- Réglages : clés et connexion YouTube (écrits dans .env, jamais affichés) ---
-    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY"]
+    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY"]
 
     def public_base(request: Request) -> str:
         """Adresse publique du site (derrière le proxy de l'hébergeur, la requête arrive en http)."""
@@ -364,7 +494,13 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
+        need_admin(request)
         keys = {n: bool(os.environ.get(n, "").strip()) for n in secret_names}
+        d = db()
+        clients = [{"email": u["email"], "plan": (accounts.plans(cfg).get(u["plan"] or "", {}) or {}).get("name", "—"),
+                    "billing": {"month": "mensuel", "year": "annuel"}.get(u["billing"] or "", ""),
+                    "active": accounts.is_active(u), "used_h": accounts.used_seconds(d, u["id"]) / 3600,
+                    "created": local_dt(u["created_at"])} for u in d.users() if not u["is_admin"]]
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
             "nav": "settings", "links_ok": watch.links_ok(cfg), "watch_channel": cfg.get("watch.channel") or "",
@@ -377,11 +513,12 @@ def create_app(cfg: Config) -> FastAPI:
             "auto_publish": cfg.get("publish.auto", True),
             "proxy_set": bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")),
             "cookies_set": (cfg.data_dir / "cookies.txt").exists(),
-            "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9,
+            "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
         })
 
     @app.post("/api/settings/key")
     async def api_set_key(request: Request):
+        need_admin(request)
         body = await request.json()
         name, value = body.get("name"), str(body.get("value", "")).strip()
         if name not in secret_names:
@@ -394,6 +531,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.post("/api/settings/youtube-secret")
     async def api_youtube_secret(request: Request):
+        need_admin(request)
         text = (await request.json()).get("content", "")
         try:
             data = json.loads(text)
@@ -407,7 +545,8 @@ def create_app(cfg: Config) -> FastAPI:
         return {"ok": True}
 
     @app.post("/api/settings/youtube-connect")
-    def api_youtube_connect():
+    def api_youtube_connect(request: Request):
+        need_admin(request)
         if cfg.server_mode:
             return {"redirect": "/oauth/start"}
 
@@ -419,12 +558,14 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.get("/oauth/start")
     def oauth_start(request: Request):
+        need_admin(request)
         if not youtube.client_secret_path(cfg).exists():
             raise HTTPException(400, "Déposez d'abord le fichier d'accès Google dans Réglages")
         return RedirectResponse(youtube.start_web_auth(cfg, public_base(request) + "/oauth/callback"))
 
     @app.get("/oauth/callback")
     def oauth_callback(request: Request):
+        need_admin(request)
         base = public_base(request)
         if request.query_params.get("error"):
             return RedirectResponse("/settings?youtube=refuse")
@@ -437,7 +578,8 @@ def create_app(cfg: Config) -> FastAPI:
         return RedirectResponse("/settings?youtube=ok")
 
     @app.post("/api/settings/test-youtube")
-    def api_test_youtube():
+    def api_test_youtube(request: Request):
+        need_admin(request)
         """Essaie de lire une vidéo YouTube publique avec les réglages actuels (proxy, cookies)."""
         from ..selftest import TEST_URL, _try
 
@@ -448,6 +590,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.post("/api/settings/publish")
     async def api_settings_publish(request: Request):
+        need_admin(request)
         body = await request.json()
         if "slots" in body:
             slots = [x.strip() for x in str(body["slots"]).replace(";", ",").split(",") if x.strip()]
@@ -469,6 +612,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.post("/api/settings/cookies")
     async def api_settings_cookies(request: Request):
+        need_admin(request)
         text = (await request.json()).get("content", "")
         if "youtube.com" not in text:
             raise HTTPException(400, "Ce fichier ne contient pas de cookies YouTube (format cookies.txt attendu)")
@@ -479,7 +623,12 @@ def create_app(cfg: Config) -> FastAPI:
 
     # --- Envoi direct d'un fichier vidéo (sans passer par YouTube) ----------------
     @app.put("/api/upload")
-    async def api_upload(request: Request, name: str = "video.mp4", attach: str | None = None):
+    async def api_upload(request: Request, name: str = "video.mp4", attach: str | None = None,
+                         format: str = "vertical"):
+        user = request.state.user
+        need_active(user)
+        if attach:
+            own_video(db(), request, attach)
         max_bytes = float(cfg.get("storage.max_upload_gb", 8)) * 1e9
         suffix = Path(name).suffix.lower()
         if suffix not in (".mp4", ".mov", ".mkv", ".webm", ".m4v"):
@@ -495,7 +644,8 @@ def create_app(cfg: Config) -> FastAPI:
                     raise HTTPException(413, "Fichier trop volumineux")
                 fh.write(chunk)
         try:
-            video_id = ingest.register_file(cfg, db(), tmp, name, attach_to=attach or None)
+            video_id = await run_in_threadpool(ingest.register_file, cfg, db(), tmp, name, None,
+                                               attach or None, user, pick_format(format))
         except Exception as exc:  # noqa: BLE001
             tmp.unlink(missing_ok=True)
             raise HTTPException(400, str(exc))
@@ -509,6 +659,9 @@ def create_app(cfg: Config) -> FastAPI:
         url = str(body.get("url", "")).strip()
         name = str(body.get("creator_name", "")).strip()
         channel_url = str(body.get("channel_url", "")).strip()
+        user = request.state.user
+        fmt = pick_format(body.get("format"))
+        need_active(user)
         if not body.get("authorized"):
             raise HTTPException(400, "Cochez la case : vous devez avoir l'autorisation du créateur")
         if not name:
@@ -522,10 +675,54 @@ def create_app(cfg: Config) -> FastAPI:
         credit = {"name": name, "channel_url": channel_url}
 
         def job(c: Config, d: DB) -> None:
-            ingest.import_link(c, d, url, credit=credit)
+            ingest.import_link(c, d, url, credit=credit, user=d.user(user["id"]), fmt=fmt)
             pipeline.run(c, d)
         runner.submit(f"lien:{url}", "Import de la vidéo du créateur", job)
         return {"ok": True}
+
+    # --- Compte client et abonnement (Stripe) ------------------------------------------
+    @app.get("/compte", response_class=HTMLResponse)
+    def account_page(request: Request):
+        d = db()
+        user = request.state.user
+        message = None
+        if request.query_params.get("session") and not user["is_admin"]:
+            try:
+                if billing.confirm_checkout(d, user, request.query_params["session"]):
+                    message = "Merci ! Votre abonnement est actif : collez un lien sur l'accueil pour créer vos clips."
+            except billing.BillingError as exc:
+                message = str(exc)
+            user = d.user(user["id"])
+        elif request.query_params.get("annule"):
+            message = "Paiement annulé : rien n'a été débité."
+        return templates.TemplateResponse(request, "compte.html", {
+            "nav": "compte", "user": user, "usage": usage(d, user), "message": message,
+            "plan": accounts.plans(cfg).get(user["plan"] or "", {}), "billing_on": billing.enabled(),
+            "wanted": request.query_params.get("offre", ""),
+            "period_end": local_dt(user["period_end"]) if user["period_end"] else "",
+        })
+
+    @app.post("/api/checkout")
+    async def api_checkout(request: Request):
+        body = await request.json()
+        user = request.state.user
+        if user["is_admin"]:
+            raise HTTPException(400, "Le compte administrateur n'a pas besoin d'abonnement")
+        if accounts.is_active(user) and user["stripe_customer"]:
+            return {"url": await run_in_threadpool(billing.portal_url, db(), user, public_base(request), cfg)}
+        try:
+            url = await run_in_threadpool(billing.checkout_url, cfg, db(), user, str(body.get("plan")),
+                                          str(body.get("interval", "month")), public_base(request))
+        except billing.BillingError as exc:
+            raise HTTPException(400, str(exc))
+        return {"url": url}
+
+    @app.post("/api/portal")
+    async def api_portal(request: Request):
+        try:
+            return {"url": await run_in_threadpool(billing.portal_url, db(), request.state.user, public_base(request), cfg)}
+        except billing.BillingError as exc:
+            raise HTTPException(400, str(exc))
 
     @app.get("/createur", response_class=HTMLResponse)
     def creator_page(request: Request):
@@ -533,6 +730,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.post("/api/settings/watch")
     async def api_settings_watch(request: Request):
+        need_admin(request)
         body = await request.json()
         channel = str(body.get("channel", "")).strip()
         enabled = bool(body.get("enabled")) and bool(channel)
@@ -545,12 +743,14 @@ def create_app(cfg: Config) -> FastAPI:
 
     # --- API : publication et statistiques -----------------------------------------
     @app.post("/api/publish")
-    def api_publish():
+    def api_publish(request: Request):
+        need_admin(request)
         runner.submit("publish", "Publication YouTube", lambda c, d: publish.publish(c, d))
         return {"ok": True}
 
     @app.post("/api/stats")
-    def api_stats():
+    def api_stats(request: Request):
+        need_admin(request)
         def job(c: Config, d: DB) -> None:
             stats.update(c, d)
             stats.export_csv(d, c.data_dir / "stats.csv")
@@ -558,7 +758,8 @@ def create_app(cfg: Config) -> FastAPI:
         return {"ok": True}
 
     @app.get("/stats.csv")
-    def stats_csv():
+    def stats_csv(request: Request):
+        need_admin(request)
         path = stats.export_csv(db(), cfg.data_dir / "stats.csv")
         return FileResponse(path, filename=f"clipper-stats-{datetime.now(timezone.utc):%Y%m%d}.csv",
                             media_type="text/csv")
