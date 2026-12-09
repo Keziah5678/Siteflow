@@ -180,15 +180,88 @@ def probe_duration(path: Path) -> float:
         raise RuntimeError("Fichier vidéo illisible (ffprobe)")
 
 
-def register_file(cfg: Config, db: DB, path: Path, original_name: str) -> str:
-    """Ajoute une vidéo envoyée directement (sans YouTube). Renvoie son identifiant."""
+def register_file(cfg: Config, db: DB, path: Path, original_name: str,
+                  credit: dict | None = None, attach_to: str | None = None) -> str:
+    """Ajoute une vidéo envoyée directement (sans télécharger depuis YouTube). Renvoie son identifiant.
+
+    credit : {"name", "channel_url"} quand on clippe un autre créateur avec son autorisation.
+    attach_to : identifiant d'une vidéo déjà connue (détectée sur la chaîne surveillée) qui
+    attendait son fichier ; elle garde alors son identifiant et son lien YouTube.
+    """
     duration = probe_duration(path)
-    video_id = "f" + secrets.token_hex(5)  # 11 caractères, comme un ID YouTube, préfixe f = fichier
+    existing = db.video(attach_to) if attach_to else None
+    if attach_to and not existing:
+        raise ValueError("Vidéo inconnue")
+    video_id = attach_to or "f" + secrets.token_hex(5)  # 11 caractères, préfixe f = fichier
     final = cfg.subdir("videos") / f"{video_id}{path.suffix.lower() or '.mp4'}"
     path.replace(final)
-    title = Path(original_name).stem.replace("_", " ").strip() or video_id
-    db.add_video(video_id, f"fichier:{original_name}", None, title, duration)
-    db.update_video(video_id, status="telechargee", file_path=str(final),
-                    meta={"title": title, "channel": "", "duration": duration, "chapters": []})
+    if existing:
+        title = existing["title"] or video_id
+    else:
+        title = Path(original_name).stem.replace("_", " ").strip() or video_id
+        db.add_video(video_id, f"fichier:{original_name}", None, title, duration)
+    meta = {"title": title, "channel": (credit or {}).get("name", ""), "duration": duration, "chapters": []}
+    if credit:
+        meta["credit"] = credit
+    db.update_video(video_id, status="telechargee", file_path=str(final), error=None, attempts=0,
+                    duration=duration, meta=meta)
     log.info("[%s] Fichier reçu : %s (%.0f min)", video_id, original_name, duration / 60)
     return video_id
+
+
+# --- Import par lien de partage (Google Drive, Dropbox, lien direct) -----------------
+
+_DRIVE_ID = re.compile(r"(?:/file/d/|[?&]id=)([\w-]{20,})")
+
+
+def direct_link(url: str) -> str:
+    """Transforme un lien de partage en lien de téléchargement direct."""
+    url = url.strip()
+    if "drive.google.com" in url or "drive.usercontent.google.com" in url:
+        m = _DRIVE_ID.search(url)
+        if not m:
+            raise ValueError("Lien Google Drive non reconnu : utilisez « Partager → Copier le lien »")
+        # confirm=t : saute la page « fichier trop gros pour l'analyse antivirus ».
+        return f"https://drive.usercontent.google.com/download?id={m.group(1)}&export=download&confirm=t"
+    if "dropbox.com" in url:
+        url = re.sub(r"([?&])dl=0", r"\1dl=1", url)
+        return url if "dl=1" in url else url + ("&" if "?" in url else "?") + "dl=1"
+    if "youtube.com" in url or "youtu.be" in url:
+        raise ValueError("Les liens YouTube ne passent pas ici : demandez au créateur un lien Google Drive ou Dropbox")
+    return url
+
+
+def import_link(cfg: Config, db: DB, url: str, credit: dict | None = None) -> str:
+    """Télécharge une vidéo depuis un lien de partage puis l'enregistre comme un fichier envoyé."""
+    import httpx
+
+    src = direct_link(url)
+    max_bytes = float(cfg.get("storage.max_upload_gb", 8)) * 1e9
+    tmp = cfg.subdir("uploads") / f"lien-{secrets.token_hex(4)}.part"
+    name = "video.mp4"
+    log.info("Téléchargement du lien partagé…")
+    try:
+        with httpx.stream("GET", src, follow_redirects=True, timeout=httpx.Timeout(60, read=300)) as r:
+            r.raise_for_status()
+            ctype = r.headers.get("content-type", "")
+            if ctype.startswith("text/html"):
+                raise ValueError("Ce lien n'est pas public ou ne mène pas à un fichier vidéo : "
+                                 "dans Drive/Dropbox, choisissez « Tous les utilisateurs disposant du lien »")
+            m = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)', r.headers.get("content-disposition", ""))
+            if m:
+                from urllib.parse import unquote
+                name = unquote(m.group(1))
+            size = 0
+            with tmp.open("wb") as fh:
+                for chunk in r.iter_bytes(1 << 20):
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise ValueError("Fichier trop volumineux")
+                    fh.write(chunk)
+        suffix = Path(name).suffix.lower() or ".mp4"
+        video = tmp.with_suffix(suffix)
+        tmp.replace(video)
+        return register_file(cfg, db, video, name, credit=credit)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise

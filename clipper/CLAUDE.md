@@ -53,6 +53,9 @@ clipper add URL | run [--video ID] [--force] | publish [--limit N] | status [ID]
 - Design : palette du logo (dégradé violet → rose, éclat doré) dans `static/style.css` ; boutons ≥ 44 px, `:focus-visible`, `prefers-reduced-motion`, libellés ARIA.
 - Sans proxy ni cookies en mode serveur, l'accueil met « Choisir une vidéo » (envoi de fichier) en action principale à la place du champ de lien (`links_ok`).
 - Page `/aide/recuperer-video` : guide pour télécharger sa propre vidéo depuis YouTube Studio (pas de téléchargeur YouTube intégré : le serveur est bloqué, et Clipper ne traite que les contenus de l'utilisateur).
+- Menu : pastilles en haut sur ordinateur, barre d'onglets fixe en bas sur téléphone (Accueil, Créateur, Aide, Réglages).
+- Page `/createur` (mode « clipper autorisé ») : lien Google Drive / Dropbox (`ingest.direct_link`, `ingest.import_link`), case d'autorisation obligatoire, mention du créateur ajoutée à la description (`titles.credit_line`, `meta.credit`).
+- Veille de chaîne (`watch.py`, Réglages → « Nouvelles vidéos automatiques ») : `maintenance.tick` lit les dernières vidéos de `watch.channel` publiées après `watch.since` (2 unités de quota). Si les liens YouTube sont bloqués (`links_ok` faux), la vidéo attend au statut `attente_fichier` et l'accueil propose « Envoyer le fichier » (`PUT /api/upload?attach=ID`, rattaché par `register_file(attach_to=…)`).
 - Un ajustement ±1 s est refusé (409) si la source a déjà été effacée par le ménage.
 
 ## Avancement

@@ -63,16 +63,17 @@ const Clipper = (() => {
         poll();
       }
     });
-    const fileInput = document.getElementById("upload-file");
-    fileInput.addEventListener("change", () => {
-      const file = fileInput.files[0];
+    // Envoi d'un fichier vidéo (XMLHttpRequest plutôt que fetch : il donne la progression).
+    // attach : identifiant d'une vidéo détectée sur la chaîne, qui attendait son fichier.
+    function sendFile(input, attach) {
+      const file = input.files[0];
       if (!file) return;
-      // XMLHttpRequest plutôt que fetch : il donne la progression de l'envoi.
       const box = document.getElementById("upload-progress");
       const bar = box.querySelector("div"), label = box.querySelector("span");
       box.hidden = false;
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
       const xhr = new XMLHttpRequest();
-      xhr.open("PUT", `/api/upload?name=${encodeURIComponent(file.name)}`);
+      xhr.open("PUT", `/api/upload?name=${encodeURIComponent(file.name)}${attach ? `&attach=${encodeURIComponent(attach)}` : ""}`);
       xhr.upload.onprogress = (e) => {
         if (!e.lengthComputable) return;
         const pct = Math.round((100 * e.loaded) / e.total);
@@ -84,11 +85,15 @@ const Clipper = (() => {
         try { data = JSON.parse(xhr.responseText); } catch (_) {}
         if (xhr.status === 200) { toast("Fichier reçu : traitement lancé"); box.hidden = true; poll(); }
         else toast(data.error || `Erreur ${xhr.status}`, true);
-        fileInput.value = "";
+        input.value = "";
       };
-      xhr.onerror = () => { toast("Envoi interrompu : vérifiez la connexion et réessayez", true); fileInput.value = ""; };
+      xhr.onerror = () => { toast("Envoi interrompu : vérifiez la connexion et réessayez", true); input.value = ""; };
       xhr.send(file);
-    });
+    }
+    const fileInput = document.getElementById("upload-file");
+    if (fileInput) fileInput.addEventListener("change", () => sendFile(fileInput, null));
+    document.querySelectorAll("input[data-attach]").forEach((inp) =>
+      inp.addEventListener("change", () => sendFile(inp, inp.dataset.attach)));
     document.getElementById("run-btn").onclick = () => safe(() => api("/api/run", {}), "Traitement relancé").then(poll);
     document.getElementById("publish-btn").onclick = () => safe(() => api("/api/publish", {}), "Publication lancée").then(poll);
     document.getElementById("stats-btn").onclick = () => safe(() => api("/api/stats", {}), "Relevé lancé").then(poll);

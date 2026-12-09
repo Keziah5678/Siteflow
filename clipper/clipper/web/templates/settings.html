@@ -68,6 +68,22 @@
   </div>
 </section>
 
+<section class="card section-card" aria-labelledby="t-watch">
+  <h2 id="t-watch">Nouvelles vidéos automatiques</h2>
+  <p class="hint">Clipper regarde votre chaîne principale toutes les heures. Dès qu'une vidéo sort, elle apparaît sur l'accueil{{ '' if links_ok else ' : il ne reste qu\'à envoyer le fichier' }}, puis l'IA propose les clips toute seule.</p>
+  <form id="watch-form">
+    <div class="setting">
+      <div><div class="name">Chaîne à surveiller</div><div class="state {{ 'ok' if watch_on else '' }}">{{ '✓ Surveillance active' if watch_on else 'Désactivée' }}</div></div>
+      <div>
+        <input type="text" name="channel" value="{{ watch_channel }}" aria-label="Lien de la chaîne à surveiller" placeholder="https://www.youtube.com/@votrechaine">
+        <label class="check" style="margin-top:10px"><input type="checkbox" name="enabled" {{ 'checked' if watch_on }}> Surveiller cette chaîne (seules les vidéos publiées à partir de maintenant sont prises)</label>
+        <p class="hint small">Nécessite la chaîne YouTube connectée ci-dessus. Coût : 2 unités de quota par heure, sur 10 000.</p>
+      </div>
+    </div>
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
+</section>
+
 <section class="card section-card">
   <h2>Publication</h2>
   <form id="publish-form">
@@ -157,6 +173,12 @@ document.getElementById("publish-form").addEventListener("submit", async (e) => 
   e.preventDefault();
   const f = e.target;
   try { await post("/api/settings/publish", { slots: f.slots.value, playlist_id: f.playlist_id.value, auto: f.auto.checked }); done("Réglages enregistrés"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("watch-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await post("/api/settings/watch", { channel: f.channel.value, enabled: f.enabled.checked }); done("Surveillance enregistrée"); }
   catch (err) { Clipper.toast(err.message, true); }
 });
 document.getElementById("proxy-form").addEventListener("submit", async (e) => {

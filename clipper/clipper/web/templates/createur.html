@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Clipper pour un créateur · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Clipper pour un créateur</h1>
+  <p class="hero-sub">Vous faites des clips pour un youtubeur qui vous a donné son accord ? Collez le lien de partage de sa vidéo : Clipper fait le reste et le cite dans chaque clip.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card" aria-labelledby="t-form">
+  <h2 id="t-form">La vidéo du créateur</h2>
+  <form id="creator-form" class="stack">
+    <label class="field-label" for="c-name">Nom du créateur</label>
+    <input id="c-name" name="creator_name" type="text" required placeholder="Ex. : Marie Dupont" autocomplete="off">
+
+    <label class="field-label" for="c-channel">Lien de sa chaîne (facultatif)</label>
+    <input id="c-channel" name="channel_url" type="text" inputmode="url" placeholder="https://www.youtube.com/@…" autocomplete="off">
+
+    <label class="field-label" for="c-url">Lien Google Drive ou Dropbox de la vidéo</label>
+    <input id="c-url" name="url" type="text" inputmode="url" required placeholder="https://drive.google.com/file/d/…" autocomplete="off">
+    <p class="hint small">Le créateur partage le fichier avec « Tous les utilisateurs disposant du lien ». Les liens YouTube ne marchent pas ici.</p>
+
+    <label class="check consent">
+      <input type="checkbox" name="authorized" required>
+      <span>J'ai l'autorisation de ce créateur pour publier des extraits de sa vidéo. Chaque clip mentionnera son nom et sa chaîne.</span>
+    </label>
+
+    <button class="btn primary big" type="submit">Créer les clips</button>
+  </form>
+  <p class="note">Sans autorisation, publier les vidéos d'un autre est interdit : YouTube retire les clips et peut fermer la chaîne.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}<script>
+document.getElementById("creator-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = f.querySelector("button[type=submit]");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/import-link", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: f.url.value, creator_name: f.creator_name.value, channel_url: f.channel_url.value, authorized: f.authorized.checked }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+    Clipper.toast("Vidéo en cours d'import : suivez l'avancement sur l'accueil");
+    setTimeout(() => (location.href = "/"), 1200);
+  } catch (err) { Clipper.toast(err.message, true); btn.disabled = false; }
+});
+</script>{% endblock %}

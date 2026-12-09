@@ -181,3 +181,63 @@ def test_page_aide_video(server):
     login(server)
     r = server.get("/aide/recuperer-video")
     assert r.status_code == 200 and "studio.youtube.com" in r.text
+
+
+def test_liens_de_partage():
+    from clipper import ingest
+    assert ingest.direct_link("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing") == \
+        "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz&export=download&confirm=t"
+    assert ingest.direct_link("https://www.dropbox.com/s/abc/v.mp4?dl=0").endswith("dl=1")
+    with pytest.raises(ValueError):
+        ingest.direct_link("https://www.youtube.com/watch?v=abc")
+
+
+def test_import_createur_exige_autorisation(server):
+    login(server)
+    r = server.post("/api/import-link", json={"url": "https://www.dropbox.com/s/a/v.mp4", "creator_name": "Marie"})
+    assert r.status_code == 400 and "autorisation" in r.json()["error"]
+    ok = server.post("/api/import-link", json={"url": "https://www.dropbox.com/s/a/v.mp4", "creator_name": "Marie",
+                                                "authorized": True})
+    assert ok.status_code == 200
+    assert server.get("/createur").status_code == 200
+
+
+def test_mention_du_createur():
+    from clipper.titles import credit_line
+    line = credit_line({"name": "Marie", "channel_url": "https://youtube.com/@marie"})
+    assert "Marie" in line and "autorisation" in line and "@marie" in line
+
+
+class FakeChannel:
+    def __init__(self, cfg):
+        pass
+
+    def channel_uploads(self, ref):
+        return [{"id": "nouvelle001", "title": "Nouvelle", "published_at": "2026-12-09T10:00:00Z"},
+                {"id": "ancienne001", "title": "Ancienne", "published_at": "2026-01-01T10:00:00Z"}]
+
+
+def test_surveillance_de_la_chaine(cfg, db, monkeypatch):
+    from clipper import watch
+    monkeypatch.setenv("CLIPPER_SERVER", "1")
+    cfg.save_override("watch.channel", "https://www.youtube.com/@moi")
+    cfg.save_override("watch.since", "2026-12-01T00:00:00Z")
+    assert watch.check(cfg, db, FakeChannel) == 1
+    row = db.video("nouvelle001")
+    assert row["status"] == "attente_fichier" and db.video("ancienne001") is None
+    assert watch.check(cfg, db, FakeChannel) == 0  # pas de doublon
+
+
+def test_fichier_rattache_a_la_video_detectee(cfg, db, tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg absent")
+    from clipper import ingest
+    db.add_video("nouvelle001", "https://www.youtube.com/watch?v=nouvelle001", "veille", "Ma vidéo", None)
+    db.update_video("nouvelle001", status="attente_fichier")
+    src = tmp_path / "x.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10",
+                    "-t", "2", "-c:v", "libx264", "-preset", "ultrafast", str(src)], check=True)
+    vid = ingest.register_file(cfg, db, src, "x.mp4", attach_to="nouvelle001")
+    assert vid == "nouvelle001"
+    row = db.video(vid)
+    assert row["status"] == "telechargee" and row["title"] == "Ma vidéo" and row["url"].startswith("https://")

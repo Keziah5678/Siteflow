@@ -65,6 +65,13 @@ def tick(cfg: Config, db: DB) -> None:
     except ConfigError as exc:
         log.warning("Traitement en pause : %s", exc)
     if youtube_connected(cfg):
+        try:
+            from . import watch
+
+            if watch.check(cfg, db):
+                pipeline.run(cfg, db)  # traite tout de suite ce qui peut l'être (avec un proxy)
+        except Exception as exc:  # noqa: BLE001
+            log.error("Surveillance de la chaîne : %s", exc)
         if cfg.get("publish.auto", True):
             try:
                 publish.publish(cfg, db)

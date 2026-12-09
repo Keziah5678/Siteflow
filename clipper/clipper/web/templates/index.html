@@ -81,7 +81,9 @@
           {% if v.n_total %}<span>{{ v.n_total }} clip(s){% if v.n_valid %} · {{ v.n_valid }} validé(s){% endif %}</span>{% endif %}
           <span>{{ "%.2f"|format(v.cost) }} $</span>
         </div>
-        {% if v.status != 'en_revue' and not v.error %}
+        {% if v.status == 'attente_fichier' %}
+        <p class="new-video-note">Nouvelle vidéo sur votre chaîne ! Envoyez son fichier et l'IA prépare les clips. <a href="/aide/recuperer-video">Comment le récupérer ?</a></p>
+        {% elif v.status != 'en_revue' and not v.error %}
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ v.progress }}" aria-label="Avancement">
           <div style="width: {{ v.progress }}%"></div>
         </div>
@@ -89,6 +91,10 @@
         {% if v.error %}<p class="error-line">{{ v.error }}</p>{% endif %}
       </div>
       <div class="video-actions">
+        {% if v.status == 'attente_fichier' %}
+          <label class="btn primary" for="attach-{{ v.id }}">Envoyer le fichier</label>
+          <input id="attach-{{ v.id }}" type="file" accept="video/*" class="sr-only" data-attach="{{ v.id }}">
+        {% endif %}
         {% if v.status == 'en_revue' %}
           <a class="btn primary" href="/video/{{ v.id }}">{% if v.n_candidates %}Revoir {{ v.n_candidates }} clip(s){% else %}Ouvrir{% endif %}</a>
         {% endif %}

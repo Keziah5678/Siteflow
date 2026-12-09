@@ -279,3 +279,25 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--grad); color: #fff; font-weight: 800; }
 .steps strong { color: var(--ink); }
 .note { background: var(--soft); border-radius: 12px; padding: 12px 14px; color: var(--muted); font-size: 15px; margin-top: 18px; }
+
+/* Menu : pastilles en haut sur ordinateur, barre d'onglets en bas sur téléphone */
+.nav a { display: inline-flex; align-items: center; gap: 6px; }
+.nav svg { width: 18px; height: 18px; flex: none; }
+@media (max-width: 700px) {
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; border-radius: 0; gap: 0;
+    background: rgba(255,255,255,.96); backdrop-filter: blur(14px); padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(26,21,48,.06); display: grid; grid-template-columns: repeat(4, 1fr); }
+  .nav a { flex-direction: column; gap: 2px; color: var(--muted); opacity: 1; font-size: 11.5px; padding: 6px 2px; border-radius: 12px; min-height: 52px; justify-content: center; }
+  .nav a svg { width: 24px; height: 24px; }
+  .nav a[aria-current="page"] { background: transparent; color: var(--violet); }
+  .nav a[aria-current="page"] svg { filter: drop-shadow(0 2px 6px rgba(123,47,247,.35)); }
+  main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .decision { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+/* Formulaire « créateur » et vidéos détectées */
+.stack input[type=text] { margin-bottom: 4px; }
+.consent { margin: 16px 0; background: var(--soft); padding: 12px 14px; border-radius: 12px; }
+.stack .btn.big { width: 100%; }
+.new-video-note { margin: 8px 0 0; color: var(--violet); font-weight: 600; font-size: 14px; }
+.pill-attente_fichier { background: #fff1d6; color: #8a5300; }

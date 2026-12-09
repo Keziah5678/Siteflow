@@ -115,6 +115,14 @@ def footer(cfg: Config, video_id: str, start: float, source_title: str) -> str:
     return tpl.format(url=url, timecode=fmt_ts(start), source_title=source_title, seconds=t)
 
 
+def credit_line(credit: dict) -> str:
+    """Mention obligatoire quand on clippe un autre créateur avec son autorisation."""
+    line = f"Extrait d'une vidéo de {credit.get('name') or 'son créateur'}, publié avec son autorisation."
+    if credit.get("channel_url"):
+        line += f"\nSa chaîne : {credit['channel_url']}"
+    return line
+
+
 def make_titles(cfg: Config, db: DB, video_id: str, caller: llm.Caller | None = None) -> None:
     """Étape « titres » pour tous les clips retenus d'une vidéo qui n'en ont pas encore."""
     row = db.video(video_id)
@@ -150,6 +158,8 @@ def make_titles(cfg: Config, db: DB, video_id: str, caller: llm.Caller | None = 
         desc = r["description"]
         if row["url"].startswith("http"):  # lien vers la source seulement pour une vidéo YouTube
             desc = (desc + "\n\n" + footer(cfg, video_id, c["start"], source_title)).strip()
+        if meta.get("credit"):
+            desc = (desc + "\n\n" + credit_line(meta["credit"])).strip()
         db.update_clip(c["id"], titles=r["titles"], title=r["titles"][0], description=desc,
                        tags=r["tags"], thumb_text=r["thumb_text"])
     if any(c["id"] not in results for c in clips):

@@ -164,6 +164,32 @@ class YouTube:
         return [{"id": i["snippet"]["resourceId"]["videoId"], "title": i["snippet"]["title"]}
                 for i in items.get("items", [])]
 
+    def channel_uploads(self, ref: str) -> list[dict]:
+        """Dernières vidéos d'une chaîne publique (2 unités) : [{id, title, published_at}].
+
+        ref : identifiant UC…, @pseudo, ou lien youtube.com/@pseudo ou /channel/UC….
+        """
+        import re as _re
+
+        ref = ref.strip()
+        m = _re.search(r"(UC[\w-]{22})", ref)
+        if m:
+            req = self.api.channels().list(part="contentDetails", id=m.group(1))
+        else:
+            h = _re.search(r"@([\w.\-]+)", ref)
+            if not h:
+                raise ValueError("Chaîne non reconnue : collez son lien (youtube.com/@nom) ou son @nom")
+            req = self.api.channels().list(part="contentDetails", forHandle="@" + h.group(1))
+        ch = self._run(req)
+        if not ch.get("items"):
+            raise ValueError(f"Chaîne introuvable : {ref}")
+        uploads = ch["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        items = self._run(self.api.playlistItems().list(part="snippet,contentDetails",
+                                                        playlistId=uploads, maxResults=10))
+        return [{"id": i["contentDetails"]["videoId"], "title": i["snippet"]["title"],
+                 "published_at": i["contentDetails"].get("videoPublishedAt") or i["snippet"].get("publishedAt")}
+                for i in items.get("items", [])]
+
     def views(self, video_ids: list[str]) -> dict[str, int]:
         """Vues actuelles (temps réel), 1 unité par lot de 50."""
         out: dict[str, int] = {}

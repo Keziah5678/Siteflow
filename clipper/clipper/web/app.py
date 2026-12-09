@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .. import cut, ingest, maintenance, pipeline, publish, quota, stats, thumbs, youtube
+from .. import cut, ingest, maintenance, pipeline, publish, quota, stats, thumbs, watch, youtube
 from ..bounds import fmt_duration
 from ..config import Config
 from ..db import DB, now
@@ -36,7 +36,7 @@ HERE = Path(__file__).resolve().parent
 STATUS_LABELS = {
     "ajoutee": "En attente", "telechargee": "Téléchargée", "transcrite": "Transcrite",
     "selectionnee": "Clips choisis", "bornee": "Bornes calées", "titree": "Titres écrits",
-    "decoupee": "Clips découpés", "en_revue": "À revoir",
+    "decoupee": "Clips découpés", "en_revue": "À revoir", "attente_fichier": "Nouvelle vidéo",
 }
 CLIP_LABELS = {"candidat": "À décider", "valide": "Validé · en file", "rejete": "Rejeté",
                "hors_duree": "Rejet auto", "upload_en_cours": "Envoi en cours", "programme": "Programmé"}
@@ -193,8 +193,7 @@ def create_app(cfg: Config) -> FastAPI:
             "quota_per_clip": quota.cost_per_clip(cfg),
             "stats": d.all_stats(), "nav": "home",
             # Sur un serveur sans proxy ni cookies, YouTube bloque les liens : l'envoi de fichier passe en premier.
-            "links_ok": not cfg.server_mode or bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")
-                                                   or (cfg.data_dir / "cookies.txt").exists()),
+            "links_ok": watch.links_ok(cfg),
         })
 
     @app.get("/video/{video_id}", response_class=HTMLResponse)
@@ -368,7 +367,8 @@ def create_app(cfg: Config) -> FastAPI:
         keys = {n: bool(os.environ.get(n, "").strip()) for n in secret_names}
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
-            "nav": "settings", "keys": keys, "youtube_secret": youtube.client_secret_path(cfg).exists(),
+            "nav": "settings", "links_ok": watch.links_ok(cfg), "watch_channel": cfg.get("watch.channel") or "",
+            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "youtube_secret": youtube.client_secret_path(cfg).exists(),
             "youtube_connected": youtube.token_path(cfg).exists(),
             "ant_login": shutil.which("ant") is not None, "server": cfg.server_mode,
             "redirect_uri": public_base(request) + "/oauth/callback",
@@ -479,7 +479,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     # --- Envoi direct d'un fichier vidéo (sans passer par YouTube) ----------------
     @app.put("/api/upload")
-    async def api_upload(request: Request, name: str = "video.mp4"):
+    async def api_upload(request: Request, name: str = "video.mp4", attach: str | None = None):
         max_bytes = float(cfg.get("storage.max_upload_gb", 8)) * 1e9
         suffix = Path(name).suffix.lower()
         if suffix not in (".mp4", ".mov", ".mkv", ".webm", ".m4v"):
@@ -495,12 +495,53 @@ def create_app(cfg: Config) -> FastAPI:
                     raise HTTPException(413, "Fichier trop volumineux")
                 fh.write(chunk)
         try:
-            video_id = ingest.register_file(cfg, db(), tmp, name)
+            video_id = ingest.register_file(cfg, db(), tmp, name, attach_to=attach or None)
         except Exception as exc:  # noqa: BLE001
             tmp.unlink(missing_ok=True)
             raise HTTPException(400, str(exc))
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
         return {"ok": True, "video_id": video_id}
+
+    # --- Clipper pour un créateur : import d'un lien Drive / Dropbox ------------------
+    @app.post("/api/import-link")
+    async def api_import_link(request: Request):
+        body = await request.json()
+        url = str(body.get("url", "")).strip()
+        name = str(body.get("creator_name", "")).strip()
+        channel_url = str(body.get("channel_url", "")).strip()
+        if not body.get("authorized"):
+            raise HTTPException(400, "Cochez la case : vous devez avoir l'autorisation du créateur")
+        if not name:
+            raise HTTPException(400, "Indiquez le nom du créateur")
+        if not url.startswith("http"):
+            raise HTTPException(400, "Collez le lien Google Drive ou Dropbox complet (https://…)")
+        try:
+            ingest.direct_link(url)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        credit = {"name": name, "channel_url": channel_url}
+
+        def job(c: Config, d: DB) -> None:
+            ingest.import_link(c, d, url, credit=credit)
+            pipeline.run(c, d)
+        runner.submit(f"lien:{url}", "Import de la vidéo du créateur", job)
+        return {"ok": True}
+
+    @app.get("/createur", response_class=HTMLResponse)
+    def creator_page(request: Request):
+        return templates.TemplateResponse(request, "createur.html", {"nav": "createur"})
+
+    @app.post("/api/settings/watch")
+    async def api_settings_watch(request: Request):
+        body = await request.json()
+        channel = str(body.get("channel", "")).strip()
+        enabled = bool(body.get("enabled")) and bool(channel)
+        if not enabled:
+            cfg.save_override("watch.since", "")
+        elif channel != (cfg.get("watch.channel") or "") or not cfg.get("watch.since"):
+            cfg.save_override("watch.since", watch.since_now())  # seules les vidéos publiées après comptent
+        cfg.save_override("watch.channel", channel)
+        return {"ok": True}
 
     # --- API : publication et statistiques -----------------------------------------
     @app.post("/api/publish")
