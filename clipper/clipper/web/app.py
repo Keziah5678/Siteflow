@@ -359,6 +359,10 @@ def create_app(cfg: Config) -> FastAPI:
         host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
         return f"{proto}://{host}"
 
+    @app.get("/aide/recuperer-video", response_class=HTMLResponse)
+    def help_video(request: Request):
+        return templates.TemplateResponse(request, "aide_video.html", {"nav": "aide"})
+
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
         keys = {n: bool(os.environ.get(n, "").strip()) for n in secret_names}

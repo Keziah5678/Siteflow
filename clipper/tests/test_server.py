@@ -175,3 +175,9 @@ def test_dernier_echec_visible(cfg):
             break
         time.sleep(0.05)
     assert r.state()["error"]["message"] == "raté"
+
+
+def test_page_aide_video(server):
+    login(server)
+    r = server.get("/aide/recuperer-video")
+    assert r.status_code == 200 and "studio.youtube.com" in r.text

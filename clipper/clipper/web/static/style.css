@@ -270,3 +270,12 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
   .clip-head-text { flex: 1 1 calc(100% - 72px); }
   .clip-status { margin-left: 72px; }
 }
+
+/* Lien et page d'aide */
+.help-link { display: inline-block; margin-top: 14px; font-weight: 700; color: var(--violet); text-decoration: none; }
+.help-link:hover { text-decoration: underline; }
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--grad); color: #fff; font-weight: 800; }
+.steps strong { color: var(--ink); }
+.note { background: var(--soft); border-radius: 12px; padding: 12px 14px; color: var(--muted); font-size: 15px; margin-top: 18px; }
