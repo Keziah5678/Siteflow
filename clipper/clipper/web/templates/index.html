@@ -15,7 +15,8 @@
     <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
     <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédits</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
     <details class="link-option">
-      <summary>Ou coller un lien (YouTube, TikTok, Drive…)</summary>
+      <summary>Ou coller un lien (réservé aux créateurs, via YouTube Studio)</summary>
+    <p class="link-note">Uniquement pour <strong>vos propres vidéos</strong> : copiez le lien depuis <strong>YouTube Studio</strong> (Contenu → ⋮ → Obtenir le lien de partage). <a href="/aide/recuperer-video">Comment faire ?</a></p>
       <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
         <label for="add-url" class="sr-only">Lien de la vidéo</label>
         <input id="add-url" type="url" inputmode="url" placeholder="https://…" required autocomplete="off">
@@ -48,7 +49,8 @@
     {% endfor %}
   </fieldset>
   <details class="link-option">
-    <summary>Ou coller un lien (YouTube, TikTok, Drive…)</summary>
+    <summary>Ou coller un lien (réservé aux créateurs, via YouTube Studio)</summary>
+    <p class="link-note">Uniquement pour <strong>vos propres vidéos</strong> : copiez le lien depuis <strong>YouTube Studio</strong> (Contenu → ⋮ → Obtenir le lien de partage). <a href="/aide/recuperer-video">Comment faire ?</a></p>
     <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
       <label for="add-url" class="sr-only">Lien de la vidéo</label>
       <input id="add-url" type="url" inputmode="url" placeholder="https://…" required autocomplete="off">

@@ -417,3 +417,6 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .credit-grid li:last-child { border-bottom: 0; }
 .credit-grid strong { color: var(--violet, #7c3aed); white-space: nowrap; }
 .credit-cost { font-size: .92rem; color: var(--muted); margin-top: 8px; }
+.link-note { font-size: .9rem; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
+.hero > .link-option .link-note { color: rgba(255,255,255,.88); }
+.hero > .link-option .link-note a { color: #fff; }
