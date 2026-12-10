@@ -53,7 +53,7 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog)
 - Les crédits du mois sont visibles sur l'accueil, dans /compte et dans /resultats.
 
 ## Importer une vidéo
-- Accueil → gros bouton « Importer une vidéo » → choisir le fichier dans le téléphone ou l'ordinateur. Une barre de progression montre l'envoi ; ne pas fermer la page avant la fin de l'envoi (ensuite, si).
+- Accueil → gros bouton « Importer une vidéo » → choisir la vidéo dans la galerie Photos, dans Fichiers ou sur l'ordinateur. Une barre de progression montre l'envoi ; ne pas fermer la page avant la fin de l'envoi (ensuite, si).
 - Sur une connexion lente, une grosse vidéo peut être longue à envoyer : le Wi-Fi est conseillé.
 - Récupérer sa propre vidéo YouTube : guide /aide/recuperer-video (YouTube Studio, en version ordinateur dans le navigateur du téléphone → Contenu → ⋮ → Télécharger).
 - Coller un lien : page /lien. Liens acceptés : YouTube, TikTok, Instagram, Facebook, X (Twitter), Vimeo, Twitch (rediffusions), Dailymotion, Google Drive et Dropbox (lien de partage « tous ceux qui ont le lien »). Spotify n'est pas pris en charge (ses contenus sont protégés). Si la page /lien indique « bientôt disponible », la lecture des liens des plateformes n'est pas encore ouverte : il faut importer le fichier en attendant.
@@ -102,6 +102,7 @@ Pas de téléchargement sur les stores : /telecharger explique comment ajouter C
 - Changer de mot de passe : /compte → « Mon compte ».
 - Supprimer son compte : /compte → « Mon compte » → « Supprimer mon compte ». L'abonnement est arrêté, les vidéos, clips et données sont effacés. Irréversible.
 - Données personnelles : /confidentialite. Conditions générales : /cgv.
+- Cookies du site : Clipper n'utilise que des cookies indispensables (rester connecté, reconnaître l'appareil lié à l'abonnement, retrouver la conversation avec l'assistant), sans publicité ni mesure d'audience. Les effacer déconnecte simplement le client ; il devra confirmer l'appareil à la reconnexion. Détails : /confidentialite.
 
 ## Page Résultats (/resultats)
 Vidéos importées, clips créés, minutes de clips, crédits du mois, temps de montage économisé (estimation de 15 minutes de travail par clip), clips créés par mois, et statistiques YouTube pour l'offre Pro.
