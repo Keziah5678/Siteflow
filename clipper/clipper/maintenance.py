@@ -96,6 +96,32 @@ def pro_channels(cfg: Config, db: DB) -> None:
                 log.error("Publication du client %s : %s", user["id"], exc)
 
 
+def check_cookies(cfg: Config, db: DB, every_hours: float = 24) -> bool | None:
+    """Une fois par jour, vérifie que YouTube accepte encore les cookies (sinon : alerte + liens fermés)."""
+    from datetime import datetime, timedelta, timezone
+
+    from . import cookies
+
+    if not cfg.server_mode or not cookies.path(cfg).exists():
+        return None
+    tested = cookies.status(cfg).get("tested_at")
+    if tested and datetime.fromisoformat(tested) > datetime.now(timezone.utc) - timedelta(hours=every_hours):
+        return None
+    from .selftest import TEST_URL, _try
+
+    res = _try(cfg, TEST_URL, "default", download=False, use_proxy=False)
+    if res.startswith("OK"):
+        cookies.mark(cfg, True)
+        return True
+    if cookies.looks_rejected(res):
+        from .ingest import _cookies_rejected
+
+        _cookies_rejected(cfg, RuntimeError(res))
+        return False
+    cookies.mark(cfg, None, "Test non concluant : " + res[:120])  # pas forcément la faute des cookies
+    return None
+
+
 def tick(cfg: Config, db: DB) -> None:
     """Un passage complet. Chaque partie est isolée : l'échec de l'une n'empêche pas les autres."""
     try:
@@ -135,6 +161,10 @@ def tick(cfg: Config, db: DB) -> None:
         except Exception as exc:  # noqa: BLE001
             log.error("Relevé des statistiques : %s", exc)
     pro_channels(cfg, db)
+    try:
+        check_cookies(cfg, db)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Vérification des cookies YouTube : %s", exc)
     try:
         from . import automation
 

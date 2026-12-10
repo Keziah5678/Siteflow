@@ -708,3 +708,7 @@ main p, main li { overflow-wrap: anywhere; }
 @media (max-width: 360px) { .nav a { font-size: 10.5px; } }
 /* Adresses e-mail et mots très longs dans les titres : retour à la ligne plutôt que débordement */
 main h1, main h2, main h3, .thread-head strong, .device-list strong { overflow-wrap: anywhere; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.setting .name small { font-weight: 500; color: var(--muted); }
+#cookies textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 13px; }
+.steps-plain { margin: 0; padding-left: 20px; display: grid; gap: 10px; }

@@ -10,6 +10,8 @@ ingest:
   max_height: 1080        # résolution max téléchargée (la sortie est en 1080p)
   min_duration_s: 600     # ignore les vidéos de moins de 10 min (Shorts, bandes-annonces)
   cookies_from_browser:   # ex. "chrome" ou "firefox" si YouTube exige une connexion
+  proxy_mode: secours     # secours = proxy seulement si le serveur est bloqué (économise le crédit) ; toujours
+  proxy_max_height: 720   # résolution max des vidéos lues par le proxy (facturé au Go)
 
 transcription:
   provider: deepgram

@@ -26,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import (accounts, assistant, automation, billing, business, cut, devices, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
                watch, websub, youtube)
+from .. import cookies as cookie_store
 from ..bounds import fmt_duration
 from ..config import Config
 from ..db import DB, now
@@ -777,6 +778,11 @@ def create_app(cfg: Config) -> FastAPI:
             "nav": "home", "user": user, "links_ok": watch.links_ok(cfg), "usage": usage(db(), user),
         })
 
+    @app.get("/aide/cookies", response_class=HTMLResponse)
+    def help_cookies(request: Request):
+        need_admin(request)
+        return templates.TemplateResponse(request, "aide_cookies.html", {"nav": "settings"})
+
     @app.get("/aide/recuperer-video", response_class=HTMLResponse)
     def help_video(request: Request):
         return templates.TemplateResponse(request, "aide_video.html", {"nav": "aide"})
@@ -802,7 +808,9 @@ def create_app(cfg: Config) -> FastAPI:
             "playlist_id": cfg.get("publish.playlist_id") or "",
             "auto_publish": cfg.get("publish.auto", True),
             "proxy_set": bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")),
-            "cookies_set": (cfg.data_dir / "cookies.txt").exists(),
+            "ck": cookie_store.status(cfg),
+            "proxy_mode": cfg.get("ingest.proxy_mode", "secours"),
+            "proxy_max_height": int(cfg.get("ingest.proxy_max_height", 720)),
             "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
             "biz": business.settings(cfg),
         })
@@ -996,14 +1004,47 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.post("/api/settings/test-youtube")
     def api_test_youtube(request: Request):
+        """Essaie de lire une vidéo YouTube publique : avec les cookies seuls, puis par le proxy."""
         need_admin(request)
-        """Essaie de lire une vidéo YouTube publique avec les réglages actuels (proxy, cookies)."""
+        from .. import cookies
         from ..selftest import TEST_URL, _try
 
-        res = _try(cfg, TEST_URL, "default", download=False)
-        ok = res.startswith("OK")
-        return {"ok": ok, "message": "YouTube accepte le téléchargement ✓" if ok
-                else str(ingest._friendly(Exception(res)))}
+        lines, ok_any = [], False
+        has_cookies, proxy = cookies.path(cfg).exists(), ingest.proxy_url(cfg)
+        if has_cookies or not proxy:
+            res = _try(cfg, TEST_URL, "default", download=False, use_proxy=False)
+            ok = res.startswith("OK")
+            ok_any |= ok
+            if has_cookies:
+                if ok:
+                    cookies.mark(cfg, True)
+                elif cookies.looks_rejected(res):
+                    cookies.mark(cfg, False, res)
+                lines.append("Cookies : ✓ YouTube accepte" if ok else "Cookies : ✗ YouTube les refuse (à renouveler)")
+            else:
+                lines.append("Sans cookies ni proxy : ✓ YouTube accepte" if ok else "Sans cookies ni proxy : ✗ YouTube bloque le serveur")
+        if proxy:
+            res = _try(cfg, TEST_URL, "default", download=False, use_proxy=True)
+            ok = res.startswith("OK")
+            ok_any |= ok
+            lines.append("Proxy : ✓ fonctionne" if ok else "Proxy : ✗ " + (
+                "adresse, identifiant ou crédit à vérifier" if not ingest._blocked(Exception(res)) else "bloqué par YouTube"))
+        return {"ok": ok_any, "message": " · ".join(lines), "links_ok": watch.links_ok(cfg)}
+
+    @app.post("/api/settings/cookies")
+    async def api_settings_cookies(request: Request):
+        need_admin(request)
+        from .. import cookies
+
+        body = await request.json()
+        if body.get("remove"):
+            cookies.remove(cfg)
+            return {"ok": True, "status": cookies.status(cfg)}
+        try:
+            st = cookies.save(cfg, str(body.get("content", "")))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True, "status": st}
 
     @app.post("/api/settings/publish")
     async def api_settings_publish(request: Request):
@@ -1024,7 +1065,12 @@ def create_app(cfg: Config) -> FastAPI:
         if "auto" in body:
             cfg.save_override("publish.auto", bool(body["auto"]))
         if "proxy" in body:
-            cfg.save_override("ingest.proxy", str(body["proxy"]).strip())
+            proxy = str(body["proxy"]).strip()
+            if proxy and not re.match(r"^(https?|socks5h?)://\S+:\d+/?$", proxy):
+                raise HTTPException(400, "Adresse de proxy invalide : elle doit ressembler à http://identifiant:motdepasse@hote:port")
+            cfg.save_override("ingest.proxy", proxy)
+        if body.get("proxy_mode") in ("secours", "toujours"):
+            cfg.save_override("ingest.proxy_mode", body["proxy_mode"])
         return {"ok": True}
 
     @app.post("/api/settings/business")
@@ -1043,16 +1089,6 @@ def create_app(cfg: Config) -> FastAPI:
                 cfg.save_override(f"business.{name}", value)
         return {"ok": True}
 
-    @app.post("/api/settings/cookies")
-    async def api_settings_cookies(request: Request):
-        need_admin(request)
-        text = (await request.json()).get("content", "")
-        if "youtube.com" not in text:
-            raise HTTPException(400, "Ce fichier ne contient pas de cookies YouTube (format cookies.txt attendu)")
-        path = cfg.data_dir / "cookies.txt"
-        path.write_text(text, encoding="utf-8")
-        path.chmod(0o600)
-        return {"ok": True}
 
     # --- Envoi direct d'un fichier vidéo (sans passer par YouTube) ----------------
     @app.put("/api/upload")

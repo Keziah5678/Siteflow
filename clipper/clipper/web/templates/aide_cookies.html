@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Cookies YouTube · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/settings#cookies" class="back-link">← Réglages</a>
+  <h1>Ouvrir les liens YouTube avec des cookies</h1>
+  <p class="hero-sub">Gratuit, environ 5 minutes, sur un ordinateur. À refaire seulement quand Clipper vous prévient.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card" aria-labelledby="t-before">
+  <h2 id="t-before">Avant de commencer</h2>
+  <ul class="steps-plain">
+    <li>Prenez un <strong>compte Google secondaire</strong> (créez-en un gratuitement si besoin), jamais votre compte principal : YouTube peut limiter un compte qui télécharge beaucoup.</li>
+    <li>Il faut un <strong>ordinateur</strong> (Chrome, Edge ou Firefox) : un iPhone ne sait pas exporter des cookies.</li>
+  </ul>
+</section>
+
+<section class="card section-card" aria-labelledby="t-steps">
+  <h2 id="t-steps">Les étapes (Chrome ou Edge)</h2>
+  <ol class="steps">
+    <li><span>Installez l'extension gratuite <strong>« Get cookies.txt LOCALLY »</strong> depuis le Chrome Web Store (sur Firefox : <strong>« cookies.txt »</strong>).</span></li>
+    <li><span>Dans les réglages de l'extension, cochez <strong>« Autoriser en navigation privée »</strong>.</span></li>
+    <li><span>Ouvrez une <strong>fenêtre de navigation privée</strong>, allez sur <strong>youtube.com</strong> et connectez-vous avec le compte secondaire. Ouvrez une vidéo pour vérifier que tout marche.</span></li>
+    <li><span>Cliquez sur l'icône de l'extension, puis <strong>« Export »</strong> (format Netscape) : un fichier <code>youtube.com_cookies.txt</code> est téléchargé.</span></li>
+    <li><span><strong>Fermez la fenêtre privée sans vous déconnecter.</strong> Se déconnecter rendrait les cookies inutilisables, et continuer à naviguer avec les ferait changer.</span></li>
+    <li><span>Dans Clipper : <a href="/settings#cookies"><strong>Réglages → Liens YouTube et plateformes</strong></a> → <strong>« Choisir le fichier »</strong>. Vous pouvez aussi ouvrir le fichier, tout copier et le coller dans « Ou coller les cookies ».</span></li>
+    <li><span>Touchez <strong>« Tester maintenant »</strong>. Si c'est ✓, la page « Coller un lien » s'ouvre toute seule pour vos clients.</span></li>
+  </ol>
+  <p class="note">Clipper ne garde que les cookies YouTube et Google du fichier. Il les teste chaque jour : s'ils ne marchent plus, vous recevez la notification « 🍪 Cookies YouTube à renouveler », la page « Coller un lien » se referme pour éviter les erreurs chez les clients, et il suffit de refaire ces étapes.</p>
+</section>
+
+<section class="card section-card" aria-labelledby="t-limits">
+  <h2 id="t-limits">Bon à savoir</h2>
+  <ul class="steps-plain">
+    <li>Les cookies servent pour <strong>YouTube</strong>. Pour TikTok, Instagram et les autres, c'est le <strong>proxy</strong> qui prend le relais (même page des Réglages).</li>
+    <li>Si YouTube refuse quand même les cookies, le proxy est essayé automatiquement s'il est réglé.</li>
+  </ul>
+</section>
+{% endblock %}

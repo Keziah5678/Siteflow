@@ -157,28 +157,56 @@
   </form>
 </section>
 
-<details class="card section-card advanced">
-  <summary><h2 id="t-dl">Réglages avancés : téléchargement YouTube</h2></summary>
-  <p class="hint">YouTube refuse souvent les téléchargements venant d'un serveur en ligne. Testez, et si c'est bloqué, choisissez une des solutions ci-dessous.</p>
+<section class="card section-card" id="cookies" aria-labelledby="t-dl">
+  <h2 id="t-dl">Liens YouTube et plateformes</h2>
+  <p class="hint">YouTube bloque les téléchargements venant d'un serveur. Deux solutions : les <strong>cookies</strong> d'un compte YouTube (gratuit), et un <strong>proxy</strong> en secours (payant, essai gratuit possible). Clipper essaie d'abord les cookies et ne passe par le proxy que si c'est bloqué, pour économiser son crédit.</p>
   <div class="setting">
-    <div><div class="name">État</div><div class="state" id="yt-test-state">Pas encore testé</div></div>
-    <div><button class="btn primary" type="button" id="yt-test">Tester le téléchargement</button></div>
+    <div><div class="name">Page « Coller un lien »</div><div class="state {{ 'ok' if links_ok else 'missing' }}" id="links-state">{{ '✓ Ouverte aux clients' if links_ok else 'Fermée (« Bientôt disponible »)' }}</div></div>
+    <div><button class="btn primary" type="button" id="yt-test">Tester maintenant</button>
+      <p class="state" id="yt-test-state" role="status"></p></div>
   </div>
   <div class="setting">
-    <div><div class="name">Proxy résidentiel</div><div class="state {{ 'ok' if proxy_set else '' }}">{{ '✓ Proxy enregistré' if proxy_set else 'Aucun' }}</div></div>
-    <div><p class="hint">La solution pour que les liens YouTube marchent automatiquement : les téléchargements passent par une adresse « résidentielle » que YouTube ne bloque pas. Service payant, à prendre chez un fournisseur de proxy ; collez ici l'adresse qu'il vous donne.</p>
-      <form id="proxy-form"><input type="password" aria-label="Adresse du proxy" name="proxy" placeholder="http://utilisateur:motdepasse@hote:port" autocomplete="off"><button class="btn">Enregistrer</button></form></div>
+    <div><div class="name">Cookies YouTube <small>(gratuit)</small></div>
+      <div class="state {{ 'ok' if ck.set and not ck.expired and ck.ok is not sameas false else ('missing' if ck.set else '') }}">
+        {% if not ck.set %}Aucun
+        {% elif ck.expired %}✗ Expirés{% if ck.expires_label %} le {{ ck.expires_label }}{% endif %} : à renouveler
+        {% elif ck.ok is sameas false %}✗ Refusés par YouTube : à renouveler
+        {% else %}✓ Enregistrés ({{ ck.count }}){% if ck.expires_label %} · valables jusqu'au {{ ck.expires_label }}{% endif %}{% if ck.last_ok %} · dernier succès le {{ ck.last_ok[8:10] }}/{{ ck.last_ok[5:7] }}{% endif %}{% endif %}
+      </div></div>
+    <div>
+      <p class="hint">Les cookies d'un compte YouTube connecté (prenez un <strong>compte secondaire</strong>, pas votre compte principal). Il faut un ordinateur pour les exporter : <a href="/aide/cookies">marche à suivre pas à pas</a>. Clipper les teste chaque jour et vous prévient s'ils ne marchent plus.</p>
+      <div class="row-actions">
+        <label class="btn" for="cookies-file">Choisir le fichier</label><input type="file" id="cookies-file" class="sr-only" accept=".txt,.json,text/plain,application/json">
+        {% if ck.set %}<button class="btn" type="button" id="cookies-remove">Supprimer</button>{% endif %}
+      </div>
+      <details class="advanced">
+        <summary>Ou coller les cookies</summary>
+        <form class="stack" id="cookies-form">
+          <label class="field-label" for="cookies-text">Contenu exporté (cookies.txt, JSON ou en-tête « Cookie »)</label>
+          <textarea id="cookies-text" rows="4" autocomplete="off" spellcheck="false" required></textarea>
+          <button class="btn primary" type="submit">Enregistrer les cookies</button>
+        </form>
+      </details>
+    </div>
+  </div>
+  <div class="setting">
+    <div><div class="name">Proxy résidentiel <small>(secours)</small></div><div class="state {{ 'ok' if proxy_set else '' }}">{{ '✓ Proxy enregistré' if proxy_set else 'Aucun' }}</div></div>
+    <div><p class="hint">Pour TikTok, Instagram… et si YouTube refuse les cookies. Créez un compte « proxy résidentiel » chez un fournisseur qui offre un essai (Decodo, Bright Data, Oxylabs, IPRoyal…), puis collez l'adresse qu'il vous donne. Les vidéos lues par le proxy sont limitées à {{ proxy_max_height }}p pour ménager le crédit.</p>
+      <form id="proxy-form" class="stack">
+        <input type="password" aria-label="Adresse du proxy" name="proxy" placeholder="http://identifiant:motdepasse@hote:port" autocomplete="off">
+        <label class="field-label" for="proxy-mode">Quand l'utiliser</label>
+        <select id="proxy-mode" name="proxy_mode">
+          <option value="secours" {{ 'selected' if proxy_mode != 'toujours' }}>Si c'est bloqué (économique)</option>
+          <option value="toujours" {{ 'selected' if proxy_mode == 'toujours' }}>Toujours</option>
+        </select>
+        <div class="row-actions"><button class="btn primary">Enregistrer</button>{% if proxy_set %}<button class="btn" type="button" id="proxy-remove">Retirer le proxy</button>{% endif %}</div>
+      </form></div>
   </div>
   <div class="setting">
     <div><div class="name">Envoyer le fichier</div><div class="state ok">Gratuit, marche toujours</div></div>
-    <div><p class="hint">Téléchargez la vidéo depuis YouTube Studio (version ordinateur : Contenu → ⋮ → Télécharger), puis « Envoyer un fichier vidéo » sur l'accueil.</p></div>
+    <div><p class="hint">Sans lien : la vidéo est téléchargée depuis YouTube Studio puis importée depuis l'accueil.</p></div>
   </div>
-  <div class="setting">
-    <div><div class="name">Fichier cookies</div><div class="state {{ 'ok' if cookies_set else '' }}">{{ '✓ Fichier enregistré' if cookies_set else 'Aucun' }}</div></div>
-    <div><p class="hint">Pour les utilisateurs avancés : fichier <code>cookies.txt</code> d'un compte YouTube, exporté depuis un ordinateur.</p>
-      <label class="btn" for="cookies-file">Choisir cookies.txt</label><input type="file" id="cookies-file" class="sr-only" accept=".txt,text/plain"></div>
-  </div>
-</details>
+</section>
 
 <section class="card section-card">
   <h2>Espace disque</h2>
@@ -211,11 +239,27 @@ document.getElementById("secret-file").addEventListener("change", async (e) => {
   try { await post("/api/settings/youtube-secret", { content: await file.text() }); done("Fichier enregistré"); }
   catch (err) { Clipper.toast(err.message, true); }
 });
-document.getElementById("cookies-file").addEventListener("change", async (e) => {
-  const file = e.target.files[0]; if (!file) return;
-  try { await post("/api/settings/cookies", { content: await file.text() }); done("Cookies enregistrés"); }
+async function saveCookies(content) {
+  try { await post("/api/settings/cookies", { content }); done("Cookies enregistrés : test en cours…"); setTimeout(() => location.reload(), 900); }
   catch (err) { Clipper.toast(err.message, true); }
+}
+document.getElementById("cookies-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; if (file) await saveCookies(await file.text());
+  e.target.value = "";
 });
+document.getElementById("cookies-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); await saveCookies(document.getElementById("cookies-text").value);
+});
+const ckRemove = document.getElementById("cookies-remove");
+if (ckRemove) ckRemove.onclick = async () => {
+  if (!confirm("Supprimer les cookies YouTube ?")) return;
+  try { await post("/api/settings/cookies", { remove: true }); location.reload(); } catch (err) { Clipper.toast(err.message, true); }
+};
+const pxRemove = document.getElementById("proxy-remove");
+if (pxRemove) pxRemove.onclick = async () => {
+  if (!confirm("Retirer le proxy ?")) return;
+  try { await post("/api/settings/publish", { proxy: "" }); location.reload(); } catch (err) { Clipper.toast(err.message, true); }
+};
 document.getElementById("yt-connect").onclick = async () => {
   try {
     const r = await post("/api/settings/youtube-connect", {});
@@ -243,7 +287,9 @@ document.getElementById("watch-form").addEventListener("submit", async (e) => {
 });
 document.getElementById("proxy-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  try { await post("/api/settings/publish", { proxy: e.target.proxy.value }); done("Proxy enregistré"); }
+  const body = { proxy_mode: e.target.proxy_mode.value };
+  if (e.target.proxy.value.trim()) body.proxy = e.target.proxy.value;
+  try { await post("/api/settings/publish", body); done("Proxy enregistré"); setTimeout(() => location.reload(), 900); }
   catch (err) { Clipper.toast(err.message, true); }
 });
 document.getElementById("yt-test").onclick = async (e) => {
@@ -252,6 +298,9 @@ document.getElementById("yt-test").onclick = async (e) => {
   try {
     const r = await post("/api/settings/test-youtube", {});
     state.className = "state " + (r.ok ? "ok" : "missing"); state.textContent = r.message;
+    const ls = document.getElementById("links-state");
+    ls.className = "state " + (r.links_ok ? "ok" : "missing");
+    ls.textContent = r.links_ok ? "✓ Ouverte aux clients" : "Fermée (« Bientôt disponible »)";
   } catch (err) { state.className = "state missing"; state.textContent = err.message; }
   e.target.disabled = false;
 };

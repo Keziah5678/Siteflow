@@ -20,7 +20,7 @@ TEST_URL = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"  # vidéo publique sous
 CLIENTS = ["default", "tv", "web_safari", "mweb", "android_vr", "ios", "tv_simply", "web_embedded"]
 
 
-def _try(cfg: Config, url: str, client: str, download: bool) -> str:
+def _try(cfg: Config, url: str, client: str, download: bool, use_proxy: bool = True) -> str:
     from .ingest import _ydl
 
     extra: dict = {"skip_download": not download}
@@ -30,7 +30,7 @@ def _try(cfg: Config, url: str, client: str, download: bool) -> str:
     if download:
         extra.update({"format": "worstaudio/worst", "outtmpl": f"{tmp}/%(id)s.%(ext)s"})
     try:
-        with _ydl(cfg, extra) as ydl:
+        with _ydl(cfg, extra, use_proxy=use_proxy) as ydl:
             info = ydl.extract_info(url, download=download)
         n = len(info.get("formats") or [])
         size = sum(f.stat().st_size for f in __import__("pathlib").Path(tmp).glob("*")) if download else 0

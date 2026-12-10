@@ -39,7 +39,11 @@ class _YdlLogger:
         log.debug("yt-dlp (erreur) : %s", msg)
 
 
-def _ydl(cfg: Config, extra: dict[str, Any]):
+def proxy_url(cfg: Config) -> str:
+    return str(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY") or "").strip()
+
+
+def _ydl(cfg: Config, extra: dict[str, Any], use_proxy: bool = True):
     import yt_dlp  # import tardif : yt-dlp est lent à charger
 
     opts: dict[str, Any] = {"quiet": True, "no_warnings": True, "noprogress": True,
@@ -48,14 +52,81 @@ def _ydl(cfg: Config, extra: dict[str, Any]):
     browser = cfg.get("ingest.cookies_from_browser")
     if browser:
         opts["cookiesfrombrowser"] = (browser,)  # cookies du navigateur local
-    cookies = cfg.data_dir / "cookies.txt"
-    if cookies.exists():
-        opts["cookiefile"] = str(cookies)        # fichier cookies.txt déposé via la page Réglages
-    proxy = cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")
-    if proxy:
+    cookie_file = cfg.data_dir / "cookies.txt"
+    if cookie_file.exists():
+        opts["cookiefile"] = str(cookie_file)    # cookies YouTube déposés via la page Réglages
+    proxy = proxy_url(cfg)
+    if proxy and use_proxy:
         opts["proxy"] = proxy                    # serveur : passer par un proxy résidentiel
     opts.update(extra)
     return yt_dlp.YoutubeDL(opts)
+
+
+# Erreurs qui viennent d'un blocage du serveur (et qu'un proxy peut contourner).
+_BLOCK_HINTS = ("not a bot", "sign in to confirm", "cookies are no longer valid", "http error 403",
+                "http error 429", "too many requests", "rate-limit", "rate limit",
+                "not available in your country", "timed out", "unable to connect", "connection reset")
+
+
+def _blocked(exc: Exception) -> bool:
+    return any(k in str(exc).lower() for k in _BLOCK_HINTS)
+
+
+def _is_youtube(url: str) -> bool:
+    return bool(re.search(r"(youtube\.com|youtu\.be)", url or ""))
+
+
+def _cookies_rejected(cfg: Config, exc: Exception) -> None:
+    """YouTube refuse les cookies : ils sont marqués hors service et l'administrateur est prévenu."""
+    from . import cookies
+
+    cookies.mark(cfg, False, str(exc))
+    log.warning("Cookies YouTube refusés : %s", str(exc)[:200])
+    try:
+        from . import automation
+
+        automation.admin_alert(cfg, DB(cfg.db_path), "cookies", "🍪 Cookies YouTube à renouveler",
+                               "YouTube refuse les cookies : les liens YouTube sont fermés aux clients "
+                               "jusqu'au dépôt de nouveaux cookies (Réglages).", "/settings#cookies")
+    except Exception as alert_exc:  # noqa: BLE001
+        log.warning("Alerte cookies : %s", alert_exc)
+
+
+def extract(cfg: Config, url: str, opts: dict[str, Any], download: bool) -> dict[str, Any]:
+    """Lit (ou télécharge) une vidéo : d'abord sans proxy (cookies seulement), puis par le proxy
+    en secours si le serveur est bloqué. Le proxy se paie au Go : on ne s'en sert que si besoin."""
+    from . import cookies
+
+    proxy = proxy_url(cfg)
+    if not proxy:
+        plan = [False]
+    elif cfg.get("ingest.proxy_mode", "secours") == "toujours":
+        plan = [True]
+    else:
+        plan = [False, True]
+    with_cookies = cookies.path(cfg).exists() and _is_youtube(url)
+    last: Exception | None = None
+    for use_proxy in plan:
+        attempt = dict(opts)
+        if use_proxy and "format" in attempt:
+            h = int(cfg.get("ingest.proxy_max_height", 720))
+            attempt["format"] = f"bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b"
+        try:
+            with _ydl(cfg, attempt, use_proxy=use_proxy) as ydl:
+                info = ydl.extract_info(url, download=download)
+            if with_cookies and not use_proxy:
+                cookies.mark(cfg, True)
+            if use_proxy:
+                log.info("Lu par le proxy : %s", url)
+            return info
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            if with_cookies and not use_proxy and cookies.looks_rejected(str(exc)):
+                _cookies_rejected(cfg, exc)
+            if not _blocked(exc):
+                break  # vidéo privée, supprimée… : inutile de payer le proxy
+    assert last is not None
+    raise _friendly(last) from last
 
 
 BLOCKED_MSG = ("La plateforme refuse momentanément la lecture de ce lien. Réessayez un peu plus tard, "
@@ -85,11 +156,7 @@ def classify_url(url: str) -> tuple[str, str]:
 def expand(cfg: Config, url: str) -> tuple[str, list[dict[str, Any]]]:
     """Liste les vidéos derrière une URL, sans rien télécharger."""
     kind, norm = classify_url(url)
-    try:
-        with _ydl(cfg, {"extract_flat": "in_playlist", "skip_download": True}) as ydl:
-            info = ydl.extract_info(norm, download=False)
-    except Exception as exc:  # noqa: BLE001
-        raise _friendly(exc) from exc
+    info = extract(cfg, norm, {"extract_flat": "in_playlist", "skip_download": True}, download=False)
     if info.get("_type") in ("playlist", "multi_video"):
         if kind == "video":
             kind = "playlist"
@@ -172,11 +239,7 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         "continuedl": True,  # reprise d'un téléchargement interrompu
     }
     log.info("[%s] Téléchargement (≤ %sp)…", video_id, h)
-    try:
-        with _ydl(cfg, opts) as ydl:
-            info = ydl.extract_info(row["url"], download=True)
-    except Exception as exc:  # noqa: BLE001
-        raise _friendly(exc) from exc
+    info = extract(cfg, row["url"], opts, download=True)
     path = find_downloaded(cfg, video_id)
     if not path:
         raise RuntimeError("yt-dlp n'a produit aucun fichier vidéo")

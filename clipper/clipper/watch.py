@@ -24,8 +24,10 @@ WAITING = "attente_fichier"
 
 def links_ok(cfg: Config) -> bool:
     """Le serveur peut-il télécharger un lien YouTube ? (en local : oui ; en ligne : proxy ou cookies)"""
+    from . import cookies
+
     return (not cfg.server_mode or bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY"))
-            or (cfg.data_dir / "cookies.txt").exists())
+            or cookies.usable(cfg))
 
 
 def check(cfg: Config, db: DB, yt_factory: Callable[[Config], YouTube] = YouTube) -> int:
