@@ -299,6 +299,20 @@ const Clipper = (() => {
     document.querySelectorAll("[data-plan]").forEach((b) =>
       (b.onclick = () => go("/api/checkout", { plan: b.dataset.plan, interval }, b)));
     document.querySelectorAll("[data-portal]").forEach((b) => (b.onclick = () => go("/api/portal", {}, b)));
+    const pw = document.querySelector("[data-password]");
+    if (pw) pw.onsubmit = async (e) => {
+      e.preventDefault();
+      if (await safe(() => api("/api/account/password", { old: pw.querySelector("#pw-old").value,
+                                                          new: pw.querySelector("#pw-new").value }),
+                     "Mot de passe modifié ✓")) pw.reset();
+    };
+    const del = document.querySelector("[data-delete-account]");
+    if (del) del.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!confirm("Supprimer définitivement votre compte et tous vos clips ? C'est irréversible.")) return;
+      if (await safe(() => api("/api/account/delete", { password: del.querySelector("#del-pw").value })))
+        location.href = "/?compte=supprime";
+    };
     document.querySelectorAll("[data-yt-disconnect]").forEach((b) => (b.onclick = async () => {
       if (!confirm("Déconnecter votre chaîne YouTube ? Les nouvelles vidéos ne seront plus clippées automatiquement.")) return;
       if (await safe(() => api("/api/youtube/disconnect", {}))) location.reload();

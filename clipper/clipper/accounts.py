@@ -161,6 +161,51 @@ def check_room(cfg: Config, db: DB, user, seconds: float) -> None:
                          "Passez à l'abonnement supérieur dans « Compte » ou attendez le mois prochain.")
 
 
+def change_password(db: DB, user, old: str, new: str) -> None:
+    if not check_password(old, user["pw_hash"]):
+        raise ValueError("Mot de passe actuel incorrect")
+    if len(new) < 8:
+        raise ValueError("Nouveau mot de passe trop court : 8 caractères minimum")
+    db.update_user(user["id"], pw_hash=hash_password(new))
+
+
+def delete_account(cfg: Config, db: DB, user) -> int:
+    """Efface un compte client et tout ce qui lui appartient (fichiers compris). Renvoie le nombre de vidéos."""
+    import json
+    from pathlib import Path
+
+    if user["is_admin"]:
+        raise ValueError("Le compte administrateur ne peut pas être supprimé")
+
+    def rm(path) -> None:
+        if path:
+            Path(path).unlink(missing_ok=True)
+
+    videos = db.user_videos(user["id"])
+    for v in videos:
+        rm(v["file_path"])
+        for c in db.clips(v["id"]):
+            rm(c["clip_path"])
+            rm(c["thumb_path"])
+            for f in json.loads(c["frames_json"] or "{}").get("frames", []):
+                rm(f.get("path"))
+        for sub in ("transcripts", "llm"):
+            for f in cfg.subdir(sub).glob(f"{v['id']}.*"):
+                f.unlink(missing_ok=True)
+    with db.tx() as c:
+        for v in videos:
+            c.execute("DELETE FROM stats WHERE clip_id IN (SELECT id FROM clips WHERE video_id=?)", (v["id"],))
+            c.execute("DELETE FROM clips WHERE video_id=?", (v["id"],))
+            c.execute("DELETE FROM transcripts WHERE video_id=?", (v["id"],))
+            c.execute("DELETE FROM videos WHERE id=?", (v["id"],))
+        c.execute("DELETE FROM push_subs WHERE user_id=?", (user["id"],))
+        c.execute("DELETE FROM users WHERE id=?", (user["id"],))
+    from .youtube import token_path
+
+    token_path(cfg, user["id"]).unlink(missing_ok=True)
+    return len(videos)
+
+
 def has_youtube(cfg: Config, user) -> bool:
     """Publication directe sur sa propre chaîne YouTube : offre Pro (ou administrateur)."""
     if user is None:

@@ -153,6 +153,8 @@ class FakeStripe:
                                               "recurring": {"interval": "year"}}}]}}}
         if path == "/billing_portal/sessions":
             return {"url": "https://billing.stripe.com/p/session/1"}
+        if path.startswith("/subscriptions/") and method == "DELETE":
+            return {"id": path.rsplit("/", 1)[1], "status": "canceled"}
         raise AssertionError(path)
 
 
@@ -578,3 +580,65 @@ def test_page_resultats(site, db, cfg):
     activate(db, "simple@exemple.fr")
     page = other.get("/resultats").text
     assert "Découvrir l'offre Pro" in page and "Clip B" not in page
+
+
+def test_pages_legales_et_apercu_du_lien(site):
+    c = client(site)
+    page = c.get("/confidentialite")
+    assert page.status_code == 200 and "security.google.com/settings/security/permissions" in page.text
+    assert "youtube.com/t/terms" in page.text and "policies.google.com/privacy" in page.text
+    home = c.get("/").text
+    assert 'property="og:image"' in home and "/static/og.png" in home and "/confidentialite" in home
+    assert c.get("/static/og.png").status_code == 200
+    assert "Format YouTube 16:9" not in home and "Comment marchent les crédits" in home
+    # Page introuvable : une vraie page dans le navigateur, du JSON pour l'interface
+    signup(c)
+    r = c.get("/nexiste-pas", headers={"accept": "text/html"})
+    assert r.status_code == 404 and "Page introuvable" in r.text and "Retour à l'accueil" in r.text
+    assert c.get("/api/clip/999999").status_code in (401, 302, 303, 404)
+
+
+def test_changer_son_mot_de_passe(site, db):
+    c = client(site)
+    signup(c)
+    assert c.post("/api/account/password", json={"old": "faux", "new": "nouveau123"}).status_code == 400
+    assert c.post("/api/account/password", json={"old": "motdepasse1", "new": "court"}).status_code == 400
+    assert c.post("/api/account/password", json={"old": "motdepasse1", "new": "nouveau123"}).status_code == 200
+    assert accounts.authenticate(db, "client@exemple.fr", "nouveau123")
+    assert not accounts.authenticate(db, "client@exemple.fr", "motdepasse1")
+
+
+def test_supprimer_son_compte(site, db, cfg, monkeypatch):
+    from clipper import youtube
+
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    fake = FakeStripe()
+    monkeypatch.setattr(billing, "stripe_request", fake)
+    c, user = pro_client(site, db, cfg)
+    db.add_video("upro-del", "fichier:x.mp4", None, "Vidéo", 600, user_id=user["id"], fmt="vertical")
+    db.save_candidates("upro-del", [{"start": 0, "end": 30, "topic": "a", "score": 80}])
+    clip_file = cfg.subdir("clips") / "upro-del_1.mp4"
+    clip_file.write_bytes(b"x")
+    db.update_clip(db.clips("upro-del")[0]["id"], clip_path=str(clip_file))
+    db.add_push_sub(user["id"], "https://push.example/1", "p", "a")
+    assert "Supprimer mon compte" in c.get("/compte").text
+    assert c.post("/api/account/delete", json={"password": "faux"}).status_code == 400
+    r = c.post("/api/account/delete", json={"password": "motdepasse1"})
+    assert r.status_code == 200
+    assert ("DELETE", "/subscriptions/sub_1", {}) in fake.calls  # plus aucun prélèvement
+    assert db.user(user["id"]) is None and db.video("upro-del") is None and db.clips("upro-del") == []
+    assert not clip_file.exists() and db.push_subs(user["id"]) == []
+    assert not youtube.token_path(cfg, user["id"]).exists()
+    assert c.get("/compte", follow_redirects=False).status_code in (302, 303, 401)  # déconnecté
+    assert "Votre compte a bien été supprimé" in client(site).get("/?compte=supprime").text
+
+
+def test_trop_d_essais_de_mot_de_passe(site, db):
+    c = client(site)
+    signup(c)
+    anon = client(site)
+    for _ in range(8):
+        anon.post("/login", data={"email": "client@exemple.fr", "password": "faux"}, follow_redirects=False)
+    r = anon.post("/login", data={"email": "client@exemple.fr", "password": "motdepasse1"}, follow_redirects=False)
+    assert r.headers["location"] == "/login?e=2"  # même le bon mot de passe attend 15 min
+    assert "Trop d" in anon.get("/login?e=2").text

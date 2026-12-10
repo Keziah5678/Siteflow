@@ -2,6 +2,7 @@
 {% block title %}Clipper · Vos vidéos transformées en clips viraux par l'IA{% endblock %}
 {% block hero %}
 <div class="hero landing-hero">
+  {% if deleted %}<p class="welcome-note" role="status">Votre compte a bien été supprimé. À bientôt !</p>{% endif %}
   <h1>Importez une vidéo.<br><span class="grad-text">Récupérez vos meilleurs clips.</span></h1>
   <p class="hero-sub">L'IA de Clipper regarde votre vidéo, repère les moments les plus forts et vous rend des clips prêts à publier : cadrés en vertical, sous-titrés, avec leurs titres.</p>
   <div class="cta-row">
@@ -31,10 +32,10 @@
   <ul class="feature-grid">
     <li class="card"><strong>Format vertical 9:16</strong><span>Cadré automatiquement sur le visage, pour TikTok, Reels et Shorts.</span></li>
     <li class="card"><strong>Sous-titres incrustés</strong><span>Gros sous-titres mot à mot, lisibles sans le son.</span></li>
-    <li class="card"><strong>Format YouTube 16:9</strong><span>Des extraits de 2 à 5 min pour une chaîne de clips.</span></li>
-    <li class="card"><strong>Titres qui donnent envie</strong><span>3 propositions par clip, une description et des tags.</span></li>
-    <li class="card"><strong>Note de viralité</strong><span>Chaque clip est noté sur 100 : publiez les meilleurs d'abord.</span></li>
-    <li class="card"><strong>Ajustement à la seconde</strong><span>Début et fin modifiables en un geste, depuis le téléphone.</span></li>
+    <li class="card"><strong>Titres qui donnent envie</strong><span>3 propositions par clip, avec les hashtags prêts à coller.</span></li>
+    <li class="card"><strong>Fort potentiel repéré</strong><span>Chaque clip est noté par l'IA : les meilleurs sont signalés 🔥, publiez-les d'abord.</span></li>
+    <li class="card"><strong>Publication en un geste</strong><span>« Publier » ouvre TikTok, YouTube ou Instagram avec le clip et son titre.</span></li>
+    <li class="card"><strong>Vos résultats en un coup d'œil</strong><span>Clips créés, temps gagné et, avec l'offre Pro, les vues de vos clips YouTube.</span></li>
   </ul>
 </section>
 
@@ -52,7 +53,9 @@
   <h2 id="t-faq" class="center-title">Questions fréquentes</h2>
   <details class="card"><summary>Quelles vidéos puis-je clipper ?</summary><p>Vos propres vidéos, ou celles d'un créateur qui vous a donné son accord. Clipper peut mentionner automatiquement le créateur dans chaque description.</p></details>
   <details class="card"><summary>Combien de clips par vidéo ?</summary><p>L'IA décide selon la richesse de la vidéo : généralement 5 à 15 clips pour une vidéo d'une heure. Mieux vaut 5 excellents clips que 15 moyens.</p></details>
-  <details class="card"><summary>Que veut dire « heures de vidéo » ?</summary><p>C'est la durée des vidéos que vous envoyez chaque mois. Une vidéo de 45 min compte pour 45 min, quel que soit le nombre de clips obtenus.</p></details>
+  <details class="card"><summary>Comment marchent les crédits ?</summary><p>Chaque clip créé coûte des crédits selon sa durée : 250 jusqu'à 30 s, 500 jusqu'à 1 min, 750 jusqu'à 1 min 30. Votre formule donne chaque mois des crédits (15 000 pour 3 h de vidéo) et un nombre d'heures de vidéo à importer. Ils repartent à zéro au début de chaque mois.</p></details>
+  <details class="card"><summary>Qu'est-ce que l'offre Pro ?</summary><p>Vous connectez votre chaîne YouTube une fois : chaque nouvelle vidéo est repérée et clippée toute seule, vous recevez une notification, et chaque clip part sur votre chaîne en un bouton, avec titre, description et hashtags. <a href="/pro">En savoir plus</a></p></details>
+  <details class="card"><summary>Faut-il installer une application ?</summary><p>Non : Clipper marche dans le navigateur. Vous pouvez aussi l'ajouter à l'écran d'accueil de votre téléphone en 10 secondes pour l'ouvrir comme une appli et recevoir les notifications. <a href="/telecharger">Voir comment</a></p></details>
   <details class="card"><summary>Puis-je arrêter quand je veux ?</summary><p>Oui, en deux clics depuis la page Compte. L'abonnement reste actif jusqu'à la fin de la période payée.</p></details>
 </section>
 

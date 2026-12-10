@@ -46,9 +46,11 @@
     <p class="sub-line"><span class="pill pill-ok">Connectée</span> <strong>{{ yt.channel }}</strong></p>
     <p class="hint">🤖 Le robot Clipper surveille votre chaîne : dès que vous publiez une vidéo, il l'importe, prépare les clips et vous envoie une notification. Dans vos clips, touchez « Publier sur YouTube » : le clip part sur votre chaîne avec son titre, sa description et ses hashtags.</p>
     <button class="btn" type="button" data-yt-disconnect>Déconnecter la chaîne</button>
+    <p class="hint small">Ce que Clipper fait avec votre chaîne : <a href="/confidentialite#youtube">confidentialité</a>.</p>
   {% else %}
     <p class="hint">Connectez votre chaîne une fois : vos nouvelles vidéos seront clippées toutes seules, et vous publierez chaque clip en un bouton.</p>
     <a class="btn gold big" href="/oauth/start">Connecter ma chaîne YouTube</a>
+    <p class="hint small">En connectant votre chaîne, vous acceptez les <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">conditions d'utilisation de YouTube</a>. <a href="/confidentialite#youtube">Ce que Clipper en fait</a>.</p>
   {% endif %}
 </section>
 {% endif %}
@@ -67,6 +69,32 @@
 
 <p class="center-note"><a class="btn" href="/telecharger">📲 Installer Clipper sur mon téléphone</a></p>
 <p class="center-note"><a href="/logout">Se déconnecter</a></p>
-{% endblock %}
 
+{% if not user.is_admin %}
+<section class="card section-card" aria-labelledby="t-secu" id="securite">
+  <h2 id="t-secu">Mon compte</h2>
+  <p class="hint">Connecté avec <strong>{{ user.email }}</strong>.</p>
+  <details class="advanced">
+    <summary>Changer mon mot de passe</summary>
+    <form class="stack" data-password>
+      <label class="field-label" for="pw-old">Mot de passe actuel</label>
+      <input id="pw-old" type="password" autocomplete="current-password" required>
+      <label class="field-label" for="pw-new">Nouveau mot de passe (8 caractères minimum)</label>
+      <input id="pw-new" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn primary" type="submit">Enregistrer</button>
+    </form>
+  </details>
+  <details class="advanced">
+    <summary>Supprimer mon compte</summary>
+    <p class="hint">Votre abonnement est arrêté tout de suite, et votre compte, vos vidéos, vos clips et l'accès à votre chaîne sont effacés définitivement. Téléchargez d'abord les clips que vous voulez garder.</p>
+    <form class="stack" data-delete-account>
+      <label class="field-label" for="del-pw">Confirmez avec votre mot de passe</label>
+      <input id="del-pw" type="password" autocomplete="current-password" required>
+      <button class="btn danger" type="submit">Supprimer définitivement mon compte</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+{% endblock %}
 {% block scripts %}<script>Clipper.initPlans({{ wanted|tojson }}); Clipper.initNotifications();</script>{% endblock %}

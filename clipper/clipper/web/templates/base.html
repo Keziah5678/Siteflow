@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#12052b">
   <title>{% block title %}Clipper{% endblock %}</title>
+  {% set site = SITE_URL or (request.base_url|string).rstrip('/') %}
+  <meta name="description" content="Clipper transforme vos vidéos en clips TikTok, Reels et Shorts : l'IA trouve les meilleurs moments, ajoute les sous-titres et les titres.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Clipper">
+  <meta property="og:title" content="Clipper · Votre vidéo, découpée en clips">
+  <meta property="og:description" content="L'IA trouve les meilleurs moments de vos vidéos, les sous-titre et les prépare pour TikTok, YouTube Shorts et Reels.">
+  <meta property="og:image" content="{{ site }}/static/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:url" content="{{ site }}{{ request.url.path }}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/style.css?v=10">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
@@ -54,7 +65,7 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    <a href="/telecharger">📲 Télécharger l'appli</a> · <a href="/cgv">Conditions générales</a> · <a href="/aide/recuperer-video">Aide</a>
+    <a href="/telecharger">📲 Télécharger l'appli</a> · <a href="/cgv">Conditions générales</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/aide/recuperer-video">Aide</a>
     {% if request.state.user %} · <a href="/logout">Se déconnecter</a>{% endif %}
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

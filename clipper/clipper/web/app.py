@@ -75,6 +75,10 @@ def set_env_value(path: Path, name: str, value: str) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+LOGIN_MAX_FAILURES = 8      # essais ratés tolérés…
+LOGIN_WINDOW = 15 * 60      # …sur 15 minutes, par adresse IP et par e-mail
+
+
 def create_app(cfg: Config) -> FastAPI:
     app = FastAPI(title="Clipper", docs_url=None, redoc_url=None)
     runner = JobRunner(cfg)
@@ -144,16 +148,34 @@ def create_app(cfg: Config) -> FastAPI:
     @app.get("/login", response_class=HTMLResponse)
     def login_page(request: Request):
         return templates.TemplateResponse(request, "login.html", {
-            "mode": "login", "error": "Adresse ou mot de passe incorrect." if request.query_params.get("e") else None})
+            "mode": "login", "error": {"1": "Adresse ou mot de passe incorrect.",
+                                       "2": "Trop d'essais : réessayez dans 15 minutes."}.get(
+                                           request.query_params.get("e", ""))})
+
+    failures: dict[str, list[float]] = {}  # essais ratés récents, par adresse IP et par e-mail
+
+    def too_many(*keys: str) -> bool:
+        cutoff = time.time() - LOGIN_WINDOW
+        for k in keys:
+            failures[k] = [t for t in failures.get(k, []) if t > cutoff]
+        return any(len(failures[k]) >= LOGIN_MAX_FAILURES for k in keys)
 
     @app.post("/login")
     async def login(request: Request):
         form = await form_data(request)
+        email = (form.get("email", "admin") or "admin").strip().lower()
+        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+        keys = (f"ip:{ip}", f"mail:{email}")
+        if too_many(*keys):
+            return RedirectResponse("/login?e=2", status_code=303)
         d = DB(cfg.db_path)
-        user = accounts.authenticate(d, form.get("email", "admin") or "admin", form.get("password", ""))
+        user = accounts.authenticate(d, email, form.get("password", ""))
         if not user:
+            for k in keys:
+                failures.setdefault(k, []).append(time.time())
             await asyncio.sleep(1.5)  # freine les essais en série
             return RedirectResponse("/login?e=1", status_code=303)
+        failures.pop(f"mail:{email}", None)
         return set_session(RedirectResponse("/", status_code=303), user["id"])
 
     @app.get("/inscription", response_class=HTMLResponse)
@@ -229,6 +251,11 @@ def create_app(cfg: Config) -> FastAPI:
     def cgv(request: Request):
         return templates.TemplateResponse(request, "cgv.html", {"nav": "", "legal": cfg.get("legal", {}) or {}})
 
+    @app.get("/confidentialite", response_class=HTMLResponse)
+    def privacy(request: Request):
+        return templates.TemplateResponse(request, "confidentialite.html",
+                                          {"nav": "", "legal": cfg.get("legal", {}) or {}})
+
     if cfg.server_mode or cfg.get("scheduler.enabled", False):
         # Travaux automatiques : traitement, publication, statistiques, ménage.
         def schedule_loop() -> None:
@@ -253,7 +280,7 @@ def create_app(cfg: Config) -> FastAPI:
     plans_shown = {k: {**p, "credits": accounts.plan_credits(cfg, p)} for k, p in accounts.plans(cfg).items()}
     templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,
                                  PLANS=plans_shown, FORMATS=cfg.get("formats", {}) or {},
-                                 CREDIT_GRID=accounts.credit_grid(cfg))
+                                 CREDIT_GRID=accounts.credit_grid(cfg), SITE_URL=notify.site_url())
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
@@ -312,7 +339,8 @@ def create_app(cfg: Config) -> FastAPI:
     def index(request: Request):
         user = request.state.user
         if user is None:
-            return templates.TemplateResponse(request, "landing.html", {"nav": "", "links_ok": watch.links_ok(cfg)})
+            return templates.TemplateResponse(request, "landing.html", {
+                "nav": "", "links_ok": watch.links_ok(cfg), "deleted": request.query_params.get("compte") == "supprime"})
         d = db()
         costs = d.cost_by_video()
         videos = []
@@ -894,7 +922,7 @@ def create_app(cfg: Config) -> FastAPI:
         if request.query_params.get("session") and not user["is_admin"]:
             try:
                 if billing.confirm_checkout(d, user, request.query_params["session"]):
-                    message = "Merci ! Votre abonnement est actif : collez un lien sur l'accueil pour créer vos clips."
+                    message = "Merci ! Votre abonnement est actif : importez une vidéo depuis l'accueil pour créer vos clips."
             except billing.BillingError as exc:
                 message = str(exc)
             user = d.user(user["id"])
@@ -914,6 +942,38 @@ def create_app(cfg: Config) -> FastAPI:
                 "bientot": "La connexion YouTube ouvre très bientôt : nous finalisons l'accès auprès de Google.",
             }.get(request.query_params.get("youtube", ""), ""),
         })
+
+    @app.post("/api/account/password")
+    async def api_password(request: Request):
+        body = await request.json()
+        try:
+            accounts.change_password(db(), request.state.user, str(body.get("old", "")), str(body.get("new", "")))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True}
+
+    @app.post("/api/account/delete")
+    async def api_delete_account(request: Request):
+        """Suppression du compte par le client (RGPD) : abonnement arrêté, tout est effacé."""
+        body = await request.json()
+        user = request.state.user
+        if user["is_admin"]:
+            raise HTTPException(400, "Le compte administrateur ne peut pas être supprimé")
+        if not accounts.check_password(str(body.get("password", "")), user["pw_hash"]):
+            raise HTTPException(400, "Mot de passe incorrect")
+        d = db()
+        if user["stripe_sub"] and user["sub_status"] in accounts.ACTIVE:
+            try:
+                await run_in_threadpool(billing.stripe_request, "DELETE", f"/subscriptions/{user['stripe_sub']}")
+            except billing.BillingError as exc:
+                raise HTTPException(502, f"Impossible d'arrêter l'abonnement pour l'instant ({exc}) : réessayez")
+        if user["yt_channel_id"]:
+            websub.subscribe(cfg, d, user, key, public_base(request), mode="unsubscribe")
+        accounts.delete_account(cfg, d, user)
+        get_logger("web").info("Compte %s supprimé à sa demande", user["id"])
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(auth.COOKIE)
+        return resp
 
     @app.post("/api/checkout")
     async def api_checkout(request: Request):
@@ -977,8 +1037,20 @@ def create_app(cfg: Config) -> FastAPI:
         return FileResponse(path, filename=f"clipper-stats-{datetime.now(timezone.utc):%Y%m%d}.csv",
                             media_type="text/csv")
 
-    @app.exception_handler(HTTPException)
-    async def http_error(request: Request, exc: HTTPException):
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        """Les appels de l'interface reçoivent du JSON ; une page ouverte dans le navigateur, une vraie page."""
+        wants_page = (request.method == "GET" and not request.url.path.startswith(("/api/", "/media/", "/static/"))
+                      and "text/html" in request.headers.get("accept", ""))
+        if wants_page:
+            title = {404: "Page introuvable", 403: "Accès réservé"}.get(exc.status_code, "Un souci est survenu")
+            message = exc.detail
+            if exc.status_code == 404:
+                message = "Cette page n'existe pas, ou ce que vous cherchez a été supprimé."
+            return templates.TemplateResponse(request, "erreur.html", {"nav": "", "title": title, "message": message},
+                                              status_code=exc.status_code)
         return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
 
     return app
