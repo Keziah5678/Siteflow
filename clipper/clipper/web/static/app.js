@@ -299,6 +299,10 @@ const Clipper = (() => {
     document.querySelectorAll("[data-plan]").forEach((b) =>
       (b.onclick = () => go("/api/checkout", { plan: b.dataset.plan, interval }, b)));
     document.querySelectorAll("[data-portal]").forEach((b) => (b.onclick = () => go("/api/portal", {}, b)));
+    document.querySelectorAll("[data-yt-disconnect]").forEach((b) => (b.onclick = async () => {
+      if (!confirm("Déconnecter votre chaîne YouTube ? Les nouvelles vidéos ne seront plus clippées automatiquement.")) return;
+      if (await safe(() => api("/api/youtube/disconnect", {}))) location.reload();
+    }));
     if (wanted) {
       const card = document.querySelector(`[data-plan="${wanted}"]`);
       if (card) { card.closest(".plan").classList.add("wanted"); card.scrollIntoView({ block: "center" }); }
@@ -310,6 +314,18 @@ const Clipper = (() => {
   // avec le fichier joint. iOS exige que le partage parte d'un toucher : on prépare donc le
   // fichier au premier toucher, puis « Publier maintenant » ouvre le partage.
   function initClips() {
+    // Offre Pro : « Publier sur YouTube » envoie le clip sur la chaîne du client.
+    document.querySelectorAll("[data-yt-publish]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      const label = b.querySelector("span");
+      label.textContent = "Envoi…";
+      const data = await safe(() => api(`/api/clip/${b.dataset.ytPublish}/youtube`, {}));
+      if (!data) { b.disabled = false; label.textContent = "Publier sur YouTube"; return; }
+      const note = document.createElement("p");
+      note.className = "yt-pending"; note.setAttribute("role", "status");
+      note.textContent = "⏳ " + data.message;
+      b.replaceWith(note);
+    }));
     const files = new Map();
     async function getFile(tile) {
       if (files.has(tile)) return files.get(tile);

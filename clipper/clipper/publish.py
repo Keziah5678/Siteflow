@@ -4,6 +4,11 @@ Rien ne part en public directement : la vidéo est envoyée en « privé » avec
 publishAt ; c'est YouTube qui la rend publique à l'heure prévue.
 Quand le quota du jour ne suffit plus, on s'arrête : les clips restent dans la file
 et partiront au prochain `clipper publish`.
+
+Offre Pro : chaque client a sa propre file (ses clips) envoyée sur SA chaîne (son jeton OAuth).
+Ses clips sont programmés quelques minutes après l'envoi (« Publier » = en ligne tout de suite),
+avec #Shorts et les hashtags dans la description. Le quota YouTube (10 000 unités par jour)
+est commun à tout le projet Google : il est partagé entre l'administrateur et les clients.
 """
 
 from __future__ import annotations
@@ -46,12 +51,31 @@ def next_slot(cfg: Config, after: datetime) -> datetime:
     raise ValueError("Aucun créneau de publication valide dans config.yaml (publish.days / publish.slots)")
 
 
+# --- Propriétaire des clips (administrateur ou client Pro) ---------------------------
+
+def _owner(user_id: int | None) -> tuple[str, tuple]:
+    if user_id is None:
+        return "(v.user_id IS NULL OR u.is_admin = 1)", ()
+    return "v.user_id = ?", (user_id,)
+
+
+def clips_of(db: DB, statuses: list[str], user_id: int | None = None) -> list:
+    """Clips d'un propriétaire (None = administrateur) dans ces statuts."""
+    where, args = _owner(user_id)
+    marks = ",".join("?" * len(statuses))
+    return db.conn.execute(
+        "SELECT c.* FROM clips c JOIN videos v ON v.id = c.video_id LEFT JOIN users u ON u.id = v.user_id"
+        f" WHERE c.status IN ({marks}) AND {where} ORDER BY c.updated_at, c.id", (*statuses, *args)).fetchall()
+
+
 def schedule_base(cfg: Config, db: DB, at: datetime) -> datetime:
     """On programme après le dernier clip déjà programmé, et au moins `min_lead_hours` dans le futur."""
     lead = at + timedelta(hours=float(cfg.get("publish.min_lead_hours", 2)))
+    where, args = _owner(None)
     row = db.conn.execute(
-        "SELECT MAX(publish_at) FROM clips WHERE status IN ('programme', 'upload_en_cours')"
-    ).fetchone()[0]
+        "SELECT MAX(c.publish_at) FROM clips c JOIN videos v ON v.id = c.video_id"
+        f" LEFT JOIN users u ON u.id = v.user_id WHERE c.status IN ('programme', 'upload_en_cours') AND {where}",
+        args).fetchone()[0]
     if row:
         last = datetime.fromisoformat(row)
         return max(lead, last)
@@ -64,12 +88,21 @@ def _clean(text: str) -> str:
     return re.sub(r"[<>]", "", text or "").strip()  # YouTube refuse < et >
 
 
-def build_body(cfg: Config, clip, publish_at: datetime) -> dict:
+def hashtags(tags: list[str], n: int = 4) -> str:
+    """« #Shorts #motivation #business » : YouTube affiche les 3 premiers au-dessus du titre."""
+    out = ["#Shorts"] + ["#" + "".join(t.split()) for t in tags[:n] if "".join(t.split())]
+    return " ".join(dict.fromkeys(out))
+
+
+def build_body(cfg: Config, clip, publish_at: datetime, shorts: bool = False) -> dict:
     tags = json.loads(clip["tags_json"] or "[]")
     lang = cfg.get("transcription.language", "fr")
+    description = _clean(clip["description"])
+    if shorts:
+        description = (description + "\n\n" + hashtags(tags)).strip()
     snippet = {
         "title": _clean(clip["title"])[:100],
-        "description": _clean(clip["description"])[:5000],
+        "description": description[:5000],
         "tags": tags,
         "categoryId": str(cfg.get("publish.category_id", "27")),
     }
@@ -86,21 +119,24 @@ def build_body(cfg: Config, clip, publish_at: datetime) -> dict:
     }
 
 
-def queue(db: DB) -> list:
-    """File de publication : clips validés, dans l'ordre de validation."""
+def queue(db: DB, user_id: int | None = None) -> list:
+    """File de publication d'un propriétaire : clips validés, dans l'ordre de validation.
+
+    Par défaut celle de l'administrateur (sa chaîne) ; avec user_id, celle d'un client Pro (la sienne).
+    """
+    where, args = _owner(user_id)
     return db.conn.execute(
-        # Seuls les clips de l'administrateur partent sur sa chaîne : les clients téléchargent les leurs.
         "SELECT c.* FROM clips c JOIN videos v ON v.id = c.video_id LEFT JOIN users u ON u.id = v.user_id"
-        " WHERE c.status='valide' AND (v.user_id IS NULL OR u.is_admin = 1)"
-        " ORDER BY COALESCE(c.queued_at, c.updated_at), c.id"
+        f" WHERE c.status='valide' AND {where}"
+        " ORDER BY COALESCE(c.queued_at, c.updated_at), c.id", args
     ).fetchall()
 
 
 # --- Étapes -----------------------------------------------------------------------
 
-def recover_interrupted(cfg: Config, db: DB, yt: YouTube) -> None:
+def recover_interrupted(cfg: Config, db: DB, yt: YouTube, user_id: int | None = None) -> None:
     """Clips restés « upload_en_cours » (crash) : on vérifie sur la chaîne s'ils ont été reçus."""
-    stuck = db.clips_by_status(["upload_en_cours"])
+    stuck = clips_of(db, ["upload_en_cours"], user_id)
     if not stuck:
         return
     quota.spend(cfg, db, "list")
@@ -117,9 +153,9 @@ def recover_interrupted(cfg: Config, db: DB, yt: YouTube) -> None:
 
 
 def finish_extras(cfg: Config, db: DB, yt: YouTube) -> None:
-    """Miniature et playlist des clips déjà envoyés (rattrapage après interruption ou quota)."""
+    """Miniature et playlist des clips déjà envoyés par l'administrateur (rattrapage après interruption ou quota)."""
     playlist = cfg.get("publish.playlist_id")
-    for clip in db.clips_by_status(["programme"]):
+    for clip in clips_of(db, ["programme"]):
         if not clip["thumb_done"] and clip["thumb_path"] and quota.can_spend(cfg, db, quota.cost(cfg, "thumbnail")):
             try:
                 quota.spend(cfg, db, "thumbnail", clip["id"])
@@ -143,14 +179,19 @@ def finish_extras(cfg: Config, db: DB, yt: YouTube) -> None:
                 db.update_clip(clip["id"], playlist_done=-1)
 
 
-def publish(cfg: Config, db: DB, yt_factory: Callable[[Config], YouTube] = YouTube,
-            at: datetime | None = None, limit: int | None = None) -> int:
-    """Envoie autant de clips de la file que le quota le permet. Renvoie le nombre envoyé."""
+def publish(cfg: Config, db: DB, yt_factory: Callable[..., YouTube] = YouTube,
+            at: datetime | None = None, limit: int | None = None, user_id: int | None = None) -> int:
+    """Envoie autant de clips de la file que le quota le permet. Renvoie le nombre envoyé.
+
+    user_id : file et chaîne d'un client Pro ; None : celles de l'administrateur.
+    """
     at = at or datetime.now(timezone.utc)
-    pending = queue(db)
-    stuck = db.clips_by_status(["upload_en_cours"])
-    extras = [c for c in db.clips_by_status(["programme"])
-              if not c["thumb_done"] or (cfg.get("publish.playlist_id") and not c["playlist_done"])]
+    customer = user_id is not None
+    pending = queue(db, user_id)
+    stuck = clips_of(db, ["upload_en_cours"], user_id)
+    extras = [] if customer else [
+        c for c in clips_of(db, ["programme"])
+        if not c["thumb_done"] or (cfg.get("publish.playlist_id") and not c["playlist_done"])]
     log.info(quota.summary(cfg, db, at))
     if not pending and not stuck and not extras:
         log.info("File de publication vide : validez des clips dans la revue")
@@ -159,24 +200,29 @@ def publish(cfg: Config, db: DB, yt_factory: Callable[[Config], YouTube] = YouTu
         log.warning("Quota du jour épuisé : %d clip(s) restent dans la file, reprise demain", len(pending))
         return 0
 
-    yt = yt_factory(cfg)
+    yt = yt_factory(cfg, user_id=user_id) if customer else yt_factory(cfg)
+    per_clip = quota.cost(cfg, "upload") if customer else quota.cost_per_clip(cfg)
     sent = 0
     try:
-        recover_interrupted(cfg, db, yt)
-        finish_extras(cfg, db, yt)
-        for clip in queue(db):
+        recover_interrupted(cfg, db, yt, user_id)
+        if not customer:
+            finish_extras(cfg, db, yt)
+        for clip in queue(db, user_id):
             if limit is not None and sent >= limit:
                 break
-            if not quota.can_spend(cfg, db, quota.cost_per_clip(cfg), at):
+            if not quota.can_spend(cfg, db, per_clip, at):
                 log.warning("Quota insuffisant pour un nouvel upload (%d unités restantes, %d nécessaires) : "
                             "%d clip(s) attendent demain", quota.remaining(cfg, db, at),
-                            quota.cost_per_clip(cfg), len(queue(db)))
+                            per_clip, len(queue(db, user_id)))
                 break
             if not clip["clip_path"] or not Path(clip["clip_path"]).exists():
                 log.error("Clip %d : fichier vidéo absent, ignoré (relancez le traitement)", clip["id"])
                 continue
-            slot = next_slot(cfg, schedule_base(cfg, db, at))
-            body = build_body(cfg, clip, slot)
+            if customer:  # « Publier » : en ligne quelques minutes après l'envoi
+                slot = at + timedelta(minutes=float(cfg.get("publish.customer_lead_minutes", 15)))
+            else:
+                slot = next_slot(cfg, schedule_base(cfg, db, at))
+            body = build_body(cfg, clip, slot, shorts=customer)
             db.update_clip(clip["id"], status="upload_en_cours", publish_at=slot.isoformat())
             log.info("Clip %d : envoi « %s », publication prévue le %s", clip["id"], clip["title"],
                      slot.astimezone(ZoneInfo(cfg.get("publish.timezone", "Europe/Paris"))).strftime("%d/%m à %H:%M"))
@@ -192,7 +238,8 @@ def publish(cfg: Config, db: DB, yt_factory: Callable[[Config], YouTube] = YouTu
             db.update_clip(clip["id"], status="programme", youtube_id=video_id, uploaded_at=now())
             sent += 1
             log.info("Clip %d : envoyé en privé (https://youtu.be/%s)", clip["id"], video_id)
-            finish_extras(cfg, db, yt)
+            if not customer:
+                finish_extras(cfg, db, yt)
     except QuotaExceeded as exc:
         quota.exhaust(cfg, db, at)
         log.warning("YouTube signale le quota atteint (%s) : la file est conservée, reprise demain", exc)

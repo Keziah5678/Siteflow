@@ -161,6 +161,15 @@ def check_room(cfg: Config, db: DB, user, seconds: float) -> None:
                          "Passez à l'abonnement supérieur dans « Compte » ou attendez le mois prochain.")
 
 
+def has_youtube(cfg: Config, user) -> bool:
+    """Publication directe sur sa propre chaîne YouTube : offre Pro (ou administrateur)."""
+    if user is None:
+        return False
+    if user["is_admin"]:
+        return True
+    return is_active(user) and bool(plans(cfg).get(user["plan"] or "", {}).get("youtube"))
+
+
 def video_prefix(user) -> str:
     """Préfixe des identifiants de vidéo d'un client (deux clients peuvent clipper la même vidéo)."""
     return "" if user is None or user["is_admin"] else f"u{user['slug']}-"

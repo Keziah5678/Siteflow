@@ -208,6 +208,12 @@ def create_app(cfg: Config) -> FastAPI:
         resp.delete_cookie(auth.COOKIE)
         return resp
 
+    @app.get("/pro", response_class=HTMLResponse)
+    def pro_page(request: Request):
+        """Lien d'accès pour les professionnels : offre Pro (chaîne YouTube connectée)."""
+        pro = next(((k, p) for k, p in plans_shown.items() if p.get("youtube")), (None, None))
+        return templates.TemplateResponse(request, "pro.html", {"nav": "", "pro_key": pro[0], "pro": pro[1]})
+
     @app.get("/telecharger", response_class=HTMLResponse)
     def install_page(request: Request):
         return templates.TemplateResponse(request, "telecharger.html", {"nav": "telecharger"})
@@ -321,8 +327,8 @@ def create_app(cfg: Config) -> FastAPI:
                 "thumb": youtube_thumb(v["id"], v["url"]),
             })
         queue = [clip_dict(c) for c in publish.queue(d)]
-        scheduled = [clip_dict(c) for c in d.conn.execute(
-            "SELECT * FROM clips WHERE status IN ('programme','upload_en_cours') ORDER BY publish_at DESC LIMIT 30")]
+        scheduled = [clip_dict(c) for c in sorted(publish.clips_of(d, ["programme", "upload_en_cours"]),
+                                                  key=lambda c: c["publish_at"] or "", reverse=True)[:30]]
         return templates.TemplateResponse(request, "index.html", {
             "videos": videos, "queue": queue, "scheduled": scheduled,
             "total_cost": d.total_cost(), "quota_left": quota.remaining(cfg, d),
@@ -349,7 +355,7 @@ def create_app(cfg: Config) -> FastAPI:
                 c["caption"] = (c["title"] + ("\n\n" + tags if tags else "")).strip()
             return templates.TemplateResponse(request, "clips.html", {
                 "nav": "home", "video": v, "clips": [c for c in main if c["status"] != "rejete" and c["clip_url"]],
-                "vertical": v["format"] == "vertical"})
+                "vertical": v["format"] == "vertical", "yt": youtube_state(request.state.user)})
         return templates.TemplateResponse(request, "video.html", {
             "nav": "home", "video": v, "clips": main, "rejected": rejected, "cost": d.cost_by_video().get(video_id, 0),
             "user": request.state.user, "vertical": v["format"] == "vertical",
@@ -614,26 +620,81 @@ def create_app(cfg: Config) -> FastAPI:
         runner.submit("youtube-connect", "Connexion à YouTube", job)
         return {"ok": True}
 
+    def youtube_owner(request: Request) -> int | None:
+        """Chaîne concernée par la connexion : None pour l'administrateur, l'id du client Pro sinon."""
+        user = request.state.user
+        if user and user["is_admin"]:
+            return None
+        if not accounts.has_youtube(cfg, user):
+            raise HTTPException(403, "La publication sur votre chaîne YouTube fait partie de l'offre Pro")
+        return user["id"]
+
     @app.get("/oauth/start")
     def oauth_start(request: Request):
-        need_admin(request)
+        owner = youtube_owner(request)
         if not youtube.client_secret_path(cfg).exists():
+            if owner is not None:
+                return RedirectResponse("/compte?youtube=bientot", status_code=303)
             raise HTTPException(400, "Déposez d'abord le fichier d'accès Google dans Réglages")
-        return RedirectResponse(youtube.start_web_auth(cfg, public_base(request) + "/oauth/callback"))
+        return RedirectResponse(youtube.start_web_auth(cfg, public_base(request) + "/oauth/callback", owner))
 
     @app.get("/oauth/callback")
     def oauth_callback(request: Request):
-        need_admin(request)
+        owner = youtube_owner(request)
+        back = "/settings" if owner is None else "/compte"
         base = public_base(request)
         if request.query_params.get("error"):
-            return RedirectResponse("/settings?youtube=refuse")
+            return RedirectResponse(f"{back}?youtube=refuse")
         try:
-            youtube.finish_web_auth(cfg, base + "/oauth/callback", f"{base}/oauth/callback?{request.url.query}")
+            youtube.finish_web_auth(cfg, base + "/oauth/callback", f"{base}/oauth/callback?{request.url.query}",
+                                    owner)
         except Exception as exc:  # noqa: BLE001
             get_logger("web").error("Connexion YouTube : %s", exc)
-            return RedirectResponse("/settings?youtube=erreur")
-        get_logger("web").info("Chaîne YouTube connectée")
-        return RedirectResponse("/settings?youtube=ok")
+            return RedirectResponse(f"{back}?youtube=erreur")
+        if owner is not None:
+            name = ""
+            try:
+                quota.spend(cfg, db(), "list")
+                name = youtube.YouTube(cfg, user_id=owner).channel_title()
+            except Exception as exc:  # noqa: BLE001
+                get_logger("web").warning("Nom de la chaîne du client %s : %s", owner, exc)
+            db().update_user(owner, yt_channel=name or "Ma chaîne", yt_since=watch.since_now())
+        get_logger("web").info("Chaîne YouTube connectée%s", "" if owner is None else f" (client {owner})")
+        return RedirectResponse(f"{back}?youtube=ok")
+
+    @app.post("/api/youtube/disconnect")
+    def api_youtube_disconnect(request: Request):
+        owner = youtube_owner(request)
+        if owner is None:
+            raise HTTPException(400, "Réglages → Chaîne YouTube pour la chaîne de l'administrateur")
+        youtube.token_path(cfg, owner).unlink(missing_ok=True)
+        db().update_user(owner, yt_channel=None, yt_since=None)
+        return {"ok": True}
+
+    @app.post("/api/clip/{clip_id}/youtube")
+    def api_clip_youtube(clip_id: int, request: Request):
+        """Offre Pro : « Publier sur YouTube » envoie le clip sur la chaîne du client, prêt à être vu."""
+        user = request.state.user
+        if user["is_admin"]:
+            raise HTTPException(400, "Administrateur : validez le clip, il part dans votre file de publication")
+        owner = youtube_owner(request)
+        if not youtube.token_path(cfg, owner).exists():
+            raise HTTPException(409, "Connectez d'abord votre chaîne YouTube (page Compte)")
+        d = db()
+        c = get_clip(d, clip_id, request)
+        if c["status"] in ("valide", "upload_en_cours", "programme"):
+            return {"ok": True, "status": c["status"], "message": "Déjà envoyé sur votre chaîne"}
+        if not c["clip_path"] or not Path(c["clip_path"]).exists():
+            raise HTTPException(409, "Ce clip n'est plus disponible")
+        d.update_clip(clip_id, status="valide", queued_at=now())
+
+        def job(jc: Config, jd: DB) -> None:
+            publish.publish(jc, jd, user_id=owner)
+        runner.submit(f"publish-user:{owner}", "Publication sur la chaîne du client", job)
+        soon = quota.can_spend(cfg, d, quota.cost(cfg, "upload"))
+        return {"ok": True, "status": "valide", "message":
+                "Envoi en cours : le clip sera en ligne sur votre chaîne dans 15 minutes environ." if soon else
+                "Limite d'envois YouTube du jour atteinte : votre clip partira automatiquement demain matin."}
 
     @app.post("/api/settings/test-youtube")
     def api_test_youtube(request: Request):
@@ -739,6 +800,12 @@ def create_app(cfg: Config) -> FastAPI:
         return {"ok": True}
 
     # --- Compte client et abonnement (Stripe) ------------------------------------------
+    def youtube_state(user) -> dict:
+        """Offre Pro : la chaîne du client est-elle connectée ?"""
+        allowed = bool(user) and not user["is_admin"] and accounts.has_youtube(cfg, user)
+        connected = allowed and youtube.token_path(cfg, user["id"]).exists()
+        return {"allowed": allowed, "connected": connected, "channel": (user["yt_channel"] if connected else "") or ""}
+
     @app.get("/compte", response_class=HTMLResponse)
     def account_page(request: Request):
         d = db()
@@ -760,6 +827,12 @@ def create_app(cfg: Config) -> FastAPI:
             "plan": accounts.plans(cfg).get(user["plan"] or "", {}), "billing_on": billing.enabled(),
             "wanted": request.query_params.get("offre", ""),
             "period_end": local_dt(user["period_end"]) if user["period_end"] else "",
+            "yt": youtube_state(user), "yt_msg": {
+                "ok": "Chaîne YouTube connectée ✓ Vos prochaines vidéos seront clippées automatiquement.",
+                "refuse": "Connexion YouTube annulée.",
+                "erreur": "La connexion YouTube a échoué : réessayez dans un instant.",
+                "bientot": "La connexion YouTube ouvre très bientôt : nous finalisons l'accès auprès de Google.",
+            }.get(request.query_params.get("youtube", ""), ""),
         })
 
     @app.post("/api/checkout")

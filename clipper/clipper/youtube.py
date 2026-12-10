@@ -36,8 +36,17 @@ def client_secret_path(cfg: Config) -> Path:
     return secret if secret.is_absolute() else cfg.root / secret
 
 
-def token_path(cfg: Config) -> Path:
-    return cfg.data_dir / "youtube_token.json"
+def token_path(cfg: Config, user_id: int | None = None) -> Path:
+    """Jeton de la chaîne de l'administrateur, ou de celle d'un client Pro (data/youtube_tokens/<id>.json)."""
+    if user_id is None:
+        return cfg.data_dir / "youtube_token.json"
+    folder = cfg.data_dir / "youtube_tokens"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / f"{int(user_id)}.json"
+
+
+def _state_path(cfg: Config, user_id: int | None) -> Path:
+    return cfg.data_dir / ("oauth_state.json" if user_id is None else f"oauth_state_{int(user_id)}.json")
 
 
 # --- Connexion par redirection web (mode serveur) ---------------------------------
@@ -50,22 +59,23 @@ def _web_flow(cfg: Config, redirect_uri: str, state: str | None = None):
                                          redirect_uri=redirect_uri, state=state)
 
 
-def start_web_auth(cfg: Config, redirect_uri: str) -> str:
+def start_web_auth(cfg: Config, redirect_uri: str, user_id: int | None = None) -> str:
     """Renvoie l'URL Google d'autorisation ; mémorise l'état pour le retour."""
     import json
 
     flow = _web_flow(cfg, redirect_uri)
     url, state = flow.authorization_url(access_type="offline", prompt="consent", include_granted_scopes="true")
-    (cfg.data_dir / "oauth_state.json").write_text(json.dumps(
+    _state_path(cfg, user_id).write_text(json.dumps(
         {"state": state, "code_verifier": getattr(flow, "code_verifier", None)}), encoding="utf-8")
     return url
 
 
-def finish_web_auth(cfg: Config, redirect_uri: str, authorization_response: str) -> None:
-    """Échange le code reçu de Google contre un jeton, enregistré dans data/youtube_token.json."""
+def finish_web_auth(cfg: Config, redirect_uri: str, authorization_response: str,
+                    user_id: int | None = None) -> None:
+    """Échange le code reçu de Google contre un jeton (chaîne de l'administrateur ou d'un client Pro)."""
     import json
 
-    saved_path = cfg.data_dir / "oauth_state.json"
+    saved_path = _state_path(cfg, user_id)
     if not saved_path.exists():
         raise ConfigError("Connexion YouTube expirée : recommencez depuis la page Réglages")
     saved = json.loads(saved_path.read_text(encoding="utf-8"))
@@ -73,16 +83,16 @@ def finish_web_auth(cfg: Config, redirect_uri: str, authorization_response: str)
     if saved.get("code_verifier"):
         flow.code_verifier = saved["code_verifier"]
     flow.fetch_token(authorization_response=authorization_response)
-    token_path(cfg).write_text(flow.credentials.to_json(), encoding="utf-8")
+    token_path(cfg, user_id).write_text(flow.credentials.to_json(), encoding="utf-8")
     saved_path.unlink(missing_ok=True)
 
 
-def _credentials(cfg: Config):
+def _credentials(cfg: Config, user_id: int | None = None):
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
 
-    token_path_ = token_path(cfg)
+    token_path_ = token_path(cfg, user_id)
     creds = None
     if token_path_.exists():
         creds = Credentials.from_authorized_user_file(str(token_path_), SCOPES)
@@ -90,6 +100,8 @@ def _credentials(cfg: Config):
         return creds
     if creds and creds.expired and creds.refresh_token:
         creds.refresh(Request())
+    elif user_id is not None:
+        raise ConfigError("Chaîne YouTube non connectée : page Compte → « Connecter ma chaîne YouTube »")
     elif cfg.server_mode:
         raise ConfigError("Chaîne YouTube non connectée : page Réglages → « Connecter ma chaîne »")
     else:
@@ -111,10 +123,10 @@ def _reason(exc) -> str:
 
 
 class YouTube:
-    def __init__(self, cfg: Config):
+    def __init__(self, cfg: Config, user_id: int | None = None):
         from googleapiclient.discovery import build
 
-        creds = _credentials(cfg)
+        creds = _credentials(cfg, user_id)
         self.api = build("youtube", "v3", credentials=creds, cache_discovery=False)
         self.analytics = build("youtubeAnalytics", "v2", credentials=creds, cache_discovery=False)
 
@@ -157,12 +169,20 @@ class YouTube:
             "playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": video_id}}}))
 
     def recent_uploads(self) -> list[dict]:
-        """50 derniers uploads de la chaîne : [{id, title}] (2 unités de quota)."""
+        """50 derniers uploads de la chaîne : [{id, title, published_at}] (2 unités de quota)."""
         ch = self._run(self.api.channels().list(part="contentDetails", mine=True))
         uploads = ch["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        items = self._run(self.api.playlistItems().list(part="snippet", playlistId=uploads, maxResults=50))
-        return [{"id": i["snippet"]["resourceId"]["videoId"], "title": i["snippet"]["title"]}
+        items = self._run(self.api.playlistItems().list(part="snippet,contentDetails", playlistId=uploads,
+                                                        maxResults=50))
+        return [{"id": i["snippet"]["resourceId"]["videoId"], "title": i["snippet"]["title"],
+                 "published_at": i.get("contentDetails", {}).get("videoPublishedAt") or i["snippet"].get("publishedAt")}
                 for i in items.get("items", [])]
+
+    def channel_title(self) -> str:
+        """Nom de la chaîne connectée (1 unité)."""
+        ch = self._run(self.api.channels().list(part="snippet", mine=True))
+        items = ch.get("items") or []
+        return items[0]["snippet"]["title"] if items else ""
 
     def channel_uploads(self, ref: str) -> list[dict]:
         """Dernières vidéos d'une chaîne publique (2 unités) : [{id, title, published_at}].

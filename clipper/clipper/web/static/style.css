@@ -420,3 +420,11 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .link-note { font-size: .9rem; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
 .hero > .link-option .link-note { color: rgba(255,255,255,.88); }
 .hero > .link-option .link-note a { color: #fff; }
+
+/* Offre Pro */
+.pro-link { margin: 14px 0 0; }
+.pro-link a { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.pro-offer { max-width: 520px; margin: 0 auto; padding: 24px; display: grid; gap: 14px; }
+.yt-btn, .yt-done { width: 100%; justify-content: center; }
+.yt-done { color: var(--ok); background: var(--ok-bg); }
+.yt-pending { margin: 0; padding: 12px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--warn); font-weight: 600; text-align: center; }

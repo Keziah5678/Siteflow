@@ -31,6 +31,21 @@
   {% endif %}
 </section>
 
+{% if yt.allowed %}
+<section class="card section-card" aria-labelledby="t-yt" id="youtube">
+  <h2 id="t-yt">Ma chaîne YouTube</h2>
+  {% if yt_msg %}<p class="alert alert-info" role="status"><span class="alert-text">{{ yt_msg }}</span></p>{% endif %}
+  {% if yt.connected %}
+    <p class="sub-line"><span class="pill pill-ok">Connectée</span> <strong>{{ yt.channel }}</strong></p>
+    <p class="hint">Chaque nouvelle vidéo de votre chaîne est clippée automatiquement. Dans vos clips, touchez « Publier sur YouTube » : le clip part sur votre chaîne avec son titre, sa description et ses hashtags.</p>
+    <button class="btn" type="button" data-yt-disconnect>Déconnecter la chaîne</button>
+  {% else %}
+    <p class="hint">Connectez votre chaîne une fois : vos nouvelles vidéos seront clippées toutes seules, et vous publierez chaque clip en un bouton.</p>
+    <a class="btn gold big" href="/oauth/start">Connecter ma chaîne YouTube</a>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if not user.is_admin %}
 <section class="section" aria-labelledby="t-plans" id="offres">
   <h2 id="t-plans" class="center-title">{{ 'Changer d\'offre' if usage.active else 'Choisissez votre offre' }}</h2>

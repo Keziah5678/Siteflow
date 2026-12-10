@@ -54,5 +54,45 @@ def check(cfg: Config, db: DB, yt_factory: Callable[[Config], YouTube] = YouTube
     return added
 
 
+def check_user(cfg: Config, db: DB, user, yt_factory: Callable[..., YouTube] = YouTube) -> int:
+    """Offre Pro : les nouvelles vidéos de la chaîne connectée du client deviennent des clips verticaux.
+
+    On ignore ce qui précède la connexion (`yt_since`) et les clips que Clipper a lui-même publiés
+    sur sa chaîne (sinon on clipperait ses propres clips). Renvoie le nombre de vidéos ajoutées.
+    """
+    from . import accounts
+
+    since = user["yt_since"]
+    if not since:
+        return 0
+    units = 2 * quota.cost(cfg, "list")
+    if not quota.can_spend(cfg, db, units):
+        return 0
+    quota.spend(cfg, db, "list")
+    quota.spend(cfg, db, "list")
+    videos = yt_factory(cfg, user_id=user["id"]).recent_uploads()
+    ours = {r[0] for r in db.conn.execute("SELECT youtube_id FROM clips WHERE youtube_id IS NOT NULL")}
+    prefix = accounts.video_prefix(user)
+    added = 0
+    for v in videos:
+        if not v.get("published_at") or v["published_at"] < since or v["id"] in ours:
+            continue
+        vid = prefix + v["id"]
+        if db.video(vid):
+            continue
+        try:
+            accounts.check_room(cfg, db, user, 0)
+        except (PermissionError, ValueError) as exc:
+            log.info("Client %s : nouvelle vidéo « %s » non traitée (%s)", user["id"], v["title"], exc)
+            break
+        url = f"https://www.youtube.com/watch?v={v['id']}"
+        if db.add_video(vid, url, "veille:pro", v["title"], None, user_id=user["id"], fmt="vertical"):
+            added += 1
+            if not links_ok(cfg):
+                db.update_video(vid, status=WAITING)
+            log.info("Client %s : nouvelle vidéo détectée sur sa chaîne : %s", user["id"], v["title"])
+    return added
+
+
 def since_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

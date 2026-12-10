@@ -28,7 +28,9 @@ def due_snapshots(cfg: Config, db: DB, at: datetime) -> list[tuple]:
     """(clip, N) dont le relevé à N jours est dû et pas encore complet."""
     out = []
     days = [int(d) for d in cfg.get("stats.days", [2, 7])]
-    for clip in db.clips_by_status(["programme"]):
+    from .publish import clips_of
+
+    for clip in clips_of(db, ["programme"]):  # statistiques de la chaîne de l'administrateur seulement
         if not clip["publish_at"] or not clip["youtube_id"]:
             continue
         published = datetime.fromisoformat(clip["publish_at"])

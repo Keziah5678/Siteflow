@@ -50,6 +50,11 @@ VIDEO_COLUMNS = {
     "format": "TEXT NOT NULL DEFAULT 'horizontal'",  # vertical | horizontal
 }
 
+USER_COLUMNS = {
+    "yt_channel": "TEXT",                        # nom de la chaîne YouTube connectée (offre Pro)
+    "yt_since": "TEXT",                          # nouvelles vidéos clippées à partir de cette date (UTC)
+}
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -164,7 +169,8 @@ class DB:
         self._migrate()
 
     def _migrate(self) -> None:
-        for table, columns in (("clips", CLIP_COLUMNS), ("videos", VIDEO_COLUMNS)):
+        for table, columns in (("clips", CLIP_COLUMNS), ("videos", VIDEO_COLUMNS),
+                               ("users", USER_COLUMNS)):
             existing = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
             with self.conn:
                 for name, decl in columns.items():

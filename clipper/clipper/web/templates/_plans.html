@@ -15,7 +15,12 @@
       <li><strong>{{ p.hours }} h de téléchargement</strong> par mois = <strong>{{ p.credits|credits }} crédits</strong> (environ {{ p.hours * 10 }} clips)</li>
       <li>Clips verticaux sous-titrés automatiquement</li>
       <li>Titres et hashtags écrits par l'IA</li>
+      {% if p.youtube %}
+      <li><strong>Publication directe sur votre chaîne YouTube</strong> en un bouton</li>
+      <li>Nouvelles vidéos de la chaîne clippées automatiquement</li>
+      {% else %}
       <li>Publication TikTok, YouTube, Instagram en un geste</li>
+      {% endif %}
       <li>Vidéo depuis le téléphone ou par lien</li>
       {% if key == 'pro' %}<li>Support prioritaire</li>{% endif %}
     </ul>

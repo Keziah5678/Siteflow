@@ -38,7 +38,7 @@ def cleanup(cfg: Config, db: DB) -> int:
                 path.unlink()
                 log.info("[%s] Vidéo source supprimée (tous les clips sont décidés)", v["id"])
     if cfg.get("storage.delete_clip_after_upload", True):
-        for c in db.clips_by_status(["programme"]):
+        for c in publish.clips_of(db, ["programme"]):  # les clients gardent leurs clips à télécharger
             path = Path(c["clip_path"]) if c["clip_path"] else None
             if path and path.exists() and c["thumb_done"] and (
                     not cfg.get("publish.playlist_id") or c["playlist_done"]):
@@ -56,6 +56,25 @@ def disk_usage(cfg: Config) -> tuple[int, int]:
 
 def youtube_connected(cfg: Config) -> bool:
     return token_path(cfg).exists()
+
+
+def pro_channels(cfg: Config, db: DB) -> None:
+    """Offre Pro : nouvelles vidéos des chaînes connectées, puis envoi des clips que le client a publiés."""
+    from . import accounts, watch
+
+    for user in db.users():
+        if user["is_admin"] or not accounts.has_youtube(cfg, user) or not token_path(cfg, user["id"]).exists():
+            continue
+        try:
+            if watch.check_user(cfg, db, user):
+                pipeline.run(cfg, db)
+        except Exception as exc:  # noqa: BLE001
+            log.error("Chaîne du client %s : %s", user["id"], exc)
+        if publish.queue(db, user["id"]):
+            try:
+                publish.publish(cfg, db, user_id=user["id"])
+            except Exception as exc:  # noqa: BLE001
+                log.error("Publication du client %s : %s", user["id"], exc)
 
 
 def tick(cfg: Config, db: DB) -> None:
@@ -88,6 +107,7 @@ def tick(cfg: Config, db: DB) -> None:
             stats.export_csv(db, cfg.data_dir / "stats.csv")
         except Exception as exc:  # noqa: BLE001
             log.error("Relevé des statistiques : %s", exc)
+    pro_channels(cfg, db)
     freed = cleanup(cfg, db)
     if freed:
         log.info("Ménage : %.1f Go libérés", freed / 1e9)

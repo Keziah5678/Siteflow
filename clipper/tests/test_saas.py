@@ -311,3 +311,124 @@ def test_credits_par_clip_et_par_abonnement(site, db, cfg):
     assert accounts.used_credits(cfg, db, user["id"]) == 1000 + 19 * 750 > 15_000 - 250
     with pytest.raises(ValueError, match="crédits"):
         accounts.check_room(cfg, db, db.user(user["id"]), 60)
+
+
+class FakeProYouTube:
+    """Chaîne YouTube d'un client Pro (fabrique appelée avec user_id)."""
+
+    def __init__(self, uploads_on_channel=None):
+        self.uploads, self.users = [], []
+        self.channel = uploads_on_channel or []
+
+    def __call__(self, cfg, user_id=None):
+        self.users.append(user_id)
+        return self
+
+    def upload(self, body, path):
+        self.uploads.append(body)
+        return f"yt{len(self.uploads)}"
+
+    def recent_uploads(self):
+        return self.channel
+
+    def channel_title(self):
+        return "Ma Super Chaîne"
+
+
+def pro_client(site, db, cfg):
+    from clipper import youtube
+
+    c = client(site)
+    signup(c, "pro@exemple.fr")
+    user = activate(db, "pro@exemple.fr", plan="pro")
+    youtube.token_path(cfg, user["id"]).write_text("{}")
+    return c, user
+
+
+def test_offre_pro_et_page_d_acces(site, db, cfg):
+    page = client(site).get("/pro")
+    assert page.status_code == 200 and "99 €" in page.text and "/inscription?offre=pro" in page.text
+    assert "Publication directe sur votre chaîne YouTube" in client(site).get("/").text
+    c = client(site)
+    signup(c, "simple@exemple.fr")
+    assert not accounts.has_youtube(cfg, activate(db, "simple@exemple.fr", plan="clipper"))
+    assert c.get("/oauth/start", follow_redirects=False).status_code == 403
+    assert accounts.has_youtube(cfg, activate(db, "simple@exemple.fr", plan="pro"))
+
+
+def test_connexion_de_la_chaine_du_client(site, db, cfg, monkeypatch):
+    from clipper import youtube
+
+    c = client(site)
+    signup(c, "pro@exemple.fr")
+    user = activate(db, "pro@exemple.fr", plan="pro")
+    assert "Connecter ma chaîne YouTube" in c.get("/compte").text
+    seen = {}
+
+    def finish(cfg_, redirect, response, owner=None):
+        seen["owner"] = owner
+        youtube.token_path(cfg_, owner).write_text("{}")
+    monkeypatch.setattr(webapp.youtube, "finish_web_auth", finish)
+    monkeypatch.setattr(webapp.youtube, "YouTube", FakeProYouTube())
+    r = c.get("/oauth/callback?code=x&state=y", follow_redirects=False)
+    assert r.headers["location"] == "/compte?youtube=ok" and seen["owner"] == user["id"]
+    u = db.user(user["id"])
+    assert u["yt_channel"] == "Ma Super Chaîne" and u["yt_since"]
+    assert youtube.token_path(cfg, user["id"]) != youtube.token_path(cfg)  # pas la chaîne de l'admin
+    assert "Ma Super Chaîne" in c.get("/compte").text
+    assert c.post("/api/youtube/disconnect").status_code == 200
+    assert not youtube.token_path(cfg, user["id"]).exists()
+
+
+def test_publier_sur_youtube_en_un_bouton(site, db, cfg):
+    from datetime import datetime, timedelta, timezone
+
+    c, user = pro_client(site, db, cfg)
+    db.add_video("upro-vid", "fichier:x.mp4", None, "Ma vidéo", 600, user_id=user["id"], fmt="vertical")
+    db.update_video("upro-vid", status="en_revue")
+    db.save_candidates("upro-vid", [{"start": 10, "end": 55, "topic": "Le secret", "score": 91}])
+    clip = db.clips("upro-vid")[0]
+    path = cfg.subdir("clips") / "upro-vid_1.mp4"
+    path.write_bytes(b"x")
+    db.update_clip(clip["id"], clip_path=str(path), title="Le secret", description="Une astuce en or.",
+                   tags=["réussite", "petit business", "conseil"])
+    assert "Publier sur YouTube" in c.get("/video/upro-vid").text
+    r = c.post(f"/api/clip/{clip['id']}/youtube")
+    assert r.status_code == 200 and "15 minutes" in r.json()["message"]
+    assert publish.queue(db) == []  # pas dans la file de l'administrateur
+    fake = FakeProYouTube()
+    at = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    assert publish.publish(cfg, db, yt_factory=fake, at=at, user_id=user["id"]) == 1
+    body = fake.uploads[0]
+    assert fake.users == [user["id"]]
+    assert body["snippet"]["title"] == "Le secret"
+    assert body["snippet"]["description"].endswith("#Shorts #réussite #petitbusiness #conseil")
+    assert body["status"]["privacyStatus"] == "private"
+    assert body["status"]["publishAt"] == (at + timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    assert db.clip(clip["id"])["status"] == "programme"
+    assert "Publié sur YouTube" in c.get("/video/upro-vid").text
+    # Un autre client ne peut pas publier ce clip
+    other = client(site)
+    signup(other, "autre@exemple.fr")
+    activate(db, "autre@exemple.fr", plan="pro")
+    assert other.post(f"/api/clip/{clip['id']}/youtube").status_code in (404, 409)
+
+
+def test_nouvelles_videos_de_la_chaine_du_client(site, db, cfg, monkeypatch):
+    from clipper import watch
+
+    _, user = pro_client(site, db, cfg)
+    db.update_user(user["id"], yt_since="2026-12-01T00:00:00Z")
+    db.add_video("upro-old", "fichier:x.mp4", None, "x", 60, user_id=user["id"], fmt="vertical")
+    db.save_candidates("upro-old", [{"start": 0, "end": 30, "topic": "t", "score": 80}])
+    db.update_clip(db.clips("upro-old")[0]["id"], youtube_id="monclip0001", status="programme")
+    fake = FakeProYouTube([
+        {"id": "nouvelle001", "title": "Nouvelle vidéo", "published_at": "2026-12-09T10:00:00Z"},
+        {"id": "ancienne001", "title": "Avant connexion", "published_at": "2026-11-20T10:00:00Z"},
+        {"id": "monclip0001", "title": "Un clip publié par Clipper", "published_at": "2026-12-09T12:00:00Z"},
+    ])
+    monkeypatch.setattr(watch, "links_ok", lambda cfg: False)
+    assert watch.check_user(cfg, db, db.user(user["id"]), yt_factory=fake) == 1
+    v = db.video(accounts.video_prefix(user) + "nouvelle001")
+    assert v["user_id"] == user["id"] and v["format"] == "vertical" and v["status"] == "attente_fichier"
+    assert watch.check_user(cfg, db, db.user(user["id"]), yt_factory=fake) == 0  # pas de doublon

@@ -6,6 +6,7 @@ Un seul appel à Claude par vidéo (le contexte est commun, c'est moins cher).
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from . import llm
@@ -107,6 +108,11 @@ def parse_titles(text: str, clip_ids: set[int], max_chars: int) -> tuple[dict[in
     return out, warnings
 
 
+def youtube_id(url: str) -> str | None:
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/)|youtu\.be/)([\w-]+)", url or "")
+    return m.group(1) if m else None
+
+
 def footer(cfg: Config, video_id: str, start: float, source_title: str) -> str:
     tpl = cfg.get("titles.description_footer",
                   "Extrait de « {source_title} » (à partir de {timecode}) : {url}")
@@ -156,8 +162,9 @@ def make_titles(cfg: Config, db: DB, video_id: str, caller: llm.Caller | None = 
         if not r:
             continue
         desc = r["description"]
-        if row["url"].startswith("http"):  # lien vers la source seulement pour une vidéo YouTube
-            desc = (desc + "\n\n" + footer(cfg, video_id, c["start"], source_title)).strip()
+        yt_id = youtube_id(row["url"])
+        if yt_id:  # lien vers la source seulement pour une vidéo YouTube
+            desc = (desc + "\n\n" + footer(cfg, yt_id, c["start"], source_title)).strip()
         if meta.get("credit"):
             desc = (desc + "\n\n" + credit_line(meta["credit"])).strip()
         db.update_clip(c["id"], titles=r["titles"], title=r["titles"][0], description=desc,

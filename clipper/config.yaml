@@ -111,6 +111,8 @@ plans:
               pitch: "Pour se lancer : quelques vidéos par mois."}
   clipper:   {name: Créateur, monthly: 49, yearly: 490, hours: 10, popular: true,
               pitch: "Pour publier des clips chaque semaine."}
+  pro:       {name: Pro, monthly: 99, yearly: 990, hours: 25, youtube: true,
+              pitch: "Pour les pros : vos clips publiés sur votre chaîne YouTube en un bouton."}
 
 legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)

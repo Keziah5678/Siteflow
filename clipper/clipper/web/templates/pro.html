@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Clipper Pro · Vos clips publiés sur votre chaîne, sans rien faire{% endblock %}
+{% block hero %}
+<div class="hero landing-hero">
+  <p class="eyebrow">Accès professionnel · youtubeurs, agences, podcasts</p>
+  <h1>Votre chaîne,<br><span class="grad-text">clippée et publiée pour vous.</span></h1>
+  <p class="hero-sub">Connectez votre chaîne YouTube une fois. Chaque nouvelle vidéo est découpée en clips verticaux sous-titrés, avec titre, description et hashtags. Il ne vous reste qu'à toucher « Publier ».</p>
+  <div class="cta-row">
+    {% if pro_key %}<a class="btn gold big" href="/inscription?offre={{ pro_key }}">Démarrer l'accès Pro</a>{% endif %}
+    <a class="btn glass big" href="#pro-prix">Voir le prix</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="section" aria-labelledby="t-pro-how">
+  <h2 id="t-pro-how" class="center-title">Rien à faire, ou presque</h2>
+  <ol class="how-grid">
+    <li class="card"><span class="how-num">1</span><h3>Connectez votre chaîne</h3><p>Un bouton, puis vous autorisez Clipper chez Google. Une seule fois.</p></li>
+    <li class="card"><span class="how-num">2</span><h3>Publiez vos vidéos comme d'habitude</h3><p>Clipper repère chaque nouvelle vidéo de votre chaîne et prépare les meilleurs moments tout seul.</p></li>
+    <li class="card"><span class="how-num">3</span><h3>Touchez « Publier »</h3><p>Le clip part sur votre chaîne en Short, avec son titre, sa description et ses hashtags (#Shorts compris).</p></li>
+  </ol>
+</section>
+
+{% if pro %}
+<section class="section" id="pro-prix" aria-labelledby="t-pro-price">
+  <h2 id="t-pro-price" class="center-title">L'offre {{ pro.name }}</h2>
+  <div class="card pro-offer">
+    <p class="plan-price"><strong>{{ pro.monthly }} €</strong> / mois <small>ou {{ pro.yearly }} € / an (2 mois offerts)</small></p>
+    <ul class="plan-list">
+      <li><strong>{{ pro.hours }} h de téléchargement</strong> par mois = <strong>{{ pro.credits|credits }} crédits</strong></li>
+      <li>Publication directe sur votre chaîne YouTube, en un bouton</li>
+      <li>Nouvelles vidéos de la chaîne clippées automatiquement</li>
+      <li>Titres, descriptions et hashtags écrits par l'IA</li>
+      <li>Clips verticaux sous-titrés, aussi prêts pour TikTok et Instagram</li>
+    </ul>
+    <a class="btn primary big" href="/inscription?offre={{ pro_key }}">Démarrer l'accès Pro</a>
+    <p class="hint small">Sans engagement, résiliable en deux clics. Vos vidéos doivent vous appartenir.</p>
+  </div>
+  {% include "_credits.html" %}
+</section>
+{% endif %}
+{% endblock %}
