@@ -111,3 +111,20 @@ def test_admin_sur_plusieurs_appareils(site):
         assert login(c, "admin", "secret-test").headers["location"] == "/"
         assert c.get("/api/state").status_code == 200
 
+
+
+def test_mot_de_passe_oublie(site, db, owner):
+    visitor = device(site)
+    assert "Mot de passe oublié ?" in visitor.get("/login").text
+    admin = device(site, ANDROID)
+    login(admin, "admin", "secret-test")
+    assert "Créer un mot de passe provisoire" in admin.get("/messages?g=abc").text
+    assert admin.post("/api/admin/password-reset", json={"email": "inconnu@exemple.fr"}).status_code == 400
+    assert admin.post("/api/admin/password-reset", json={"email": "admin"}).status_code == 400
+    temp = admin.post("/api/admin/password-reset", json={"email": "Client@exemple.fr"}).json()["password"]
+    assert len(temp) == 14
+    owner.get("/logout")
+    assert login(owner).headers["location"] == "/login?e=1"  # l'ancien ne marche plus
+    assert login(owner, password=temp).headers["location"] == "/"
+    # Un client ne peut pas s'en servir.
+    assert owner.post("/api/admin/password-reset", json={"email": "client@exemple.fr"}).status_code == 403

@@ -747,6 +747,18 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, str(exc))
         return {"ok": True}
 
+    @app.post("/api/admin/password-reset")
+    async def api_password_reset(request: Request):
+        """Mot de passe oublié : l'équipe pose un mot de passe provisoire et le donne au client."""
+        need_admin(request)
+        body = await request.json()
+        try:
+            temp = accounts.reset_password(db(), str(body.get("email", "")))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        get_logger("web").info("Mot de passe provisoire posé pour %s", body.get("email"))
+        return {"ok": True, "password": temp}
+
     @app.post("/api/admin/user/{user_id}/devices/reset")
     def api_devices_reset(request: Request, user_id: int):
         """L'équipe autorise le client à se connecter sur un nouvel appareil."""

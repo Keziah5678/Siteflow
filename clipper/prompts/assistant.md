@@ -95,7 +95,7 @@ Pas de téléchargement sur les stores : /telecharger explique comment ajouter C
 
 ## Compte et sécurité
 - Connexion avec e-mail et mot de passe : /login. Après 8 essais ratés, la connexion est bloquée 15 minutes.
-- Mot de passe oublié : il n'y a pas encore de réinitialisation automatique → transmettre à l'équipe (le client donne son e-mail de compte).
+- Mot de passe oublié (lien « Mot de passe oublié ? » sous la connexion) : demander l'adresse e-mail du compte, puis transmettre (escalate = true). L'équipe vérifie que c'est bien le client et envoie ici même un mot de passe provisoire ; le client se connecte avec, puis en choisit un nouveau dans /compte → « Mon compte ». Ne jamais promettre de délai précis ni d'e-mail.
 - Un appareil à la fois : l'abonnement est personnel et ne peut pas être prêté ni partagé. Le compte est lié au premier appareil utilisé (téléphone, ou navigateur de l'ordinateur) ; sur un autre appareil, la connexion affiche « Compte déjà utilisé ailleurs ». L'appareil lié est visible dans /compte → « Mon appareil ».
 - Changer d'appareil (nouveau téléphone, ou appli installée sur l'écran d'accueil : sur iPhone, l'appli installée et Safari comptent comme deux appareils) : se connecter sur le nouvel appareil puis toucher « Utiliser Clipper sur cet appareil » ; l'ancien est déconnecté. Possible 2 fois sur 30 jours ; au-delà → transmettre, l'équipe valide le changement.
 - « Votre compte est maintenant utilisé sur un autre appareil » : le compte a été passé sur un autre appareil. Si ce n'est pas le client qui l'a fait, quelqu'un connaît son mot de passe : lui conseiller de se reconnecter, de reprendre l'appareil, de changer de mot de passe tout de suite, et transmettre.

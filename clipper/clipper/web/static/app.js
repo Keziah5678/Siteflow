@@ -150,6 +150,18 @@ const Clipper = (() => {
         setTimeout(() => location.reload(), 1200);
     }));
 
+  // Messages (admin) : mot de passe oublié → mot de passe provisoire glissé dans la réponse.
+  const pwReset = document.querySelector("[data-pw-reset]");
+  if (pwReset) pwReset.onsubmit = async (e) => {
+    e.preventDefault();
+    const out = await safe(() => api("/api/admin/password-reset", { email: document.getElementById("pw-reset-email").value }));
+    if (!out) return;
+    const box = document.getElementById("reply-input");
+    box.value = `Voici votre mot de passe provisoire : ${out.password}\nConnectez-vous sur /login avec votre adresse e-mail et ce mot de passe, puis choisissez-en un nouveau dans /compte → « Mon compte ».`;
+    box.focus();
+    toast("Mot de passe provisoire créé : vérifiez la réponse puis touchez « Répondre »");
+  };
+
   let polling = false, wasBusy = false, lastStatuses = null;
   async function poll() {
     if (polling) return;

@@ -171,6 +171,21 @@ def change_password(db: DB, user, old: str, new: str) -> None:
     db.update_user(user["id"], pw_hash=hash_password(new))
 
 
+def reset_password(db: DB, email: str) -> str:
+    """Mot de passe oublié (fait par l'équipe) : pose un mot de passe provisoire et le renvoie."""
+    import secrets
+
+    user = db.user_by_email((email or "").strip().lower())
+    if user is None:
+        raise ValueError("Aucun compte avec cette adresse e-mail")
+    if user["is_admin"]:
+        raise ValueError("Le mot de passe administrateur se change dans les variables du serveur")
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"  # sans caractères ambigus (l, 1, o, 0)
+    temp = "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
+    db.update_user(user["id"], pw_hash=hash_password(temp))
+    return temp
+
+
 def delete_account(cfg: Config, db: DB, user) -> int:
     """Efface un compte client et tout ce qui lui appartient (fichiers compris). Renvoie le nombre de vidéos."""
     if user["is_admin"]:

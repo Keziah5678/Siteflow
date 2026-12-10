@@ -22,6 +22,15 @@
     <textarea id="reply-input" rows="2" placeholder="Votre réponse au client…" required></textarea>
     <button class="btn primary" type="submit">Répondre</button>
   </form>
+  <details class="device-admin advanced">
+    <summary>Mot de passe oublié</summary>
+    <p class="hint small">Vérifiez d'abord que c'est bien le client (adresse du compte, offre, vidéos importées…). Un mot de passe provisoire remplace l'ancien ; il est ajouté à votre réponse.</p>
+    <form class="stack" data-pw-reset>
+      <label class="field-label" for="pw-reset-email">E-mail du compte</label>
+      <input id="pw-reset-email" type="email" autocapitalize="none" value="{{ current.email if current.user_id else '' }}" required>
+      <button class="btn" type="submit">Créer un mot de passe provisoire</button>
+    </form>
+  </details>
   {% if current.user_id %}
   <div class="device-admin">
     <h3>Appareil du client</h3>
