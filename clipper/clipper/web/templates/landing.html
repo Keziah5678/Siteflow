@@ -1,60 +1,112 @@
 {% extends "base.html" %}
 {% block title %}Clipper · Vos vidéos transformées en clips viraux par l'IA{% endblock %}
+{% block body_class %}cine{% endblock %}
+
+{# Page de vente « cinéma » : grandes images plein écran, titres fins, séquence épinglée au défilement.
+   Sans JavaScript ou avec « réduire les animations », tout s'affiche à plat, lisible et complet. #}
+{% macro scene(name, cls="") -%}
+<picture class="cine-img {{ cls }}">
+  <source media="(max-width: 700px)" srcset="/static/img/scene-{{ name }}-m.jpg">
+  <img src="/static/img/scene-{{ name }}.jpg" alt="" width="1920" height="1080" decoding="async" {% if name != 'ouverture' %}loading="lazy"{% endif %}>
+</picture>
+{%- endmacro %}
+
 {% block hero %}
-<div class="hero landing-hero hero-split">
-  <div class="hero-copy">
-  {% if deleted %}<p class="welcome-note" role="status">Votre compte a bien été supprimé. À bientôt !</p>{% endif %}
-  {% if invited %}<p class="welcome-note invite-note" role="status">🎁 Un ami vous invite : <strong>votre 2ᵉ mois est offert</strong> après votre premier paiement.</p>{% endif %}
-  {% set fo = founder_offer() %}
-  {% if fo.left > 0 %}<p class="founder-note"><strong>Offre de lancement :</strong> -{{ fo.percent }} % à vie pour les {{ fo.seats }} premiers abonnés · plus que <strong>{{ fo.left }}</strong> place{{ 's' if fo.left > 1 }}</p>{% endif %}
-  <h1>Importez une vidéo.<br><span class="grad-text">Récupérez vos meilleurs clips.</span></h1>
-  <p class="hero-sub">L'IA de Clipper regarde votre vidéo, repère les moments les plus forts et vous rend des clips prêts à publier : cadrés en vertical, sous-titrés, avec leurs titres.</p>
-  <div class="cta-row">
-    <a class="btn gold big" href="/inscription">Commencer</a>
-    <a class="btn glass big" href="#tarifs">Voir les tarifs</a>
-    <a class="btn glass big" href="/telecharger">📲 Télécharger l'appli</a>
-  </div>
-  <p class="pro-link"><a href="/pro">Vous êtes un professionnel ? Accès Pro : vos clips publiés sur votre chaîne →</a></p>
-  <ul class="source-chips" aria-label="Sources acceptées">
-    {% if links_ok %}<li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Vimeo</li>{% endif %}<li>Vidéo du téléphone</li><li>Google Drive</li><li>Dropbox</li>
-  </ul>
-  </div>
-  <div class="hero-visual" aria-hidden="true">
-    <div class="phone">
-      <div class="phone-screen">
-        {% if examples %}
-        <video src="/exemples/{{ examples[0].id }}.mp4" autoplay muted loop playsinline preload="metadata"></video>
-        {% else %}
-        <div class="demo-scene"><span class="demo-head"></span><span class="demo-body"></span></div>
-        <div class="demo-caps"><span>LE <em>SECRET</em></span><span>QUE <em>PERSONNE</em></span><span>NE VOUS <em>DIT</em></span></div>
-        {% endif %}
-        <span class="demo-score">🔥 92</span>
-        <span class="demo-title">{{ examples[0].title if examples else "L'erreur qui coûte cher" }}</span>
-      </div>
+<section class="cine-hero" aria-labelledby="t-hero">
+  <div class="cine-hero-bg" aria-hidden="true">{{ scene("ouverture") }}</div>
+  <div class="cine-hero-inner">
+    {% if deleted %}<p class="cine-note" role="status">Votre compte a bien été supprimé. À bientôt !</p>{% endif %}
+    {% if invited %}<p class="cine-note" role="status">🎁 Un ami vous invite : <strong>votre 2ᵉ mois est offert</strong> après votre premier paiement.</p>{% endif %}
+    {% set fo = founder_offer() %}
+    {% if fo.left > 0 %}<p class="cine-note"><strong>Offre de lancement :</strong> -{{ fo.percent }} % à vie pour les {{ fo.seats }} premiers abonnés · plus que <strong>{{ fo.left }}</strong> place{{ 's' if fo.left > 1 }}</p>{% endif %}
+    <p class="cine-kicker">Studio de clips · Intelligence artificielle</p>
+    <h1 id="t-hero" class="cine-title">
+      <span class="ln"><span>Vos vidéos,</span></span>
+      <span class="ln"><span>taillées pour</span></span>
+      <span class="ln"><span>le <em>scroll</em>.</span></span>
+    </h1>
+    <p class="cine-sub">Importez une vidéo. L'IA repère les meilleurs moments et vous rend des clips verticaux, sous-titrés et titrés, prêts à publier.</p>
+    <div class="cine-cta">
+      <a class="cine-btn gold" href="/inscription">Commencer</a>
+      <a class="cine-btn ghost" href="#tarifs">Voir les tarifs</a>
     </div>
-    <span class="float-chip chip-a">✂️ Clips trouvés par l'IA</span>
-    <span class="float-chip chip-b">💬 Sous-titres auto</span>
-    <span class="float-chip chip-c">📱 Prêt pour TikTok</span>
+    <p class="cine-links"><a href="/telecharger">📲 Télécharger l'appli</a><a href="/pro">Professionnels : accès Pro →</a></p>
   </div>
-</div>
+  <p class="cine-side" aria-hidden="true">Vertical · Sous-titré · Titré</p>
+  <a class="cine-scroll" href="#t-how"><span>Défiler</span></a>
+</section>
 {% endblock %}
 
 {% block content %}
-<section class="section" aria-labelledby="t-how">
-  <h2 id="t-how" class="center-title">Comment ça marche</h2>
-  <ol class="how-grid">
-    <li class="card"><span class="how-num">1</span><h3>Choisissez votre vidéo</h3><p>Depuis les Photos de votre téléphone{% if links_ok %}, ou en collant un lien YouTube, TikTok, Drive…{% else %}, ou par un lien Google Drive ou Dropbox.{% endif %}</p></li>
-    <li class="card"><span class="how-num">2</span><h3>L'IA trouve les pépites</h3><p>Clipper écoute tout, choisit les passages qui accrochent et décide lui-même combien de clips valent la peine (de 5 à 15).</p></li>
-    <li class="card"><span class="how-num">3</span><h3>Publiez en un geste</h3><p>Touchez « Publier » : TikTok, YouTube ou Instagram s'ouvre avec le clip et son titre. C'est tout.</p></li>
-  </ol>
+<section class="cine-intro cine-wrap" aria-label="En bref">
+  <p class="cine-lead" data-reveal>Une heure de vidéo. <em>Des clips qui accrochent.</em> Zéro montage.</p>
+  <ul class="cine-sources" aria-label="Sources acceptées" data-reveal>
+    {% if links_ok %}<li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Vimeo</li>{% endif %}<li>Vidéo du téléphone</li><li>Google Drive</li><li>Dropbox</li>
+  </ul>
+</section>
+
+{# Séquence épinglée : trois chapitres qui se fondent l'un dans l'autre au défilement. #}
+<section class="cine-pin" aria-labelledby="t-how" data-pin>
+  <div class="cine-stage" data-step="0">
+    <div class="cine-stage-bg" aria-hidden="true">
+      {{ scene("importer", "s s0") }}{{ scene("ia", "s s1") }}{{ scene("publier", "s s2") }}
+    </div>
+    <h2 id="t-how" class="cine-over">Comment ça marche</h2>
+    <ol class="cine-chapters">
+      <li class="ch ch0">
+        <span class="ch-num">01</span>
+        <h3>Importez</h3>
+        <p>Une vidéo depuis les Photos de votre téléphone{% if links_ok %}, ou un lien YouTube, TikTok, Drive…{% else %}, ou un lien Google Drive ou Dropbox.{% endif %} Podcast, interview, face caméra.</p>
+      </li>
+      <li class="ch ch1">
+        <span class="ch-num">02</span>
+        <h3>L'IA écoute</h3>
+        <p>Clipper écoute tout, garde les passages qui accrochent et décide lui-même combien de clips valent la peine : de 5 à 15.</p>
+      </li>
+      <li class="ch ch2">
+        <span class="ch-num">03</span>
+        <h3>Publiez</h3>
+        <p>Touchez « Publier » : TikTok, YouTube ou Instagram s'ouvre avec le clip et son titre. C'est tout.</p>
+      </li>
+    </ol>
+    <div class="cine-progress" aria-hidden="true"><span></span></div>
+  </div>
+</section>
+
+{# Le clip tel qu'il sort : vrai clip en vitrine s'il y en a un, sinon une démo. #}
+<section class="cine-show cine-wrap" aria-labelledby="t-show">
+  <div class="cine-phone-wrap" data-tilt>
+    <div class="phone cine-phone">
+      <div class="phone-screen">
+        {% if examples %}
+        <video src="/exemples/{{ examples[0].id }}.mp4" autoplay muted loop playsinline preload="metadata" aria-label="{{ examples[0].title or examples[0].topic }}"></video>
+        {% else %}
+        <div class="cine-phone-bg" aria-hidden="true">{{ scene("publier") }}</div>
+        <div class="demo-caps" aria-hidden="true"><span>LE <em>SECRET</em></span><span>QUE <em>PERSONNE</em></span><span>NE VOUS <em>DIT</em></span></div>
+        {% endif %}
+        <span class="demo-score" aria-hidden="true">🔥 92</span>
+        <span class="demo-title" aria-hidden="true">{{ examples[0].title if examples else "L'erreur qui coûte cher" }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="cine-show-copy">
+    <p class="cine-kicker" data-reveal>Le résultat</p>
+    <h2 id="t-show" class="cine-h2" data-reveal>Le clip, <em>tel qu'il sort.</em></h2>
+    <p class="cine-text" data-reveal>Cadré sur le visage, sous-titré mot à mot, noté par l'IA. Vous n'avez plus qu'à publier.</p>
+    <ul class="cine-stats">
+      <li data-reveal><strong><span data-count="15">15</span></strong><span>clips max. par vidéo</span></li>
+      <li data-reveal><strong>9:16</strong><span>format vertical</span></li>
+      <li data-reveal><strong><span data-count="3">3</span></strong><span>titres proposés par clip</span></li>
+    </ul>
+  </div>
 </section>
 
 {% if examples %}
-<section class="section" aria-labelledby="t-ex" id="exemples">
-  <h2 id="t-ex" class="center-title">Des clips faits avec Clipper</h2>
-  <ul class="example-grid">
+<section class="cine-examples" aria-labelledby="t-ex" id="exemples">
+  <div class="cine-wrap"><p class="cine-kicker" data-reveal>Vitrine</p><h2 id="t-ex" class="cine-h2" data-reveal>Des clips faits avec Clipper</h2></div>
+  <ul class="cine-strip">
     {% for c in examples %}
-    <li class="example card">
+    <li data-reveal>
       <video src="/exemples/{{ c.id }}.mp4#t=0.1" controls playsinline muted preload="metadata" aria-label="{{ c.title or c.topic }}"></video>
       <p>{{ c.title or c.topic }}</p>
     </li>
@@ -63,62 +115,71 @@
 </section>
 {% endif %}
 
-<section class="section" aria-labelledby="t-feat">
-  <h2 id="t-feat" class="center-title">Tout ce qu'il faut pour percer</h2>
-  <ul class="feature-grid">
-    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span><strong>Format vertical 9:16</strong><span>Cadré automatiquement sur le visage, pour TikTok, Reels et Shorts.</span></li>
-    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 14h4M12 14h6M6 10h8"/></svg></span><strong>Sous-titres incrustés</strong><span>Gros sous-titres mot à mot, lisibles sans le son.</span></li>
-    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg></span><strong>Titres qui donnent envie</strong><span>3 propositions par clip, avec les hashtags prêts à coller.</span></li>
-    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg></span><strong>Fort potentiel repéré</strong><span>Chaque clip est noté par l'IA : les meilleurs sont signalés 🔥, publiez-les d'abord.</span></li>
-    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span><strong>Publication en un geste</strong><span>« Publier » ouvre TikTok, YouTube ou Instagram avec le clip et son titre.</span></li>
-    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><strong>Vos résultats en un coup d'œil</strong><span>Clips créés, temps gagné et, avec l'offre Pro, les vues de vos clips YouTube.</span></li>
-  </ul>
+<section class="cine-feats cine-wrap" aria-labelledby="t-feat">
+  <span class="cine-vword" aria-hidden="true" data-speed="-0.25">CLIPPER</span>
+  <p class="cine-kicker" data-reveal>Ce que vous obtenez</p>
+  <h2 id="t-feat" class="cine-h2" data-reveal>Tout ce qu'il faut <em>pour percer.</em></h2>
+  <ol class="cine-list">
+    <li data-reveal><span class="n">01</span><strong>Format vertical 9:16</strong><span>Cadré automatiquement sur le visage, pour TikTok, Reels et Shorts.</span></li>
+    <li data-reveal><span class="n">02</span><strong>Sous-titres incrustés</strong><span>Gros sous-titres mot à mot, lisibles sans le son. Cinq styles au choix.</span></li>
+    <li data-reveal><span class="n">03</span><strong>Titres qui donnent envie</strong><span>3 propositions par clip, avec les hashtags prêts à coller.</span></li>
+    <li data-reveal><span class="n">04</span><strong>Fort potentiel repéré</strong><span>Chaque clip est noté par l'IA : les meilleurs sont signalés 🔥.</span></li>
+    <li data-reveal><span class="n">05</span><strong>Publication en un geste</strong><span>« Publier » ouvre TikTok, YouTube ou Instagram avec le clip et son titre.</span></li>
+    <li data-reveal><span class="n">06</span><strong>Vos résultats</strong><span>Clips créés, temps gagné et, avec l'offre Pro, les vues de vos clips YouTube.</span></li>
+  </ol>
 </section>
 
 {% if reviews %}
-<section class="section" aria-labelledby="t-rev">
-  <h2 id="t-rev" class="center-title">Ils créent avec Clipper</h2>
-  <p class="center-note"><span class="stars">★★★★★</span> {{ "%.1f"|format(review_stats.average)|replace('.', ',') }} / 5 · {{ review_stats.count }} avis</p>
-  <ul class="review-grid">
-    {% for rv in reviews %}<li class="card"><span class="stars" aria-label="{{ rv.rating }} sur 5">{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</span><p>« {{ rv.text }} »</p><strong>{{ rv.name }}</strong></li>{% endfor %}
+<section class="cine-reviews cine-wrap" aria-labelledby="t-rev">
+  <p class="cine-kicker" data-reveal>Avis vérifiés</p>
+  <h2 id="t-rev" class="cine-h2" data-reveal>Ils créent avec Clipper</h2>
+  <p class="cine-text" data-reveal><span class="stars">★★★★★</span> {{ "%.1f"|format(review_stats.average)|replace('.', ',') }} / 5 · {{ review_stats.count }} avis</p>
+  <ul class="cine-quotes">
+    {% for rv in reviews %}<li data-reveal><span class="stars" aria-label="{{ rv.rating }} sur 5">{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</span><p>« {{ rv.text }} »</p><strong>{{ rv.name }}</strong></li>{% endfor %}
   </ul>
-  <p class="hint small center">Avis déposés par des clients abonnés depuis leur compte, publiés après vérification, sans contrepartie.</p>
+  <p class="cine-fine">Avis déposés par des clients abonnés depuis leur compte, publiés après vérification, sans contrepartie.</p>
 </section>
 {% endif %}
 
 {% set ci = contest_info() %}
-<section class="section" aria-labelledby="t-contest">
-  <a class="card contest-teaser" href="/concours">
-    <span class="podium-medal" aria-hidden="true">🏆</span>
-    <span><strong id="t-contest">Concours de la semaine{% if not ci.open %} · <span class="pill">Prochainement</span>{% endif %}</strong>
-      <small>Chaque semaine, les 3 clips Clipper qui font le plus de vues gagnent un lot : jusqu'à « {{ ci.top }} ».</small></span>
+<section class="cine-wrap" aria-labelledby="t-contest">
+  <a class="cine-contest" href="/concours" data-reveal>
+    <span class="cine-kicker">🏆 Chaque semaine{% if not ci.open %} · <span class="pill">Prochainement</span>{% endif %}</span>
+    <strong id="t-contest">Concours de la semaine</strong>
+    <span>Les 3 clips Clipper qui font le plus de vues gagnent un lot : jusqu'à « {{ ci.top }} ». <span class="arrow" aria-hidden="true">→</span></span>
   </a>
 </section>
 
-<section class="section" id="tarifs" aria-labelledby="t-price">
-  <h2 id="t-price" class="center-title">Des formules simples, sans engagement</h2>
+<section class="cine-price cine-wrap" id="tarifs" aria-labelledby="t-price">
+  <p class="cine-kicker" data-reveal>Tarifs</p>
+  <h2 id="t-price" class="cine-h2" data-reveal>Des formules simples, <em>sans engagement.</em></h2>
   <div class="billing-toggle" role="group" aria-label="Période de facturation">
     <button type="button" class="toggle-btn active" data-interval="month" aria-pressed="true">Mensuel</button>
     <button type="button" class="toggle-btn" data-interval="year" aria-pressed="false">Annuel <span class="save">2 mois offerts</span></button>
   </div>
   {% include "_plans.html" %}
-  <p class="center-note">Paiement sécurisé par Stripe. Résiliable en deux clics depuis votre compte.</p>
+  <p class="cine-fine">Paiement sécurisé par Stripe. Résiliable en deux clics depuis votre compte.</p>
 </section>
 
-<section class="section faq" aria-labelledby="t-faq">
-  <h2 id="t-faq" class="center-title">Questions fréquentes</h2>
-  <details class="card"><summary>Quelles vidéos puis-je clipper ?</summary><p>Vos propres vidéos, ou celles d'un créateur qui vous a donné son accord. Clipper peut mentionner automatiquement le créateur dans chaque description.</p></details>
-  <details class="card"><summary>Combien de clips par vidéo ?</summary><p>L'IA décide selon la richesse de la vidéo : généralement 5 à 15 clips pour une vidéo d'une heure. Mieux vaut 5 excellents clips que 15 moyens.</p></details>
-  <details class="card"><summary>Comment marchent les crédits ?</summary><p>Chaque clip créé coûte des crédits selon sa durée : 250 jusqu'à 30 s, 500 jusqu'à 1 min, 750 jusqu'à 1 min 30. Votre formule donne chaque mois des crédits (15 000 pour 3 h de vidéo) et un nombre d'heures de vidéo à importer. Ils repartent à zéro au début de chaque mois.</p></details>
-  <details class="card"><summary>Qu'est-ce que l'offre Pro ?</summary><p>Vous connectez votre chaîne YouTube une fois : chaque nouvelle vidéo est repérée et clippée toute seule, vous recevez une notification, et chaque clip part sur votre chaîne en un bouton, avec titre, description et hashtags. <a href="/pro">En savoir plus</a></p></details>
-  <details class="card"><summary>Faut-il installer une application ?</summary><p>Non : Clipper marche dans le navigateur. Vous pouvez aussi l'ajouter à l'écran d'accueil de votre téléphone en 10 secondes pour l'ouvrir comme une appli et recevoir les notifications. <a href="/telecharger">Voir comment</a></p></details>
-  <details class="card"><summary>Puis-je arrêter quand je veux ?</summary><p>Oui, en deux clics depuis la page Compte. L'abonnement reste actif jusqu'à la fin de la période payée.</p></details>
+<section class="cine-faq cine-wrap" aria-labelledby="t-faq">
+  <p class="cine-kicker" data-reveal>Questions</p>
+  <h2 id="t-faq" class="cine-h2" data-reveal>Questions fréquentes</h2>
+  <details><summary>Quelles vidéos puis-je clipper ?</summary><p>Vos propres vidéos, ou celles d'un créateur qui vous a donné son accord. Clipper peut mentionner automatiquement le créateur dans chaque description.</p></details>
+  <details><summary>Combien de clips par vidéo ?</summary><p>L'IA décide selon la richesse de la vidéo : généralement 5 à 15 clips pour une vidéo d'une heure. Mieux vaut 5 excellents clips que 15 moyens.</p></details>
+  <details><summary>Comment marchent les crédits ?</summary><p>Chaque clip créé coûte des crédits selon sa durée : 250 jusqu'à 30 s, 500 jusqu'à 1 min, 750 jusqu'à 1 min 30. Votre formule donne chaque mois des crédits (15 000 pour 3 h de vidéo) et un nombre d'heures de vidéo à importer. Ils repartent à zéro au début de chaque mois.</p></details>
+  <details><summary>Qu'est-ce que l'offre Pro ?</summary><p>Vous connectez votre chaîne YouTube une fois : chaque nouvelle vidéo est repérée et clippée toute seule, vous recevez une notification, et chaque clip part sur votre chaîne en un bouton, avec titre, description et hashtags. <a href="/pro">En savoir plus</a></p></details>
+  <details><summary>Faut-il installer une application ?</summary><p>Non : Clipper marche dans le navigateur. Vous pouvez aussi l'ajouter à l'écran d'accueil de votre téléphone en 10 secondes pour l'ouvrir comme une appli et recevoir les notifications. <a href="/telecharger">Voir comment</a></p></details>
+  <details><summary>Puis-je arrêter quand je veux ?</summary><p>Oui, en deux clics depuis la page Compte. L'abonnement reste actif jusqu'à la fin de la période payée.</p></details>
 </section>
 
-<section class="final-cta card" aria-labelledby="t-cta">
-  <h2 id="t-cta">Prêt à publier plus, sans passer vos nuits au montage ?</h2>
-  <a class="btn primary big" href="/inscription">Créer mon compte</a>
+<section class="cine-final" aria-labelledby="t-cta">
+  <div class="cine-final-bg" aria-hidden="true">{{ scene("ouverture") }}</div>
+  <div class="cine-final-inner">
+    <p class="cine-kicker" data-reveal>À vous</p>
+    <h2 id="t-cta" class="cine-title small" data-reveal>Votre prochaine vidéo<br>mérite <em>dix vies.</em></h2>
+    <a class="cine-btn gold" href="/inscription" data-reveal>Créer mon compte</a>
+  </div>
 </section>
 {% endblock %}
 
-{% block scripts %}<script>Clipper.initPlans();</script>{% endblock %}
+{% block scripts %}<script>Clipper.initPlans(); Clipper.initCine();</script>{% endblock %}

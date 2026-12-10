@@ -202,7 +202,8 @@ const Clipper = (() => {
     }));
 
   // Apparition douce des sections au défilement (désactivée si l'utilisateur réduit les animations).
-  if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      && !document.body.classList.contains("cine")) {
     const targets = document.querySelectorAll("main .section, main .section-card, .how-grid > li, .feature-grid > li, .review-grid > li");
     const io = new IntersectionObserver((entries) => entries.forEach((en) => {
       if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
@@ -464,6 +465,90 @@ const Clipper = (() => {
     });
 
     focusCard(0, false);
+  }
+
+
+  // --- Page de vente « cinéma » ------------------------------------------------------
+  // Un seul calcul par image (requestAnimationFrame) : voile de l'en-tête, parallaxe du héros,
+  // séquence épinglée (--p, data-step), mot vertical (data-speed), inclinaison du téléphone, rideau final.
+  // Avec « réduire les animations », rien n'est posé : la page reste à plat, entièrement lisible.
+  function initCine() {
+    const body = document.body;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const onScrollTop = () => body.classList.toggle("scrolled", scrollY > 40);
+    onScrollTop();
+    if (still || !("IntersectionObserver" in window)) {
+      addEventListener("scroll", onScrollTop, { passive: true });
+      return;
+    }
+    document.documentElement.classList.add("cine-on");
+    requestAnimationFrame(() => requestAnimationFrame(() => body.classList.add("loaded")));
+
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      en.target.classList.add("in");
+      en.target.querySelectorAll("[data-count]").forEach(countUp);
+      io.unobserve(en.target);
+    }), { rootMargin: "0px 0px -10% 0px" });
+    document.querySelectorAll("[data-reveal]").forEach((el, i) => {
+      el.style.transitionDelay = (i % 3) * 0.08 + "s";
+      io.observe(el);
+    });
+
+    function countUp(el) {
+      const end = Number(el.dataset.count), t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / 1400);
+        el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    const hero = document.querySelector(".cine-hero");
+    const pin = document.querySelector("[data-pin]");
+    const stage = pin && pin.querySelector(".cine-stage");
+    const speeds = [...document.querySelectorAll("[data-speed]")];
+    const tilt = document.querySelector("[data-tilt]");
+    const phone = tilt && tilt.querySelector(".cine-phone");
+    const final = document.querySelector(".cine-final");
+    const clamp = (x) => Math.max(0, Math.min(1, x));
+    let ticking = false;
+
+    function frame() {
+      ticking = false;
+      const h = innerHeight;
+      onScrollTop();
+      if (hero) hero.style.setProperty("--hp", clamp(scrollY / h).toFixed(3));
+      if (pin) {
+        const r = pin.getBoundingClientRect();
+        const p = clamp(-r.top / Math.max(1, r.height - h));
+        stage.style.setProperty("--p", p.toFixed(3));
+        const s = String(Math.min(2, Math.floor(p * 3)));
+        if (stage.dataset.step !== s) stage.dataset.step = s;
+      }
+      speeds.forEach((el) => {
+        const r = el.parentElement.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > h) return;
+        const off = (r.top + r.height / 2 - h / 2) * Number(el.dataset.speed);
+        el.style.setProperty("--sy", off.toFixed(1) + "px");
+      });
+      if (phone) {
+        const r = tilt.getBoundingClientRect();
+        const k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - h / 2) / h));
+        phone.style.setProperty("--ty", (k * -16).toFixed(2) + "deg");
+        phone.style.setProperty("--tx", (k * 8).toFixed(2) + "deg");
+      }
+      if (final) {
+        const r = final.getBoundingClientRect();
+        const k = clamp((h - r.top) / (h * 0.9));
+        final.style.setProperty("--cv", ((1 - k) * 16).toFixed(2) + "%");
+      }
+    }
+    const ask = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
+    frame();
   }
 
   // --- Tarifs et abonnement ---------------------------------------------------------
@@ -733,6 +818,6 @@ const Clipper = (() => {
     }, 30000);
   }
 
-  return { initIndex, initVideo, initPlans, initClips, initInstall, initNotifications, initAssistant, toast,
+  return { initIndex, initVideo, initPlans, initCine, initClips, initInstall, initNotifications, initAssistant, toast,
            toastHelp: (msg) => toast(msg, true) };
 })();
