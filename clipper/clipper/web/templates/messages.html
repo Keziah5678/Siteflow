@@ -22,6 +22,16 @@
     <textarea id="reply-input" rows="2" placeholder="Votre réponse au client…" required></textarea>
     <button class="btn primary" type="submit">Répondre</button>
   </form>
+  {% if current.user_id %}
+  <div class="device-admin">
+    <h3>Appareil du client</h3>
+    {% if current.devices %}
+    <ul class="device-list">{% for dv in current.devices %}<li><strong>{{ dv.label or 'Appareil' }}</strong><small>lié le {{ dv.created_at[:10] }} · vu le {{ dv.last_seen[:10] }}</small></li>{% endfor %}</ul>
+    {% else %}<p class="hint small">Aucun appareil lié : le prochain appareil qui se connecte deviendra le sien.</p>{% endif %}
+    <p class="hint small">Changements faits par le client ce mois-ci : il lui en reste {{ current.swaps_left }}.</p>
+    <button class="btn" type="button" data-devices-reset="{{ current.user_id }}">Autoriser un nouvel appareil</button>
+  </div>
+  {% endif %}
   {% if not current.user_id %}<p class="hint small">Visiteur sans compte : il verra votre réponse s'il revient sur la page Assistant avec le même appareil. S'il a laissé son e-mail, écrivez-lui aussi.</p>{% endif %}
 </section>
 {% else %}

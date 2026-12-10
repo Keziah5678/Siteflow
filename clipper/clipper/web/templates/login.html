@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#5b21d6">
   <title>{{ 'Créer un compte' if mode == 'signup' else 'Connexion' }} · Clipper</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=16">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="manifest" href="/static/manifest.webmanifest">
@@ -15,6 +15,28 @@
 <body class="login-body">
   <main class="login-wrap">
     <a href="/" aria-label="Clipper, accueil"><img class="login-logo" src="/static/logo.svg" alt="" width="84" height="84"></a>
+    {% if mode == 'device' %}
+    <h1>Compte déjà utilisé ailleurs</h1>
+    <p class="login-sub">Votre abonnement Clipper est personnel : il fonctionne sur un seul appareil à la fois.</p>
+    <div class="card login-card">
+      <p>Votre compte est actuellement lié à :</p>
+      <ul class="device-list">
+        {% for dv in devices %}<li><strong>{{ dv.label or 'Appareil' }}</strong><small>depuis le {{ dv.created_at[8:10] }}/{{ dv.created_at[5:7] }}/{{ dv.created_at[:4] }}</small></li>{% endfor %}
+      </ul>
+      {% if swaps_left > 0 %}
+      <p>Vous avez changé de téléphone, ou vous venez d'installer l'appli ? Utilisez Clipper ici : l'autre appareil sera déconnecté.</p>
+      <form method="post" action="/appareil">
+        <input type="hidden" name="pending" value="{{ pending }}">
+        <button class="btn primary big" type="submit">Utiliser Clipper sur cet appareil ({{ here }})</button>
+      </form>
+      <p class="hint">Possible encore {{ swaps_left }} fois ce mois-ci.</p>
+      {% else %}
+      <p class="error-line" role="alert">Vous avez déjà changé d'appareil plusieurs fois ce mois-ci : pour utiliser Clipper ici, l'équipe doit valider le changement.</p>
+      <a class="btn primary big" href="/assistant?sujet={{ 'Je veux utiliser Clipper sur un nouvel appareil'|urlencode }}">Contacter l'assistant</a>
+      {% endif %}
+      <p class="switch-line"><a href="/login">Retour à la connexion</a></p>
+    </div>
+    {% else %}
     <h1>{{ 'Créez votre compte' if mode == 'signup' else 'Bon retour !' }}</h1>
     <p class="login-sub">{{ 'Votre e-mail, un mot de passe, et vos premiers clips dans quelques minutes.' if mode == 'signup' else 'Connectez-vous pour retrouver vos clips.' }}</p>
     <form class="card login-card" method="post" action="{{ '/inscription' if mode == 'signup' else '/login' }}">
@@ -55,6 +77,7 @@
         {% else %}Pas encore de compte ? <a href="/inscription">Créer un compte</a>{% endif %}
       </p>
     </form>
+    {% endif %}
   </main>
 </body>
 </html>

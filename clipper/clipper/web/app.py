@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, assistant, automation, billing, business, cut, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
+from .. import (accounts, assistant, automation, billing, business, cut, devices, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
                watch, websub, youtube)
 from ..bounds import fmt_duration
 from ..config import Config
@@ -107,7 +107,29 @@ def create_app(cfg: Config) -> FastAPI:
         else:
             uid = auth.check_token(key, request.cookies.get(auth.COOKIE))
             if uid is not None:
-                user = DB(cfg.db_path).user(uid)
+                d = DB(cfg.db_path)
+                user = d.user(uid)
+                if user is not None and not user["is_admin"]:
+                    token = request.cookies.get(devices.COOKIE)
+                    if not devices.session_ok(cfg, d, user, token):
+                        if devices.never_registered(d, user["id"]):
+                            # Compte ouvert avant la protection : cet appareil devient le sien.
+                            token = token or devices.new_token()
+                            devices.register(d, user["id"], token, request.headers.get("user-agent", ""))
+                            request.state.user = user
+                            return set_device(await call_next(request), token)
+                        # Le compte est passé sur un autre appareil : cette session est fermée.
+                        path = request.url.path
+                        if auth.is_public(path) and path != "/":
+                            request.state.user = None
+                            resp = await call_next(request)
+                        elif path.startswith("/api/"):
+                            resp = JSONResponse({"error": "Votre compte est maintenant utilisé sur un autre appareil : "
+                                                          "reconnectez-vous pour l'utiliser ici"}, status_code=401)
+                        else:
+                            resp = RedirectResponse("/login?e=3", status_code=303)
+                        resp.delete_cookie(auth.COOKIE)
+                        return resp
         request.state.user = user
         if user is None and not auth.is_public(request.url.path):
             if request.url.path.startswith("/api/"):
@@ -137,6 +159,20 @@ def create_app(cfg: Config) -> FastAPI:
                         samesite="lax", secure=cfg.server_mode)
         return resp
 
+    def set_device(resp, token: str):
+        resp.set_cookie(devices.COOKIE, token, max_age=devices.COOKIE_AGE, httponly=True,
+                        samesite="lax", secure=cfg.server_mode)
+        return resp
+
+    def device_page(request: Request, d: DB, user, token: str, status_code: int = 200):
+        """Mot de passe correct, mais le compte est lié à un autre appareil."""
+        resp = templates.TemplateResponse(request, "login.html", {
+            "mode": "device", "error": None, "devices": devices.active(d, user["id"]),
+            "swaps_left": devices.swaps_left(cfg, d, user["id"]),
+            "pending": devices.pending_token(key, user["id"]),
+            "here": devices.label(request.headers.get("user-agent", ""))}, status_code=status_code)
+        return set_device(resp, token)
+
     @app.get("/healthz")
     def healthz():
         return {"ok": True}
@@ -149,7 +185,9 @@ def create_app(cfg: Config) -> FastAPI:
     def login_page(request: Request):
         return templates.TemplateResponse(request, "login.html", {
             "mode": "login", "error": {"1": "Adresse ou mot de passe incorrect.",
-                                       "2": "Trop d'essais : réessayez dans 15 minutes."}.get(
+                                       "2": "Trop d'essais : réessayez dans 15 minutes.",
+                                       "3": "Votre compte est maintenant utilisé sur un autre appareil. "
+                                            "Reconnectez-vous pour l'utiliser ici."}.get(
                                            request.query_params.get("e", ""))})
 
     failures: dict[str, list[float]] = {}  # essais ratés récents, par adresse IP et par e-mail
@@ -176,7 +214,28 @@ def create_app(cfg: Config) -> FastAPI:
             await asyncio.sleep(1.5)  # freine les essais en série
             return RedirectResponse("/login?e=1", status_code=303)
         failures.pop(f"mail:{email}", None)
-        return set_session(RedirectResponse("/", status_code=303), user["id"])
+        token = request.cookies.get(devices.COOKIE) or devices.new_token()
+        if not devices.admit(cfg, d, user, token, request.headers.get("user-agent", "")):
+            return device_page(request, d, user, token)
+        resp = set_session(RedirectResponse("/", status_code=303), user["id"])
+        return resp if user["is_admin"] else set_device(resp, token)
+
+    @app.post("/appareil")
+    async def device_swap(request: Request):
+        """« Utiliser Clipper sur cet appareil » : l'ancien appareil est déconnecté."""
+        form = await form_data(request)
+        uid = devices.check_pending(key, form.get("pending", ""))
+        token = request.cookies.get(devices.COOKIE)
+        d = DB(cfg.db_path)
+        user = d.user(uid) if uid else None
+        if user is None or not token:
+            return RedirectResponse("/login", status_code=303)
+        try:
+            devices.swap(cfg, d, user, token, request.headers.get("user-agent", ""))
+        except ValueError:
+            return device_page(request, d, user, token, status_code=409)
+        get_logger("web").info("Compte %s : passage sur un nouvel appareil", user["email"])
+        return set_device(set_session(RedirectResponse("/", status_code=303), user["id"]), token)
 
     @app.get("/inscription", response_class=HTMLResponse)
     def signup_page(request: Request):
@@ -211,7 +270,9 @@ def create_app(cfg: Config) -> FastAPI:
                                                  public_base(request))
             except billing.BillingError as exc:
                 get_logger("web").error("Paiement à l'inscription : %s", exc)
-        return set_session(RedirectResponse(target, status_code=303), uid)
+        token = request.cookies.get(devices.COOKIE) or devices.new_token()
+        devices.register(DB(cfg.db_path), uid, token, request.headers.get("user-agent", ""))
+        return set_device(set_session(RedirectResponse(target, status_code=303), uid), token)
 
     def confirm_and_announce(d: DB, user, session_id: str) -> bool:
         """Confirme le paiement ; si c'est un nouvel abonné, l'administrateur reçoit une notification."""
@@ -668,7 +729,9 @@ def create_app(cfg: Config) -> FastAPI:
             owner = (int(uid), None) if uid and uid.isdigit() else (None, guest)
             current = {"user_id": owner[0], "guest": owner[1],
                        "email": (d.user(owner[0]) or {"email": "?"})["email"] if owner[0] else "Visiteur sans compte",
-                       "thread": assistant.thread(d, *owner)}
+                       "thread": assistant.thread(d, *owner),
+                       "devices": devices.active(d, owner[0]) if owner[0] else [],
+                       "swaps_left": devices.swaps_left(cfg, d, owner[0]) if owner[0] else 0}
         return templates.TemplateResponse(request, "messages.html", {
             "nav": "messages", "threads": threads, "current": current})
 
@@ -682,6 +745,16 @@ def create_app(cfg: Config) -> FastAPI:
                             str(body.get("text", "")))
         except assistant.AssistantError as exc:
             raise HTTPException(400, str(exc))
+        return {"ok": True}
+
+    @app.post("/api/admin/user/{user_id}/devices/reset")
+    def api_devices_reset(request: Request, user_id: int):
+        """L'équipe autorise le client à se connecter sur un nouvel appareil."""
+        need_admin(request)
+        d = db()
+        if not d.user(user_id):
+            raise HTTPException(404, "Client inconnu")
+        devices.reset(d, user_id)
         return {"ok": True}
 
     # --- Coller un lien (YouTube, TikTok…) : ouvert dès qu'un proxy est réglé ----------------
@@ -1074,6 +1147,7 @@ def create_app(cfg: Config) -> FastAPI:
             message = request.query_params["erreur"]
         return templates.TemplateResponse(request, "compte.html", {
             "nav": "compte", "user": user, "usage": usage(d, user), "message": message,
+            "my_devices": [] if user["is_admin"] else devices.active(d, user["id"]),
             "plan": accounts.plans(cfg).get(user["plan"] or "", {}), "billing_on": billing.enabled(),
             "wanted": request.query_params.get("offre", ""),
             "period_end": local_dt(user["period_end"]) if user["period_end"] else "",

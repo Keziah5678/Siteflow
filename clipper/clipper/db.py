@@ -102,6 +102,17 @@ CREATE TABLE IF NOT EXISTS support (
 );
 CREATE INDEX IF NOT EXISTS support_owner ON support(user_id, guest);
 
+CREATE TABLE IF NOT EXISTS devices (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    token_hash  TEXT NOT NULL,                 -- empreinte du cookie clipper_device
+    label       TEXT,                          -- « iPhone · Safari »…
+    created_at  TEXT NOT NULL,
+    last_seen   TEXT NOT NULL,
+    revoked_at  TEXT                           -- appareil remplacé (compte pour la limite de changements)
+);
+CREATE INDEX IF NOT EXISTS devices_user ON devices(user_id, token_hash);
+
 CREATE TABLE IF NOT EXISTS sources (
     url        TEXT PRIMARY KEY,
     kind       TEXT NOT NULL,              -- video | playlist | chaine

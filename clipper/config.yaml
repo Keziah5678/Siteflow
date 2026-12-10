@@ -133,3 +133,8 @@ assistant:                # assistant Clipper (questions des clients)
   max_tokens: 4000
   daily_limit: 60         # messages par client et par jour
   daily_limit_guest: 15   # messages par visiteur (sans compte) et par jour
+
+# Un abonnement = une personne : le compte client ne marche que sur un appareil à la fois.
+devices:
+  max: 1                 # appareils actifs en même temps par compte client
+  swaps_per_month: 2     # changements d'appareil que le client peut faire lui-même sur 30 jours

@@ -689,3 +689,13 @@ main p, main li { overflow-wrap: anywhere; }
 @media (min-width: 900px) { .feature-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 560px) and (max-width: 899px) { .feature-grid { grid-template-columns: repeat(2, 1fr); } }
 .pro-link { margin: 18px 0 14px; }
+
+/* Appareil lié au compte (un abonnement = une personne) */
+.device-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.device-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 14px; background: var(--soft); }
+.device-list small { color: var(--muted); }
+.login-card form { display: flex; flex-direction: column; }
+.device-admin { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.device-admin .device-list { width: 100%; }
+#appareil .device-list { margin: 10px 0; }

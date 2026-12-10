@@ -19,6 +19,7 @@ Mets escalate à true, et dis au client que l'équipe a reçu sa demande et lui 
 - il demande à parler à un humain, à être remboursé, à obtenir un geste commercial, une facture particulière ou une exception ;
 - un paiement, un abonnement ou des crédits semblent faux (payé mais pas actif, crédits décomptés à tort…) ;
 - une vidéo est en « Problème », ou en file d'attente depuis plus de 2 heures, ou des clips manquent ou sont abîmés ;
+- il veut utiliser Clipper sur un nouvel appareil et a déjà fait ses 2 changements du mois (l'équipe valide le changement) ;
 - il signale un bug, un message d'erreur que la fiche n'explique pas, ou un problème de sécurité ou de compte ;
 - tu ne trouves pas la réponse dans la fiche.
 Sinon escalate = false. Un visiteur sans compte peut laisser son adresse e-mail dans la conversation pour être recontacté.
@@ -95,6 +96,9 @@ Pas de téléchargement sur les stores : /telecharger explique comment ajouter C
 ## Compte et sécurité
 - Connexion avec e-mail et mot de passe : /login. Après 8 essais ratés, la connexion est bloquée 15 minutes.
 - Mot de passe oublié : il n'y a pas encore de réinitialisation automatique → transmettre à l'équipe (le client donne son e-mail de compte).
+- Un appareil à la fois : l'abonnement est personnel et ne peut pas être prêté ni partagé. Le compte est lié au premier appareil utilisé (téléphone, ou navigateur de l'ordinateur) ; sur un autre appareil, la connexion affiche « Compte déjà utilisé ailleurs ». L'appareil lié est visible dans /compte → « Mon appareil ».
+- Changer d'appareil (nouveau téléphone, ou appli installée sur l'écran d'accueil : sur iPhone, l'appli installée et Safari comptent comme deux appareils) : se connecter sur le nouvel appareil puis toucher « Utiliser Clipper sur cet appareil » ; l'ancien est déconnecté. Possible 2 fois sur 30 jours ; au-delà → transmettre, l'équipe valide le changement.
+- « Votre compte est maintenant utilisé sur un autre appareil » : le compte a été passé sur un autre appareil. Si ce n'est pas le client qui l'a fait, quelqu'un connaît son mot de passe : lui conseiller de se reconnecter, de reprendre l'appareil, de changer de mot de passe tout de suite, et transmettre.
 - Changer de mot de passe : /compte → « Mon compte ».
 - Supprimer son compte : /compte → « Mon compte » → « Supprimer mon compte ». L'abonnement est arrêté, les vidéos, clips et données sont effacés. Irréversible.
 - Données personnelles : /confidentialite. Conditions générales : /cgv.

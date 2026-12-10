@@ -182,6 +182,7 @@ def delete_account(cfg: Config, db: DB, user) -> int:
     with db.tx() as c:
         c.execute("DELETE FROM push_subs WHERE user_id=?", (user["id"],))
         c.execute("DELETE FROM support WHERE user_id=?", (user["id"],))
+        c.execute("DELETE FROM devices WHERE user_id=?", (user["id"],))
         c.execute("DELETE FROM users WHERE id=?", (user["id"],))
     from .youtube import token_path
 

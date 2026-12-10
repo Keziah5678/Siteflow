@@ -83,6 +83,15 @@
 {% if usage.active %}{{ offers_html }}{% endif %}
 
 {% if not user.is_admin %}
+{% if not user.is_admin %}
+<section class="card section-card" aria-labelledby="t-device" id="appareil">
+  <h2 id="t-device">Mon appareil</h2>
+  <p>Votre abonnement est personnel : Clipper fonctionne sur <strong>un seul appareil à la fois</strong>, et ne peut pas être prêté.</p>
+  {% if my_devices %}<ul class="device-list">{% for dv in my_devices %}<li><strong>{{ dv.label or 'Appareil' }}</strong><small>lié le {{ dv.created_at[8:10] }}/{{ dv.created_at[5:7] }}/{{ dv.created_at[:4] }}</small></li>{% endfor %}</ul>{% endif %}
+  <p class="hint small">Nouveau téléphone, ou appli installée sur l'écran d'accueil ? Connectez-vous dessus et touchez « Utiliser Clipper sur cet appareil » : l'ancien est déconnecté (jusqu'à 2 fois par mois).</p>
+</section>
+{% endif %}
+
 <section class="card section-card" aria-labelledby="t-secu" id="securite">
   <h2 id="t-secu">Mon compte</h2>
   <p class="hint">Connecté avec <strong>{{ user.email }}</strong>.</p>

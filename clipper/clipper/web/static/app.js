@@ -142,6 +142,14 @@ const Clipper = (() => {
     poll();
   }
 
+  // Messages (admin) : déconnecte les appareils d'un client pour qu'il se connecte sur le nouveau.
+  document.querySelectorAll("[data-devices-reset]").forEach((b) =>
+    (b.onclick = async () => {
+      if (!confirm("Déconnecter l'appareil actuel de ce client ? Le prochain appareil qui se connecte deviendra le sien.")) return;
+      if (await safe(() => api(`/api/admin/user/${b.dataset.devicesReset}/devices/reset`, {}), "C'est fait : le client peut se connecter sur son nouvel appareil"))
+        setTimeout(() => location.reload(), 1200);
+    }));
+
   let polling = false, wasBusy = false, lastStatuses = null;
   async function poll() {
     if (polling) return;
