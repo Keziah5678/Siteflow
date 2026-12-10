@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 SLOTS = {
-    "ouverture": "Haut de la page (et appel final)",
+    "ouverture": "Appel final (bas de la page)",
     "importer": "Chapitre 01 · Importez",
     "ia": "Chapitre 02 · L'IA écoute",
     "publier": "Chapitre 03 · Publiez",

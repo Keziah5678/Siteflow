@@ -12,9 +12,9 @@
 {%- endmacro %}
 
 {% block hero %}
-<section class="cine-hero" aria-labelledby="t-hero" data-hero>
+<canvas class="cine-chain" aria-hidden="true"></canvas>
+<section class="cine-hero" aria-labelledby="t-hero" data-hero data-light="blanc">
  <div class="cine-hero-stage">
-  <div class="cine-hero-bg" aria-hidden="true">{{ scene("ouverture") }}</div>
   <div class="cine-hero-inner">
     {% if deleted %}<p class="cine-note" role="status">Votre compte a bien été supprimé. À bientôt !</p>{% endif %}
     {% if invited %}<p class="cine-note" role="status">🎁 Un ami vous invite : <strong>votre 2ᵉ mois est offert</strong> après votre premier paiement.</p>{% endif %}
@@ -39,7 +39,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="cine-intro cine-wrap" aria-label="En bref">
+<section class="cine-intro cine-wrap" aria-label="En bref" data-light="blanc">
   <p class="cine-lead" data-reveal>Une heure de vidéo. <em>Des clips qui accrochent.</em> Zéro montage.</p>
   <ul class="cine-sources" aria-label="Sources acceptées" data-reveal>
     {% if links_ok %}<li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Vimeo</li>{% endif %}<li>Vidéo du téléphone</li><li>Google Drive</li><li>Dropbox</li>
@@ -47,7 +47,7 @@
 </section>
 
 {# Séquence épinglée : trois chapitres qui se fondent l'un dans l'autre au défilement. #}
-<section class="cine-pin" aria-labelledby="t-how" data-pin>
+<section class="cine-pin" aria-labelledby="t-how" data-pin data-light="rouge">
   <div class="cine-stage" data-step="0">
     <div class="cine-stage-bg" aria-hidden="true">
       {{ scene("importer", "s s0") }}{{ scene("ia", "s s1") }}{{ scene("publier", "s s2") }}
@@ -78,7 +78,7 @@
 </section>
 
 {# Le clip tel qu'il sort : vrai clip en vitrine s'il y en a un, sinon une démo. #}
-<section class="cine-show cine-wrap" aria-labelledby="t-show">
+<section class="cine-show cine-wrap" aria-labelledby="t-show" data-light="cyan">
   <div class="cine-phone-wrap" data-tilt>
     <div class="phone cine-phone">
       <div class="phone-screen">
@@ -106,7 +106,7 @@
 </section>
 
 {% if examples %}
-<section class="cine-examples" aria-labelledby="t-ex" id="exemples">
+<section class="cine-examples" aria-labelledby="t-ex" id="exemples" data-light="cyan">
   <div class="cine-wrap"><p class="cine-kicker" data-reveal>Vitrine</p><h2 id="t-ex" class="cine-h2" data-reveal>Des clips faits avec Clipper</h2></div>
   <ul class="cine-strip">
     {% for c in examples %}
@@ -119,7 +119,7 @@
 </section>
 {% endif %}
 
-<section class="cine-feats cine-wrap" aria-labelledby="t-feat">
+<section class="cine-feats cine-wrap" aria-labelledby="t-feat" data-light="cyan">
   <span class="cine-vword" aria-hidden="true" data-speed="-0.25">CLIPPER</span>
   <p class="cine-kicker" data-reveal>Ce que vous obtenez</p>
   <h2 id="t-feat" class="cine-h2" data-reveal>Tout ce qu'il faut <em>pour percer.</em></h2>
@@ -134,7 +134,7 @@
 </section>
 
 {% if reviews %}
-<section class="cine-reviews cine-wrap" aria-labelledby="t-rev">
+<section class="cine-reviews cine-wrap" aria-labelledby="t-rev" data-light="blanc">
   <p class="cine-kicker" data-reveal>Avis vérifiés</p>
   <h2 id="t-rev" class="cine-h2" data-reveal>Ils créent avec Clipper</h2>
   <p class="cine-text" data-reveal><span class="stars">★★★★★</span> {{ "%.1f"|format(review_stats.average)|replace('.', ',') }} / 5 · {{ review_stats.count }} avis</p>
@@ -146,7 +146,7 @@
 {% endif %}
 
 {% set ci = contest_info() %}
-<section class="cine-wrap" aria-labelledby="t-contest">
+<section class="cine-wrap" aria-labelledby="t-contest" data-light="rouge">
   <a class="cine-contest" href="/concours" data-reveal>
     <span class="cine-kicker">🏆 Chaque semaine{% if not ci.open %} · <span class="pill">Prochainement</span>{% endif %}</span>
     <strong id="t-contest">Concours de la semaine</strong>
@@ -154,7 +154,7 @@
   </a>
 </section>
 
-<section class="cine-price cine-wrap" id="tarifs" aria-labelledby="t-price">
+<section class="cine-price cine-wrap" id="tarifs" aria-labelledby="t-price" data-light="blanc">
   <p class="cine-kicker" data-reveal>Tarifs</p>
   <h2 id="t-price" class="cine-h2" data-reveal>Des formules simples, <em>sans engagement.</em></h2>
   <div class="billing-toggle" role="group" aria-label="Période de facturation">
@@ -165,7 +165,7 @@
   <p class="cine-fine">Paiement sécurisé par Stripe. Résiliable en deux clics depuis votre compte.</p>
 </section>
 
-<section class="cine-faq cine-wrap" aria-labelledby="t-faq">
+<section class="cine-faq cine-wrap" aria-labelledby="t-faq" data-light="cyan">
   <p class="cine-kicker" data-reveal>Questions</p>
   <h2 id="t-faq" class="cine-h2" data-reveal>Questions fréquentes</h2>
   <details><summary>Quelles vidéos puis-je clipper ?</summary><p>Vos propres vidéos, ou celles d'un créateur qui vous a donné son accord. Clipper peut mentionner automatiquement le créateur dans chaque description.</p></details>
@@ -176,7 +176,7 @@
   <details><summary>Puis-je arrêter quand je veux ?</summary><p>Oui, en deux clics depuis la page Compte. L'abonnement reste actif jusqu'à la fin de la période payée.</p></details>
 </section>
 
-<section class="cine-final" aria-labelledby="t-cta">
+<section class="cine-final" aria-labelledby="t-cta" data-light="blanc">
   <div class="cine-final-bg" aria-hidden="true">{{ scene("ouverture") }}</div>
   <div class="cine-final-inner">
     <p class="cine-kicker" data-reveal>À vous</p>
@@ -186,4 +186,5 @@
 </section>
 {% endblock %}
 
-{% block scripts %}<script>Clipper.initPlans(); Clipper.initCine();</script>{% endblock %}
+{% block scripts %}<script>Clipper.initPlans(); Clipper.initCine();</script>
+<script type="module" src="/static/chain.js?v=1"></script>{% endblock %}

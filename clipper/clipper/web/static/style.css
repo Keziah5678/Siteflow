@@ -1111,3 +1111,22 @@ html.cine-on .cine-scroll::after { animation: cine-drip 2.2s ease-in-out infinit
 .scene-slots img { width: 64px; height: 114px; object-fit: cover; border-radius: 10px; flex: none; background: var(--soft); }
 .scene-slots strong { display: block; }
 .scene-slots .row-actions { margin-top: 8px; }
+
+/* Chaîne 3D (static/chain.js) : toile fixe derrière tout le contenu de la page de vente. */
+.cine-chain { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
+.cine-chain.on { opacity: 1; }
+body.cine .topbar { background: transparent; position: relative; z-index: 2; }
+body.cine main, body.cine .site-footer { position: relative; z-index: 1; }
+body.cine .site-footer { background: rgba(11,6,20,.82); }
+.cine-hero::after { background: radial-gradient(120% 90% at 20% 80%, rgba(11,6,20,.55), transparent 60%), linear-gradient(180deg, transparent 70%, rgba(11,6,20,.6)); }
+.cine-hero-inner, .cine-intro, .ch, .cine-show-copy, .cine-feats, .cine-faq { text-shadow: 0 2px 24px rgba(11,6,20,.65); }
+.cine-stage-bg { display: none; }
+html.cine-on .cine-stage-bg { display: block; inset: 16vh clamp(20px, 6vw, 80px) 16vh auto; width: min(30vw, 400px); border-radius: 24px;
+  box-shadow: 0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); }
+.cine-stage-bg::after { background: linear-gradient(180deg, transparent 60%, rgba(11,6,20,.35)); }
+body.cine .card { background: rgba(20,12,34,.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.cine-faq details, .cine-list li { background: linear-gradient(90deg, rgba(11,6,20,.55), rgba(11,6,20,.15)); }
+@media (max-width: 860px) {
+  html.cine-on .cine-stage-bg { inset: calc(70px + env(safe-area-inset-top)) auto auto clamp(20px, 5vw, 56px); width: 38vw; height: 30vh; }
+}
+@media (prefers-reduced-motion: reduce) { .cine-chain { transition: none; } }
