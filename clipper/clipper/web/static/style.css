@@ -396,3 +396,14 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .pill-error { background: var(--bad-bg); color: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .share-btn.pulse { animation: none; } }
 .plan-grid:has(> li:only-child) { max-width: 440px; margin: 0 auto; }
+
+/* --- Page « Télécharger l'appli » ------------------------------------------------- */
+.install-hero { text-align: center; }
+.install-hero .hero-sub { margin-left: auto; margin-right: auto; }
+.install-icon { border-radius: 22px; box-shadow: 0 14px 40px rgba(0,0,0,.25); }
+.installed-note { font-weight: 700; }
+.install-card.highlight { border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; }
+.install-steps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 14px; }
+.install-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; }
+.step-num { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--grad); color: #fff; font-weight: 800; }
+.inline-ico { vertical-align: -5px; color: #0a84ff; }

@@ -257,3 +257,13 @@ def test_galerie_de_clips_pour_le_client(site, db, cfg):
     assert "Publier" in page and "TikTok" in page and "Le secret de la réussite" in page
     assert "#réussite #conseil" in page  # légende prête à coller
     assert "Valider" not in page and "−1 s" not in page  # pas de réglages compliqués
+
+
+def test_page_telecharger_l_appli(site):
+    c = client(site)
+    page = c.get("/telecharger")
+    assert page.status_code == 200 and "Sur l'écran d'accueil" in page.text and "Safari" in page.text
+    assert c.get("/sw.js").headers["service-worker-allowed"] == "/"
+    manifest = c.get("/static/manifest.webmanifest").json()
+    assert manifest["display"] == "standalone" and any(i["sizes"] == "512x512" for i in manifest["icons"])
+    assert 'rel="manifest"' in c.get("/").text and "/telecharger" in c.get("/").text

@@ -208,6 +208,16 @@ def create_app(cfg: Config) -> FastAPI:
         resp.delete_cookie(auth.COOKIE)
         return resp
 
+    @app.get("/telecharger", response_class=HTMLResponse)
+    def install_page(request: Request):
+        return templates.TemplateResponse(request, "telecharger.html", {"nav": "telecharger"})
+
+    @app.get("/sw.js")
+    def service_worker():
+        # Servi à la racine pour couvrir tout le site (condition pour installer l'appli).
+        return FileResponse(HERE / "static" / "sw.js", media_type="text/javascript",
+                            headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
     @app.get("/cgv", response_class=HTMLResponse)
     def cgv(request: Request):
         return templates.TemplateResponse(request, "cgv.html", {"nav": "", "legal": cfg.get("legal", {}) or {}})

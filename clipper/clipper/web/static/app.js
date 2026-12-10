@@ -369,5 +369,34 @@ const Clipper = (() => {
     });
   }
 
-  return { initIndex, initVideo, initPlans, initClips, toast };
+  // --- Page « Télécharger l'appli » --------------------------------------------------
+  // Android et ordinateur : le navigateur propose l'installation (bouton « Installer »).
+  // iPhone : pas de bouton possible, on affiche les étapes Safari en premier.
+  function initInstall() {
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const android = /Android/.test(ua);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    const main = document.querySelector("main");
+    const first = document.getElementById(ios ? "ios" : android ? "android" : "ordinateur");
+    if (first && main.firstElementChild !== first) main.prepend(first);
+    if (first) first.classList.add("highlight");
+    if (ios && (/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV|TikTok|musical_ly/.test(ua))) {
+      document.getElementById("ios-safari-warning").hidden = false;
+    }
+    if (standalone) { document.getElementById("installed-note").hidden = false; return; }
+    const btn = document.getElementById("install-btn");
+    let deferred = null;
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; btn.hidden = false; });
+    btn.onclick = async () => {
+      if (!deferred) return;
+      deferred.prompt();
+      const choice = await deferred.userChoice;
+      deferred = null; btn.hidden = true;
+      if (choice.outcome === "accepted") toast("Clipper est installé : retrouvez-le sur votre écran d'accueil");
+    };
+    window.addEventListener("appinstalled", () => { btn.hidden = true; document.getElementById("installed-note").hidden = false; });
+  }
+
+  return { initIndex, initVideo, initPlans, initClips, initInstall, toast };
 })();

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Télécharger l'appli · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact install-hero">
+  <img src="/static/icon-192.png" alt="" width="88" height="88" class="install-icon">
+  <h1>Clipper sur votre téléphone</h1>
+  <p class="hero-sub">Gratuit, sans passer par l'App Store : Clipper s'installe en 10 secondes et s'ouvre comme une vraie appli, depuis l'écran d'accueil.</p>
+  <button class="btn gold big" type="button" id="install-btn" hidden>Installer Clipper</button>
+  <p class="installed-note" id="installed-note" hidden>✓ Clipper est déjà installé sur cet appareil.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card install-card" id="ios" aria-labelledby="t-ios">
+  <h2 id="t-ios">iPhone et iPad</h2>
+  <p class="note" id="ios-safari-warning" hidden>⚠️ Ouvrez cette page dans <strong>Safari</strong> : l'installation ne marche pas depuis Instagram, TikTok ou un autre navigateur. Copiez le lien et collez-le dans Safari.</p>
+  <ol class="install-steps">
+    <li><span class="step-num">1</span><span>Ouvrez cette page dans <strong>Safari</strong>.</span></li>
+    <li><span class="step-num">2</span><span>Touchez le bouton <strong>Partager</strong>
+      <svg class="inline-ico" aria-label="(carré avec une flèche vers le haut)" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2 7.5 6.5l1.4 1.4L11 5.8V15h2V5.8l2.1 2.1 1.4-1.4L12 2Zm-6 8v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h-2v10H8V10H6Z"/></svg>
+      en bas de l'écran.</span></li>
+    <li><span class="step-num">3</span><span>Faites défiler, puis touchez <strong>« Sur l'écran d'accueil »</strong>.</span></li>
+    <li><span class="step-num">4</span><span>Touchez <strong>Ajouter</strong>. L'icône Clipper apparaît à côté de vos autres applis.</span></li>
+  </ol>
+</section>
+
+<section class="card section-card install-card" id="android" aria-labelledby="t-android">
+  <h2 id="t-android">Android</h2>
+  <ol class="install-steps">
+    <li><span class="step-num">1</span><span>Ouvrez cette page dans <strong>Chrome</strong>.</span></li>
+    <li><span class="step-num">2</span><span>Touchez <strong>Installer Clipper</strong> en haut de la page, ou le menu <strong>⋮</strong> puis <strong>« Installer l'application »</strong> (ou « Ajouter à l'écran d'accueil »).</span></li>
+    <li><span class="step-num">3</span><span>Confirmez : Clipper rejoint vos applis.</span></li>
+  </ol>
+</section>
+
+<section class="card section-card install-card" id="ordinateur" aria-labelledby="t-pc">
+  <h2 id="t-pc">Ordinateur (Mac ou PC)</h2>
+  <ol class="install-steps">
+    <li><span class="step-num">1</span><span>Ouvrez cette page dans <strong>Chrome</strong> ou <strong>Edge</strong>.</span></li>
+    <li><span class="step-num">2</span><span>Cliquez sur <strong>Installer Clipper</strong> en haut de la page, ou sur l'icône d'installation à droite de la barre d'adresse.</span></li>
+  </ol>
+  <p class="hint small">Sur Mac avec Safari : menu <strong>Fichier → Ajouter au Dock</strong>.</p>
+</section>
+
+<section class="center-note">
+  {% if request.state.user %}<a class="btn primary big" href="/">Ouvrir Clipper</a>
+  {% else %}<a class="btn primary big" href="/inscription">Créer mon compte</a>{% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}<script>Clipper.initInstall();</script>{% endblock %}
