@@ -208,6 +208,26 @@
   </div>
 </section>
 
+<section class="card section-card" id="photos" aria-labelledby="t-photos">
+  <h2 id="t-photos">Photos de la page d'accueil</h2>
+  <p class="hint">Les grandes images de la page de vente. Mettez vos propres photos, lumineuses et de bonne qualité, en paysage, d'au moins 1600 pixels de large. Par exemple votre studio, votre micro ou votre caméra, ou une vue qui vous ressemble. Sur téléphone, Clipper garde le centre de la photo.</p>
+  <ul class="scene-slots">
+    {% for sc in scenes %}
+    <li>
+      <img src="{{ sc.url }}" alt="" width="90" height="160" data-scene-img="{{ sc.slot }}">
+      <div><strong>{{ sc.label }}</strong>
+        <span class="state {{ 'ok' if sc.custom }}" data-scene-state="{{ sc.slot }}">{{ '✓ Votre photo' if sc.custom else 'Image fournie par Clipper' }}</span>
+        <div class="row-actions">
+          <label class="btn" for="scene-{{ sc.slot }}">Choisir une photo</label><input type="file" id="scene-{{ sc.slot }}" class="sr-only" accept="image/jpeg,image/png,image/webp" data-scene="{{ sc.slot }}">
+          <button class="btn" type="button" data-scene-reset="{{ sc.slot }}" {% if not sc.custom %}hidden{% endif %}>Remettre l'image fournie</button>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint"><a href="/" target="_blank" rel="noopener">Voir la page d'accueil →</a></p>
+</section>
+
 <section class="card section-card">
   <h2>Espace disque</h2>
   <p class="hint">Clipper utilise {{ "%.1f"|format(disk_used_gb) }} Go · {{ "%.1f"|format(disk_free_gb) }} Go libres. Les vidéos sources sont supprimées une fois tous leurs clips décidés, et les clips une fois envoyés sur YouTube.</p>

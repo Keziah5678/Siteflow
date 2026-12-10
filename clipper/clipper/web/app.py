@@ -27,6 +27,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import (accounts, assistant, automation, billing, business, contest, cut, devices, growth, ingest, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
+from .. import scenes
 from ..bounds import fmt_duration
 from ..config import Config, ConfigError
 from ..db import DB, now
@@ -575,7 +576,7 @@ def create_app(cfg: Config) -> FastAPI:
         return {"open": contest.enabled(cfg), "top": lots[0]["label"] if lots else ""}
 
     templates.env.globals.update(founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p),
-                                 contest_info=contest_info)
+                                 contest_info=contest_info, scene_url=lambda slot, v="": scenes.url(cfg, slot, v))
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
@@ -1044,8 +1045,35 @@ def create_app(cfg: Config) -> FastAPI:
             "proxy_mode": cfg.get("ingest.proxy_mode", "secours"),
             "proxy_max_height": int(cfg.get("ingest.proxy_max_height", 720)),
             "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
-            "biz": business.settings(cfg),
+            "biz": business.settings(cfg), "scenes": scenes.state(cfg),
         })
+
+    @app.get("/scene/{name}.jpg")
+    def scene_image(name: str):
+        """Photo de la page d'accueil envoyée par l'administrateur (publique)."""
+        slot, _, variant = name.partition("-")
+        p = scenes.custom_path(cfg, slot, "-m" if variant == "m" else "") if slot in scenes.SLOTS and variant in ("", "m") else None
+        if not p or not p.exists():
+            raise HTTPException(404, "Image introuvable")
+        return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000"})
+
+    @app.put("/api/admin/scene/{slot}")
+    async def api_scene_upload(request: Request, slot: str):
+        need_admin(request)
+        try:
+            scenes.save(cfg, slot, await request.body())
+        except scenes.SceneError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True, "url": scenes.url(cfg, slot, "-m")}
+
+    @app.post("/api/admin/scene/{slot}/delete")
+    def api_scene_delete(request: Request, slot: str):
+        need_admin(request)
+        try:
+            scenes.remove(cfg, slot)
+        except scenes.SceneError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True, "url": scenes.url(cfg, slot, "-m")}
 
     @app.post("/api/settings/key")
     async def api_set_key(request: Request):

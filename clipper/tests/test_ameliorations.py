@@ -122,3 +122,26 @@ def test_page_de_vente_animee(site):
     assert all(f"scene-{n}" in page for n in ("ouverture", "importer", "ia", "publier"))
     client = TestClient(site, base_url="https://testserver")
     assert client.get("/static/img/scene-ia-m.jpg").status_code == 200
+
+
+def test_photos_de_la_page_d_accueil(site, cfg):
+    import io
+    from PIL import Image
+    visitor = TestClient(site, base_url="https://testserver")
+    assert "/static/img/scene-ia.jpg" in visitor.get("/").text
+    admin = TestClient(site, base_url="https://testserver")
+    admin.post("/login", data={"email": "admin", "password": "secret-test"})
+    assert "Photos de la page d&#39;accueil" in admin.get("/settings").text or "Photos de la page d'accueil" in admin.get("/settings").text
+    buf = io.BytesIO()
+    Image.new("RGB", (1600, 900), (200, 180, 160)).save(buf, "PNG")
+    assert visitor.put("/api/admin/scene/ia", content=buf.getvalue()).status_code in (401, 403)
+    assert admin.put("/api/admin/scene/ia", content=b"pas une image").status_code == 400
+    assert admin.put("/api/admin/scene/inconnu", content=buf.getvalue()).status_code == 400
+    r = admin.put("/api/admin/scene/ia", content=buf.getvalue())
+    assert r.status_code == 200 and r.json()["url"].startswith("/scene/ia-m.jpg")
+    assert "/scene/ia.jpg?v=" in visitor.get("/").text
+    phone = visitor.get("/scene/ia-m.jpg")
+    assert phone.status_code == 200 and Image.open(io.BytesIO(phone.content)).size[0] < 600  # recadré en vertical
+    assert visitor.get("/scene/ia.jpg").status_code == 200
+    assert admin.post("/api/admin/scene/ia/delete").status_code == 200
+    assert visitor.get("/scene/ia.jpg").status_code == 404 and "/static/img/scene-ia.jpg" in visitor.get("/").text

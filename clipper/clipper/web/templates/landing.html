@@ -6,13 +6,14 @@
    Sans JavaScript ou avec « réduire les animations », tout s'affiche à plat, lisible et complet. #}
 {% macro scene(name, cls="") -%}
 <picture class="cine-img {{ cls }}">
-  <source media="(max-width: 700px)" srcset="/static/img/scene-{{ name }}-m.jpg">
-  <img src="/static/img/scene-{{ name }}.jpg" alt="" width="1920" height="1080" decoding="async" {% if name != 'ouverture' %}loading="lazy"{% endif %}>
+  <source media="(max-width: 700px)" srcset="{{ scene_url(name, '-m') }}">
+  <img src="{{ scene_url(name) }}" alt="" width="1920" height="1080" decoding="async" {% if name != 'ouverture' %}loading="lazy"{% endif %}>
 </picture>
 {%- endmacro %}
 
 {% block hero %}
-<section class="cine-hero" aria-labelledby="t-hero">
+<section class="cine-hero" aria-labelledby="t-hero" data-hero>
+ <div class="cine-hero-stage">
   <div class="cine-hero-bg" aria-hidden="true">{{ scene("ouverture") }}</div>
   <div class="cine-hero-inner">
     {% if deleted %}<p class="cine-note" role="status">Votre compte a bien été supprimé. À bientôt !</p>{% endif %}
@@ -22,8 +23,7 @@
     <p class="cine-kicker">Studio de clips · Intelligence artificielle</p>
     <h1 id="t-hero" class="cine-title">
       <span class="ln"><span>Vos vidéos,</span></span>
-      <span class="ln"><span>taillées pour</span></span>
-      <span class="ln"><span>le <em>scroll</em>.</span></span>
+      <span class="ln"><span>taillées pour le <em>scroll</em>.</span></span>
     </h1>
     <p class="cine-sub">Importez une vidéo. L'IA repère les meilleurs moments et vous rend des clips verticaux, sous-titrés et titrés, prêts à publier.</p>
     <div class="cine-cta">
@@ -34,6 +34,7 @@
   </div>
   <p class="cine-side" aria-hidden="true">Vertical · Sous-titré · Titré</p>
   <a class="cine-scroll" href="#t-how"><span>Défiler</span></a>
+ </div>
 </section>
 {% endblock %}
 
@@ -54,16 +55,19 @@
     <h2 id="t-how" class="cine-over">Comment ça marche</h2>
     <ol class="cine-chapters">
       <li class="ch ch0">
+        <span class="ch-vword" aria-hidden="true">IMPORTER</span>
         <span class="ch-num">01</span>
         <h3>Importez</h3>
         <p>Une vidéo depuis les Photos de votre téléphone{% if links_ok %}, ou un lien YouTube, TikTok, Drive…{% else %}, ou un lien Google Drive ou Dropbox.{% endif %} Podcast, interview, face caméra.</p>
       </li>
       <li class="ch ch1">
+        <span class="ch-vword" aria-hidden="true">ÉCOUTER</span>
         <span class="ch-num">02</span>
         <h3>L'IA écoute</h3>
         <p>Clipper écoute tout, garde les passages qui accrochent et décide lui-même combien de clips valent la peine : de 5 à 15.</p>
       </li>
       <li class="ch ch2">
+        <span class="ch-vword" aria-hidden="true">PUBLIER</span>
         <span class="ch-num">03</span>
         <h3>Publiez</h3>
         <p>Touchez « Publier » : TikTok, YouTube ou Instagram s'ouvre avec le clip et son titre. C'est tout.</p>

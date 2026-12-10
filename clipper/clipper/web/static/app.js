@@ -215,6 +215,31 @@ const Clipper = (() => {
     });
   }
 
+
+  // Réglages → Photos de la page d'accueil.
+  document.querySelectorAll("[data-scene]").forEach((input) => (input.onchange = async () => {
+    const slot = input.dataset.scene, file = input.files[0];
+    if (!file) return;
+    const st = document.querySelector(`[data-scene-state="${slot}"]`);
+    st.textContent = "Envoi…";
+    const r = await fetch(`/api/admin/scene/${slot}`, { method: "PUT", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
+    const data = await r.json().catch(() => ({}));
+    input.value = "";
+    if (!r.ok) { st.textContent = "Photo refusée"; toast(data.detail || "Photo refusée", true); return; }
+    document.querySelector(`[data-scene-img="${slot}"]`).src = data.url;
+    st.textContent = "✓ Votre photo"; st.classList.add("ok");
+    document.querySelector(`[data-scene-reset="${slot}"]`).hidden = false;
+    toast("Photo enregistrée : elle est déjà sur la page d'accueil");
+  }));
+  document.querySelectorAll("[data-scene-reset]").forEach((b) => (b.onclick = async () => {
+    const slot = b.dataset.sceneReset;
+    const data = await safe(() => api(`/api/admin/scene/${slot}/delete`, {}), "Image fournie remise");
+    if (!data) return;
+    document.querySelector(`[data-scene-img="${slot}"]`).src = data.url;
+    const st = document.querySelector(`[data-scene-state="${slot}"]`);
+    st.textContent = "Image fournie par Clipper"; st.classList.remove("ok"); b.hidden = true;
+  }));
+
   // Avis client (galerie) et modération (Résultats).
   const reviewForm = document.getElementById("review-form");
   if (reviewForm) {

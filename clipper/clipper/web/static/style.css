@@ -1102,3 +1102,12 @@ html.cine-on .cine-scroll::after { animation: cine-drip 2.2s ease-in-out infinit
   .cine-scroll { display: none; }
   body.cine .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
+.cine-hero-stage { width: 100%; min-height: inherit; display: grid; align-items: end; }
+.ch-vword { display: none; }
+
+/* Réglages → Photos de la page d'accueil */
+.scene-slots { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 14px; }
+.scene-slots li { display: flex; gap: 14px; align-items: center; }
+.scene-slots img { width: 64px; height: 114px; object-fit: cover; border-radius: 10px; flex: none; background: var(--soft); }
+.scene-slots strong { display: block; }
+.scene-slots .row-actions { margin-top: 8px; }
