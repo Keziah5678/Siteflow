@@ -734,3 +734,30 @@ main h1, main h2, main h3, .thread-head strong, .device-list strong { overflow-w
 .invite-card { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .invite-card p { margin: 0; flex: 1 1 260px; }
 .kpi small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+/* Concours de la semaine */
+.podium { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.podium li { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 20px 14px; }
+.podium li strong { font-size: 20px; }
+.podium-medal { font-size: 40px; line-height: 1; }
+.podium-1 { border: 2px solid #ffc23d; box-shadow: 0 12px 30px rgba(255,194,61,.25); }
+.rank-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.rank-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--soft); }
+.rank-pos { font-size: 22px; font-weight: 800; text-align: center; }
+.rank-name { min-width: 0; }
+.rank-name strong, .rank-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-name small { color: var(--muted); }
+.rank-score { font-weight: 700; white-space: nowrap; }
+.entry-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.entry-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.entry-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.entry-list small { display: block; color: var(--muted); }
+.prize-row { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 10px; display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; }
+.prize-row legend { font-weight: 700; padding: 0 4px; }
+.prize-row input[type=text] { grid-column: 1 / -1; }
+.admin-box { border: 2px dashed var(--violet-2); }
+.center { text-align: center; }
+.card input[type=url] { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; min-height: 48px; border: 1.5px solid var(--line); border-radius: var(--radius-sm); }
+.contest-teaser { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 20px; color: inherit; text-decoration: none; }
+.contest-teaser small { display: block; color: var(--muted); margin-top: 4px; }
+.contest-teaser .pill { vertical-align: middle; }

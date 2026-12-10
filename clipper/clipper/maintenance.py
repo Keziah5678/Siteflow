@@ -168,6 +168,15 @@ def tick(cfg: Config, db: DB) -> None:
     except Exception as exc:  # noqa: BLE001
         log.error("Commissions des ambassadeurs : %s", exc)
     try:
+        from . import contest
+
+        if contest.reader_ready(cfg):
+            contest.close_due(cfg, db)  # le lundi : classement de la semaine passée figé
+            if contest.stale(db, hours=3):
+                contest.refresh(cfg, db)  # vues du classement en direct
+    except Exception as exc:  # noqa: BLE001
+        log.error("Concours de la semaine : %s", exc)
+    try:
         check_cookies(cfg, db)
     except Exception as exc:  # noqa: BLE001
         log.error("Vérification des cookies YouTube : %s", exc)

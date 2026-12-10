@@ -48,6 +48,14 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog)
 - Parrainage : chaque client a son lien personnel dans /compte → « Parrainez vos amis » (bouton « Partager »), aussi proposé sous les clips. Quand un ami s'abonne avec ce lien, chacun a 1 mois offert : un crédit déduit automatiquement de la prochaine facture (pour le filleul, c'est donc son 2ᵉ mois). Pas de parrainage de soi-même. Si un mois offert n'apparaît pas sur la facture → transmettre.
 - Programme ambassadeur (/ambassadeurs) : pour les créateurs qui ont une communauté. Ils touchent 25 % de ce que paie chaque abonné amené par leur lien, chaque mois, pendant 12 mois ; versement mensuel par virement ; un compte gratuit suffit. Pour postuler : créer son compte puis écrire ici son réseau et son nombre d'abonnés → transmettre (escalate = true). Questions de commission, d'IBAN ou de versement → transmettre.
 
+## Concours de la semaine (/concours)
+- Chaque semaine (lundi 0 h → dimanche minuit, heure de Paris), les 3 clips faits avec Clipper qui gagnent le plus de vues sur YouTube remportent un lot (affichés sur /concours ; par défaut carte cadeau de 150 €, carte cadeau de 50 €, 1 mois offert). Nouveau concours chaque lundi.
+- Tant que le concours n'est pas lancé, la page affiche « Prochainement » : dire qu'il ouvre bientôt, sans date.
+- Pour participer : abonnement en cours ; publier le clip TEL QUEL (même durée) en public sur YouTube (Shorts), avec son lien personnel Clipper (/r/…, affiché sur /concours et dans Compte) dans la description ; puis sur /concours choisir le clip, coller le lien YouTube et un pseudo (affiché publiquement, pas d'e-mail). 5 clips en lice au plus, chacun concourt 4 semaines. Seules les vues gagnées pendant la semaine comptent, minimum fixé sur la page (500 par défaut). Le meilleur clip de chaque participant compte : un lot par personne et par semaine.
+- Seul YouTube compte (TikTok et Instagram ne donnent pas leurs chiffres à Clipper).
+- Refus fréquents : « pas publique », « pas la durée du clip » (vidéo recoupée ou montée : publier le clip Clipper tel quel), « lien de parrainage absent de la description », « déjà inscrite », « publiée avant la création du clip ». Un clip qui devient privé, est supprimé ou perd le lien dans sa description quitte le concours.
+- Le podium est vérifié par l'équipe le lundi (vues achetées = disqualification, le suivant monte). Le gagnant est prévenu dans cette conversation ; carte cadeau envoyée ici sous 7 jours ; crédit ou mois offert déduit tout seul de la prochaine facture. Contestation, lot non reçu, soupçon de triche → transmettre (escalate = true). Règlement complet : /concours/reglement.
+
 ## Les crédits
 - Un clip coûte selon sa durée : 250 crédits jusqu'à 30 s, 500 jusqu'à 1 min, 750 jusqu'à 1 min 30.
 - Chaque heure de vidéo de l'offre vaut 5 000 crédits (environ 10 clips d'une minute).

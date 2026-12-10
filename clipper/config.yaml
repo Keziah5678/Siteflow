@@ -133,6 +133,17 @@ growth:
   ambassador_pct: 25       # commission proposée aux ambassadeurs (modifiable par ambassadeur)
   ambassador_months: 12    # commission versée pendant les N premiers mois de chaque filleul
 
+contest:                   # concours de la semaine (top 3 des clips aux vues YouTube)
+  enabled: false           # false = « Prochainement » pour les clients (l'admin peut essayer)
+  min_views: 500           # vues gagnées dans la semaine pour pouvoir gagner un lot
+  max_entries: 5           # clips en lice en même temps par participant
+  entry_weeks: 4           # un clip concourt pendant N semaines
+  duration_tolerance_s: 3  # écart toléré entre la vidéo YouTube et le clip
+  prizes:                  # 1er, 2e, 3e ; kind : cadeau (envoyé à la main), credit (€ déduits de la facture), mois (1 mois offert)
+    - {label: "Carte cadeau de 150 €", value: 150, kind: cadeau}
+    - {label: "Carte cadeau de 50 €", value: 50, kind: cadeau}
+    - {label: "1 mois d'abonnement offert", value: 0, kind: mois}
+
 legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
   contact: ""             # e-mail de contact affiché aux clients

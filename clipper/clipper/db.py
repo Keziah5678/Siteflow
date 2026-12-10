@@ -71,6 +71,7 @@ USER_COLUMNS = {
     "activated_at": "TEXT",                      # premier abonnement actif (UTC)
     "referral_rewarded": "INTEGER NOT NULL DEFAULT 0",  # 1 = mois offerts du parrainage déjà donnés
     "affiliate_pct": "REAL NOT NULL DEFAULT 0",  # ambassadeur : commission en % (0 = non)
+    "contest_alias": "TEXT",                     # pseudo public du concours de la semaine
 }
 
 SCHEMA = """
@@ -132,6 +133,48 @@ CREATE TABLE IF NOT EXISTS payouts (           -- commissions versées aux ambas
     ambassador_id INTEGER NOT NULL,
     amount_eur    REAL NOT NULL,
     created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS contest_entries (   -- concours : clips inscrits (vidéo YouTube publique)
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id          INTEGER NOT NULL,
+    clip_id          INTEGER NOT NULL,
+    yt_video         TEXT NOT NULL,            -- identifiant de la vidéo YouTube
+    url              TEXT NOT NULL,
+    created_at       TEXT NOT NULL,
+    week             TEXT NOT NULL,            -- semaine en cours de comptage (AAAA-Wnn)
+    week_start_views INTEGER NOT NULL DEFAULT 0, -- vues au début de cette semaine (ou à l'inscription)
+    views            INTEGER NOT NULL DEFAULT 0,
+    likes            INTEGER NOT NULL DEFAULT 0,
+    checked_at       TEXT,
+    status           TEXT NOT NULL DEFAULT 'ok', -- ok | retire | retire_user | termine
+    reason           TEXT
+);
+CREATE INDEX IF NOT EXISTS contest_entries_week ON contest_entries(status, week);
+
+CREATE TABLE IF NOT EXISTS contest_weeks (     -- semaines de concours clôturées
+    week       TEXT PRIMARY KEY,
+    closed_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS contest_results (   -- classement figé d'une semaine (6 premiers)
+    week        TEXT NOT NULL,
+    pos         INTEGER NOT NULL,
+    user_id     INTEGER NOT NULL,
+    entry_id    INTEGER NOT NULL,
+    alias       TEXT,
+    title       TEXT,
+    url         TEXT,
+    score       INTEGER NOT NULL,              -- vues gagnées pendant la semaine
+    flag        TEXT,                          -- alerte anti-triche pour l'administrateur
+    status      TEXT NOT NULL,                 -- a_verifier | valide | envoye | disqualifie
+    reason      TEXT,
+    prize_label TEXT,
+    prize_value REAL,
+    prize_kind  TEXT,
+    created_at  TEXT NOT NULL,
+    decided_at  TEXT,
+    PRIMARY KEY (week, pos)
 );
 
 CREATE TABLE IF NOT EXISTS devices (

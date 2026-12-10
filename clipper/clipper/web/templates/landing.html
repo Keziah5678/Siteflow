@@ -56,6 +56,15 @@
   </ul>
 </section>
 
+{% set ci = contest_info() %}
+<section class="section" aria-labelledby="t-contest">
+  <a class="card contest-teaser" href="/concours">
+    <span class="podium-medal" aria-hidden="true">🏆</span>
+    <span><strong id="t-contest">Concours de la semaine{% if not ci.open %} · <span class="pill">Prochainement</span>{% endif %}</strong>
+      <small>Chaque semaine, les 3 clips Clipper qui font le plus de vues gagnent un lot : jusqu'à « {{ ci.top }} ».</small></span>
+  </a>
+</section>
+
 <section class="section" id="tarifs" aria-labelledby="t-price">
   <h2 id="t-price" class="center-title">Des formules simples, sans engagement</h2>
   <div class="billing-toggle" role="group" aria-label="Période de facturation">

@@ -24,11 +24,11 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, assistant, automation, billing, business, cut, devices, growth, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
+from .. import (accounts, assistant, automation, billing, business, contest, cut, devices, growth, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from ..bounds import fmt_duration
-from ..config import Config
+from ..config import Config, ConfigError
 from ..db import DB, now
 from ..log import get_logger
 from . import auth
@@ -367,6 +367,115 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, str(exc) or "Montant invalide")
         return {"ok": True}
 
+    # --- Concours de la semaine ---------------------------------------------------------
+    def contest_ctx(request: Request) -> dict:
+        d = db()
+        user = request.state.user
+        admin = bool(user and user["is_admin"])
+        week, _, end = contest.week_of()
+        open_ = contest.enabled(cfg)
+        ctx = {"nav": "", "open": open_, "admin": admin, "prizes": contest.prizes(cfg), "kinds": contest.KINDS,
+               "week_label": contest.week_label(week), "ends_at": end.isoformat(),
+               "min_views": contest.min_views(cfg), "max_entries": int(cfg.get("contest.max_entries", 5)),
+               "entry_weeks": int(cfg.get("contest.entry_weeks", 4)),
+               "ranking": contest.ranking(d, week, include_admin=admin and not open_) if (open_ or admin) else [],
+               "winners": contest.winners(cfg, d), "part": None}
+        if user is not None and (open_ or admin):
+            taken = {r[0] for r in d.conn.execute(
+                "SELECT clip_id FROM contest_entries WHERE user_id=? AND status='ok'", (user["id"],))}
+            owner = "v.user_id IS NULL" if admin else "v.user_id = ?"
+            clips = d.conn.execute(
+                "SELECT c.id, c.title, c.topic, c.start, c.end FROM clips c JOIN videos v ON v.id = c.video_id"
+                f" WHERE {owner} AND c.status NOT IN ('hors_duree', 'rejete') AND c.clip_path IS NOT NULL"
+                " ORDER BY c.id DESC LIMIT 60", () if admin else (user["id"],)).fetchall()
+            ctx["part"] = {
+                "active": accounts.is_active(user), "alias": user["contest_alias"] or "",
+                "ref_link": f"{public_base(request)}/r/{growth.ref_code(d, user)}",
+                "entries": contest.my_entries(d, user["id"]),
+                "clips": [{"id": c["id"], "title": c["title"] or c["topic"],
+                           "length": int(round(c["end"] - c["start"]))} for c in clips if c["id"] not in taken],
+            }
+        if admin:
+            ctx["reader_ready"] = contest.reader_ready(cfg)
+            ctx["weeks"] = [{"week": w, "label": contest.week_label(w), "rows": contest.podium(cfg, d, w)}
+                            for w in contest.weeks_closed(d, 4)]
+        return ctx
+
+    @app.get("/concours", response_class=HTMLResponse)
+    def contest_page(request: Request):
+        return templates.TemplateResponse(request, "concours.html", contest_ctx(request))
+
+    @app.get("/concours/reglement", response_class=HTMLResponse)
+    def contest_rules(request: Request):
+        return templates.TemplateResponse(request, "concours_reglement.html", {
+            "nav": "", "prizes": contest.prizes(cfg), "kinds": contest.KINDS, "min_views": contest.min_views(cfg),
+            "max_entries": int(cfg.get("contest.max_entries", 5)), "entry_weeks": int(cfg.get("contest.entry_weeks", 4)),
+            "tolerance": int(cfg.get("contest.duration_tolerance_s", 3)), "legal": cfg.get("legal", {}) or {}})
+
+    @app.post("/api/contest/enter")
+    async def api_contest_enter(request: Request):
+        user = request.state.user
+        body = await request.json()
+        d = db()
+        try:
+            clip = get_clip(d, int(body.get("clip_id")), request)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Choisissez un clip")
+        try:
+            contest.enter(cfg, d, user, clip, str(body.get("url", "")), str(body.get("alias", "")))
+        except contest.ContestError as exc:
+            raise HTTPException(400, str(exc))
+        except ConfigError:
+            raise HTTPException(503, "Les inscriptions au concours sont momentanément fermées : réessayez plus tard")
+        return {"ok": True}
+
+    @app.post("/api/contest/withdraw/{entry_id}")
+    def api_contest_withdraw(request: Request, entry_id: int):
+        try:
+            contest.withdraw(db(), request.state.user["id"], entry_id)
+        except contest.ContestError as exc:
+            raise HTTPException(404, str(exc))
+        return {"ok": True}
+
+    @app.post("/api/admin/contest/settings")
+    async def api_admin_contest_settings(request: Request):
+        need_admin(request)
+        try:
+            contest.save_settings(cfg, await request.json())
+        except contest.ContestError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True, "enabled": contest.enabled(cfg)}
+
+    @app.post("/api/admin/contest/decision")
+    async def api_admin_contest_decision(request: Request):
+        need_admin(request)
+        body = await request.json()
+        week, action = str(body.get("week", "")), body.get("action")
+        try:
+            pos = int(body.get("pos"))
+            if action == "valider":
+                return contest.validate(cfg, db(), week, pos)
+            if action == "disqualifier":
+                contest.disqualify(cfg, db(), week, pos, str(body.get("reason", "")))
+            elif action == "envoye":
+                contest.mark_sent(cfg, db(), week, pos)
+            else:
+                raise HTTPException(400, "Action inconnue")
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(400, str(exc) or "Demande invalide")
+        except billing.BillingError as exc:
+            raise HTTPException(502, f"Stripe a refusé le crédit : {exc}")
+        return {"ok": True}
+
+    @app.post("/api/admin/contest/refresh")
+    def api_admin_contest_refresh(request: Request):
+        need_admin(request)
+        try:
+            n = contest.refresh(cfg, db())
+        except (contest.ContestError, ConfigError) as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True, "count": n}
+
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots(request: Request):
         return (f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /settings\nDisallow: /messages\n"
@@ -376,7 +485,7 @@ def create_app(cfg: Config) -> FastAPI:
     def sitemap(request: Request):
         base = public_base(request)
         urls = "".join(f"<url><loc>{base}{p}</loc></url>" for p in
-                       ("/", "/pro", "/ambassadeurs", "/telecharger", "/cgv", "/confidentialite", "/aide/recuperer-video"))
+                       ("/", "/pro", "/ambassadeurs", "/concours", "/concours/reglement", "/telecharger", "/cgv", "/confidentialite", "/aide/recuperer-video"))
         return Response('<?xml version="1.0" encoding="UTF-8"?>'
                         f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
                         media_type="application/xml")
@@ -438,7 +547,12 @@ def create_app(cfg: Config) -> FastAPI:
         return {"percent": int(growth.founder_percent(cfg)), "left": growth.founder_seats_left(cfg, d),
                 "seats": int(cfg.get("growth.founder_seats", 0) or 0)}
 
-    templates.env.globals.update(founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p))
+    def contest_info() -> dict:
+        lots = contest.prizes(cfg)
+        return {"open": contest.enabled(cfg), "top": lots[0]["label"] if lots else ""}
+
+    templates.env.globals.update(founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p),
+                                 contest_info=contest_info)
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
@@ -753,7 +867,7 @@ def create_app(cfg: Config) -> FastAPI:
         return clip_dict(d.clip(clip_id))
 
     # --- Réglages : clés et connexion YouTube (écrits dans .env, jamais affichés) ---
-    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY"]
+    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "YOUTUBE_API_KEY"]
 
     def public_base(request: Request) -> str:
         """Adresse publique du site (derrière le proxy de l'hébergeur, la requête arrive en http)."""

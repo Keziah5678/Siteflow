@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Concours Clipper · {{ prizes[0].label if prizes else 'des lots' }} chaque semaine{% endblock %}
+{% set places = ['1er', '2e', '3e'] %}
+{% set medals = ['🥇', '🥈', '🥉'] %}
+{% block hero %}
+<div class="hero landing-hero">
+  {% if not open %}<p class="founder-note"><strong>Prochainement</strong> · le concours ouvre bientôt</p>{% endif %}
+  <h1>Le concours de la semaine.<br><span class="grad-text">Vos clips peuvent vous rapporter.</span></h1>
+  <p class="hero-sub">Chaque semaine, les 3 clips faits avec Clipper qui gagnent le plus de vues sur YouTube remportent un lot. Nouveau concours tous les lundis.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if admin %}
+<section class="card section-card admin-box" aria-labelledby="t-admin" id="gestion">
+  <h2 id="t-admin">Gestion du concours</h2>
+  <p>État : {% if open %}<span class="pill pill-ok">Ouvert aux clients</span>{% else %}<span class="pill">Prochainement</span> les clients voient « Prochainement » ; vous pouvez tout essayer ici.{% endif %}</p>
+  <button class="btn {{ '' if open else 'gold' }}" type="button" id="contest-switch" data-on="{{ 1 if open else 0 }}">{{ 'Remettre en « Prochainement »' if open else 'Lancer le concours' }}</button>
+  {% if not reader_ready %}
+  <div class="soon-banner">
+    <p><strong>Pour lire les vues YouTube</strong>, connectez la chaîne YouTube dans <a href="/settings">Réglages</a>, ou collez une clé d'API YouTube (gratuite : Google Cloud → API YouTube Data v3 → Identifiants → Créer une clé API).</p>
+    <form class="copy-row" id="yt-key-form"><input name="key" type="password" placeholder="Clé d'API YouTube" autocomplete="off" aria-label="Clé d'API YouTube" required><button class="btn primary" type="submit">Enregistrer</button></form>
+  </div>
+  {% else %}
+  <button class="btn small" type="button" id="contest-refresh">Relever les vues maintenant</button>
+  {% endif %}
+
+  <form class="stack" id="contest-settings">
+    <h3 class="chart-title">Lots de chaque semaine (0 à 150 €)</h3>
+    {% for p in prizes %}
+    <fieldset class="prize-row">
+      <legend>{{ medals[loop.index0] }} {{ places[loop.index0] }}</legend>
+      <input name="label{{ loop.index0 }}" type="text" value="{{ p.label }}" aria-label="Lot du {{ places[loop.index0] }}" required maxlength="80">
+      <input name="value{{ loop.index0 }}" type="number" min="0" max="150" step="1" value="{{ p.value|int }}" aria-label="Valeur en euros">
+      <select name="kind{{ loop.index0 }}" aria-label="Type de lot">{% for k, v in kinds.items() %}<option value="{{ k }}" {% if k == p.kind %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    </fieldset>
+    {% endfor %}
+    <label class="field-label" for="min-views">Vues minimum dans la semaine pour gagner</label>
+    <input id="min-views" name="min_views" type="number" min="0" step="100" value="{{ min_views }}">
+    <p class="hint small">Carte cadeau : vous l'envoyez vous-même (le gagnant est prévenu dans sa conversation avec l'assistant, vous lui répondez avec le code depuis Messages). Crédit Clipper et mois offert : déduits automatiquement de sa prochaine facture à la validation (valeur 0 = prix de son abonnement).</p>
+    <button class="btn primary" type="submit">Enregistrer les lots</button>
+  </form>
+
+  <h3 class="chart-title" id="podium">Podiums à vérifier</h3>
+  {% for w in weeks %}
+  <h4>Semaine {{ w.label }}</h4>
+  {% if w.rows %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">Place</th><th scope="col">Participant</th><th scope="col">Vues</th><th scope="col">Lot</th><th scope="col">Décision</th></tr></thead>
+    <tbody>{% for r in w.rows %}
+      <tr><td>{{ medals[r.place - 1] if r.place else '—' }}</td>
+        <td>{{ r.alias }}<br><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>{% if r.flag %}<br><span class="pill pill-attente_fichier">⚠️ {{ r.flag }}</span>{% endif %}</td>
+        <td>{{ r.score }}</td><td>{{ r.prize.label if r.prize else '' }}</td>
+        <td>{% if r.status == 'a_verifier' and r.place %}
+            <button class="btn small primary" type="button" data-contest="valider" data-week="{{ w.week }}" data-pos="{{ r.pos }}">Valider</button>
+            <button class="btn small" type="button" data-contest="disqualifier" data-week="{{ w.week }}" data-pos="{{ r.pos }}">Disqualifier</button>
+          {% elif r.status == 'valide' %}Validé · <button class="btn small" type="button" data-contest="envoye" data-week="{{ w.week }}" data-pos="{{ r.pos }}">Marquer envoyé</button>
+          {% elif r.status == 'envoye' %}<span class="pill pill-ok">Lot remis</span>
+          {% elif r.status == 'disqualifie' %}<span class="pill">Disqualifié</span>
+          {% else %}En réserve{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<p class="hint">Aucun clip n'a atteint {{ min_views }} vues : pas de gagnant.</p>{% endif %}
+  {% else %}
+  <p class="hint">Le premier podium apparaîtra ici le lundi qui suit le lancement. Vous recevez une notification, puis vous validez chaque gagnant (le suivant monte si vous en disqualifiez un).</p>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="t-prizes">
+  <h2 id="t-prizes" class="center-title">Les lots de la semaine</h2>
+  <ol class="podium">
+    {% for p in prizes %}
+    <li class="card podium-{{ loop.index }}"><span class="podium-medal" aria-hidden="true">{{ medals[loop.index0] }}</span><strong>{{ places[loop.index0] }}</strong><span>{{ p.label }}</span></li>
+    {% endfor %}
+  </ol>
+  <p class="hint center">Remis en jeu chaque lundi. Pour gagner, un clip doit faire au moins {{ min_views }} vues dans la semaine.</p>
+</section>
+
+<section class="section" aria-labelledby="t-how">
+  <h2 id="t-how" class="center-title">Comment participer</h2>
+  <ol class="steps card section-card">
+    <li><span><strong>Créez vos clips</strong> avec Clipper (abonnement en cours).</span></li>
+    <li><span><strong>Publiez un clip tel quel sur YouTube</strong> (Shorts), en public, avec votre <strong>lien personnel Clipper</strong> dans la description.</span></li>
+    <li><span><strong>Inscrivez-le ici</strong> : choisissez le clip, collez le lien YouTube et votre pseudo. Jusqu'à {{ max_entries }} clips en même temps, chacun concourt {{ entry_weeks }} semaines.</span></li>
+    <li><span>Ce sont les <strong>vues gagnées du lundi au dimanche</strong> qui comptent. Le podium est vérifié par l'équipe puis annoncé le lundi.</span></li>
+  </ol>
+</section>
+
+{% if open or admin %}
+<section class="card section-card" aria-labelledby="t-rank" id="classement">
+  <h2 id="t-rank">Classement en direct</h2>
+  <p class="hint">Semaine {{ week_label }} · se termine dimanche à minuit. Vues relevées toutes les 3 heures.</p>
+  {% if ranking %}
+  <ol class="rank-list">
+    {% for r in ranking %}<li><span class="rank-pos">{{ medals[r.rank - 1] if r.rank <= 3 else r.rank }}</span><span class="rank-name"><strong>{{ r.alias }}</strong><small>{{ r.title }}</small></span><span class="rank-score">{{ r.score }} vue{{ 's' if r.score > 1 }}</span></li>{% endfor %}
+  </ol>
+  {% else %}<p>Aucun clip inscrit cette semaine : soyez le premier !</p>{% endif %}
+</section>
+
+{% if part %}
+<section class="card section-card" aria-labelledby="t-enter" id="participer">
+  <h2 id="t-enter">Inscrire un clip</h2>
+  {% if not part.active %}
+  <p>Le concours est réservé aux abonnés. <a href="/compte">Réactivez votre abonnement</a> pour participer.</p>
+  {% else %}
+  <label class="field-label" for="my-ref">Votre lien à mettre dans la description YouTube</label>
+  <div class="copy-row"><input id="my-ref" type="text" value="{{ part.ref_link }}" readonly>
+    <button class="btn" type="button" data-share-link="{{ part.ref_link }}" data-share-text="Clips créés avec Clipper 👉">Copier</button></div>
+  {% if part.clips %}
+  <form class="stack" id="contest-form">
+    <label class="field-label" for="c-clip">Le clip</label>
+    <select id="c-clip" name="clip" required>{% for c in part.clips %}<option value="{{ c.id }}">{{ c.title }} ({{ c.length // 60 }} min {{ '%02d'|format(c.length % 60) }})</option>{% endfor %}</select>
+    <label class="field-label" for="c-url">Lien YouTube du clip publié</label>
+    <input id="c-url" name="url" type="url" inputmode="url" placeholder="https://youtube.com/shorts/…" required autocapitalize="none">
+    <label class="field-label" for="c-alias">Votre pseudo (affiché dans le classement)</label>
+    <input id="c-alias" name="alias" type="text" value="{{ part.alias }}" maxlength="24" required>
+    <button class="btn gold" type="submit">Inscrire ce clip</button>
+  </form>
+  {% else %}<p>Aucun clip disponible : <a href="/">importez une vidéo</a> pour créer vos clips.</p>{% endif %}
+  {% endif %}
+  {% if part.entries %}
+  <h3 class="chart-title">Mes clips inscrits</h3>
+  <ul class="entry-list">
+    {% for e in part.entries %}<li><span><a href="{{ e.url }}" target="_blank" rel="noopener">{{ e.title }}</a>
+      <small>{% if e.status == 'ok' %}{{ e.score }} vue{{ 's' if e.score > 1 }} cette semaine{% elif e.status == 'termine' %}Période de concours terminée{% else %}Retiré : {{ e.reason }}{% endif %}</small></span>
+      {% if e.status == 'ok' %}<button class="btn small" type="button" data-withdraw="{{ e.id }}">Retirer</button>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% elif open %}
+<section class="card section-card center">
+  <p><strong>Pour participer, il faut un abonnement Clipper.</strong></p>
+  <div class="cta-row"><a class="btn gold" href="/inscription">Commencer</a><a class="btn" href="/login">Se connecter</a></div>
+</section>
+{% endif %}
+{% endif %}
+
+{% if winners %}
+<section class="card section-card" aria-labelledby="t-win">
+  <h2 id="t-win">Les derniers gagnants</h2>
+  {% for w in winners %}<h3 class="chart-title">Semaine {{ w.label }}</h3>
+  <ol class="rank-list">{% for r in w.rows %}<li><span class="rank-pos">{{ medals[r.place - 1] }}</span><span class="rank-name"><strong>{{ r.alias }}</strong><small>{{ r.prize }}</small></span><span class="rank-score">{{ r.score }} vues</span></li>{% endfor %}</ol>
+  {% endfor %}
+</section>
+{% endif %}
+
+<p class="center"><a href="/concours/reglement">Lire le règlement du concours</a></p>
+{% endblock %}

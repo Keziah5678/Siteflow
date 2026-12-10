@@ -201,6 +201,59 @@ const Clipper = (() => {
         setTimeout(() => location.reload(), 900);
     }));
 
+  // Concours de la semaine : inscription d'un clip, retrait, et gestion par l'administrateur.
+  const contestForm = document.getElementById("contest-form");
+  if (contestForm) contestForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = contestForm.querySelector("button[type=submit]");
+    btn.disabled = true;
+    const ok = await safe(() => api("/api/contest/enter", {
+      clip_id: contestForm.clip.value, url: contestForm.url.value, alias: contestForm.alias.value }), "Clip inscrit au concours 🏆");
+    btn.disabled = false;
+    if (ok) setTimeout(() => location.reload(), 900);
+  };
+  document.querySelectorAll("[data-withdraw]").forEach((b) =>
+    (b.onclick = async () => {
+      if (!confirm("Retirer ce clip du concours ?")) return;
+      if (await safe(() => api(`/api/contest/withdraw/${b.dataset.withdraw}`, {}), "Clip retiré")) location.reload();
+    }));
+  document.querySelectorAll("[data-contest]").forEach((b) =>
+    (b.onclick = async () => {
+      const action = b.dataset.contest, body = { week: b.dataset.week, pos: b.dataset.pos, action };
+      if (action === "disqualifier") {
+        const reason = prompt("Raison de la disqualification (vue par vous seul) :", "Vues artificielles");
+        if (reason === null) return;
+        body.reason = reason;
+      } else if (action === "valider" && !confirm("Valider ce gagnant ? Il est prévenu tout de suite et un crédit Clipper est versé automatiquement.")) return;
+      if (await safe(() => api("/api/admin/contest/decision", body), "C'est noté")) setTimeout(() => location.reload(), 700);
+    }));
+  const contestSettings = document.getElementById("contest-settings");
+  if (contestSettings) contestSettings.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = contestSettings, prizes = [0, 1, 2].map((i) => ({
+      label: f[`label${i}`].value, value: f[`value${i}`].value, kind: f[`kind${i}`].value }));
+    if (await safe(() => api("/api/admin/contest/settings", { prizes, min_views: f.min_views.value }), "Réglages enregistrés"))
+      setTimeout(() => location.reload(), 700);
+  };
+  const contestSwitch = document.getElementById("contest-switch");
+  if (contestSwitch) contestSwitch.onclick = async () => {
+    const on = contestSwitch.dataset.on !== "1";
+    if (!confirm(on ? "Lancer le concours ? Les clients pourront s'inscrire tout de suite." : "Remettre le concours en « Prochainement » ?")) return;
+    if (await safe(() => api("/api/admin/contest/settings", { enabled: on }), on ? "Concours lancé 🏆" : "Concours en pause"))
+      setTimeout(() => location.reload(), 700);
+  };
+  const contestRefresh = document.getElementById("contest-refresh");
+  if (contestRefresh) contestRefresh.onclick = async () => {
+    const out = await safe(() => api("/api/admin/contest/refresh", {}));
+    if (out) { toast(`Vues relevées pour ${out.count} clip(s)`); setTimeout(() => location.reload(), 900); }
+  };
+  const ytKey = document.getElementById("yt-key-form");
+  if (ytKey) ytKey.onsubmit = async (e) => {
+    e.preventDefault();
+    if (await safe(() => api("/api/settings/key", { name: "YOUTUBE_API_KEY", value: ytKey.key.value }), "Clé enregistrée"))
+      setTimeout(() => location.reload(), 700);
+  };
+
   let polling = false, wasBusy = false, lastStatuses = null;
   async function poll() {
     if (polling) return;

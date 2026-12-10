@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Règlement du concours · Clipper{% endblock %}
+{% set places = ['1er', '2e', '3e'] %}
+{% block hero %}
+<div class="hero hero-compact"><h1>Règlement du concours de la semaine</h1></div>
+{% endblock %}
+{% block content %}
+<article class="card section-card legal">
+  <h2>1. Organisateur</h2>
+  <p>Le concours est organisé par {{ legal.editor or 'Clipper' }}{% if legal.contact %} (contact : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>){% endif %}, éditeur de Clipper. Il récompense chaque semaine les clips créés avec Clipper qui ont gagné le plus de vues sur YouTube. C'est un concours fondé sur les performances des clips : il n'y a pas de tirage au sort.</p>
+  <h2>2. Qui peut participer</h2>
+  <p>Toute personne majeure titulaire d'un abonnement Clipper en cours, au moment de l'inscription et à la clôture de la semaine. L'éditeur de Clipper et son équipe ne peuvent pas gagner. Un seul compte par personne : un participant ne peut gagner qu'un lot par semaine (son meilleur clip compte).</p>
+  <h2>3. Comment participer</h2>
+  <p>Le clip doit avoir été créé avec Clipper sur le compte du participant, puis publié tel quel (même durée, à {{ tolerance }} secondes près), en public, sur une chaîne YouTube dont le participant a le contrôle, après la création du clip. La description de la vidéo doit contenir le lien personnel Clipper du participant (affiché sur la page du concours). Le participant inscrit le clip sur la page Concours avec le lien de la vidéo et un pseudo, qui sera affiché publiquement. {{ max_entries }} clips au plus peuvent être inscrits en même temps ; chacun concourt pendant {{ entry_weeks }} semaines. Le participant garantit détenir les droits sur le contenu publié.</p>
+  <h2>4. Classement</h2>
+  <p>Une semaine va du lundi 0 h au dimanche 24 h (heure de Paris). Le score d'un clip est le nombre de vues YouTube qu'il a gagnées pendant la semaine, d'après les chiffres publics de YouTube relevés par Clipper (au moment de l'inscription pour un clip inscrit en cours de semaine). Un clip doit gagner au moins {{ min_views }} vues dans la semaine pour être récompensé. En cas d'égalité, le clip inscrit le premier passe devant.</p>
+  <h2>5. Lots</h2>
+  <ul>{% for p in prizes %}<li>{{ places[loop.index0] }} : {{ p.label }}</li>{% endfor %}</ul>
+  <p>Les lots sont remis en jeu chaque semaine. Un crédit Clipper ou un mois offert est déduit des prochaines factures de l'abonnement et n'est pas convertible en argent. Une carte cadeau est envoyée par message dans l'espace d'aide du gagnant dans les 7 jours suivant la validation. Les lots ne sont ni échangeables ni remboursables ; si un lot devient indisponible, il est remplacé par un lot de valeur équivalente.</p>
+  <h2>6. Vérification et fraude</h2>
+  <p>Chaque podium est vérifié par l'équipe avant l'attribution des lots. Est disqualifié, sans lot, tout participant qui : achète ou génère des vues artificielles (robots, services de vues, échanges de vues), publie un contenu qui ne lui appartient pas, retire la vidéo, la passe en privé ou en retire son lien avant la clôture, ou contourne ce règlement (plusieurs comptes, etc.). Le clip suivant prend alors sa place. La décision de l'équipe est motivée sur demande auprès de l'assistant.</p>
+  <h2>7. Données personnelles</h2>
+  <p>Seul le pseudo choisi et le score sont affichés publiquement. Les données du concours (lien de la vidéo, vues relevées) servent uniquement au classement et à la remise des lots, conformément à la <a href="/confidentialite">politique de confidentialité</a>.</p>
+  <h2>8. Modification et arrêt</h2>
+  <p>Les lots et ce règlement peuvent évoluer d'une semaine à l'autre ; la version en vigueur au début d'une semaine s'applique à cette semaine. Le concours peut être suspendu ou arrêté à tout moment ; les lots d'une semaine déjà terminée restent dus. Ce concours n'est ni organisé ni parrainé par YouTube ou Google.</p>
+</article>
+{% endblock %}

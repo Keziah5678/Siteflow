@@ -16,7 +16,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:url" content="{{ site }}{{ request.url.path }}">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="/static/style.css?v=21">
+  <link rel="stylesheet" href="/static/style.css?v=22">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="manifest" href="/static/manifest.webmanifest">
@@ -70,11 +70,11 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    <a href="/telecharger">📲 Télécharger l'appli</a> · <a href="/cgv">Conditions générales</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/assistant">Aide et contact</a> · <a href="/ambassadeurs">Devenir ambassadeur</a>
+    <a href="/telecharger">📲 Télécharger l'appli</a> · <a href="/cgv">Conditions générales</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/assistant">Aide et contact</a> · <a href="/concours">🏆 Concours</a> · <a href="/ambassadeurs">Devenir ambassadeur</a>
     {% if request.state.user %} · <a href="/logout">Se déconnecter</a>{% endif %}
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/static/app.js?v=11"></script>
+  <script src="/static/app.js?v=12"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
   {% block scripts %}{% endblock %}
 </body>

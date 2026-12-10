@@ -63,6 +63,13 @@
   <button class="btn" type="button" data-share-link="{{ invite_link }}" data-share-text="Je crée mes clips TikTok, Shorts et Reels avec Clipper : l'IA trouve les meilleurs moments de mes vidéos. Avec ce lien, ton 2ᵉ mois est offert 🎁">Partager mon lien</button>
 </aside>
 {% endif %}
+{% if clips and not request.state.user.is_admin %}{% set ci = contest_info() %}
+<a class="card contest-teaser" href="/concours{{ '#participer' if ci.open }}">
+  <span class="podium-medal" aria-hidden="true">🏆</span>
+  <span><strong>Concours de la semaine{% if not ci.open %} · <span class="pill">Prochainement</span>{% endif %}</strong>
+    <small>{% if ci.open %}Publiez un clip sur YouTube et inscrivez-le : les 3 qui font le plus de vues gagnent un lot.{% else %}Bientôt : vos clips les plus vus gagneront des lots chaque semaine.{% endif %}</small></span>
+</a>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}<script>Clipper.initClips();</script>{% endblock %}
