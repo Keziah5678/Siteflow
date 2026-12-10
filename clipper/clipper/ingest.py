@@ -57,8 +57,8 @@ def _ydl(cfg: Config, extra: dict[str, Any]):
     return yt_dlp.YoutubeDL(opts)
 
 
-BLOCKED_MSG = ("La plateforme refuse momentanément la lecture de ce lien. Solution immédiate : téléchargez "
-               "la vidéo sur votre téléphone puis utilisez « Envoyer un fichier vidéo » (guide dans Aide).")
+BLOCKED_MSG = ("La plateforme refuse momentanément la lecture de ce lien. Réessayez un peu plus tard, "
+               "ou importez le fichier de la vidéo depuis l'accueil.")
 
 
 def _friendly(exc: Exception) -> Exception:

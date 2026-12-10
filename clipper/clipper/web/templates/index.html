@@ -14,15 +14,7 @@
     <input id="upload-file" type="file" accept="video/*" class="sr-only">
     <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
     <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédits</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
-    <details class="link-option">
-      <summary>Ou coller un lien (réservé aux créateurs, via YouTube Studio)</summary>
-    <p class="link-note">Uniquement pour <strong>vos propres vidéos</strong> : copiez le lien depuis <strong>YouTube Studio</strong> (Contenu → ⋮ → Obtenir le lien de partage). <a href="/aide/recuperer-video">Comment faire ?</a></p>
-      <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
-        <label for="add-url" class="sr-only">Lien de la vidéo</label>
-        <input id="add-url" type="url" inputmode="url" placeholder="https://…" required autocomplete="off">
-        <button class="btn primary" type="submit">Créer les clips</button>
-      </form>
-    </details>
+    <a class="link-option-btn" href="/lien">🔗 Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
   </div>
   {% else %}
   <div class="upload-hero">
@@ -48,15 +40,7 @@
     <label class="format-opt"><input type="radio" name="format" value="{{ key }}" {{ 'checked' if key == 'vertical' }}><span>{{ f.label }}</span></label>
     {% endfor %}
   </fieldset>
-  <details class="link-option">
-    <summary>Ou coller un lien (réservé aux créateurs, via YouTube Studio)</summary>
-    <p class="link-note">Uniquement pour <strong>vos propres vidéos</strong> : copiez le lien depuis <strong>YouTube Studio</strong> (Contenu → ⋮ → Obtenir le lien de partage). <a href="/aide/recuperer-video">Comment faire ?</a></p>
-    <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
-      <label for="add-url" class="sr-only">Lien de la vidéo</label>
-      <input id="add-url" type="url" inputmode="url" placeholder="https://…" required autocomplete="off">
-      <button class="btn primary" type="submit">Créer les clips</button>
-    </form>
-  </details>
+  <a class="link-option-btn" href="/lien">🔗 Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
   {% else %}
   <div class="upload-hero">
     <a class="btn gold big" href="/compte#offres">Choisir un abonnement</a>
@@ -108,7 +92,7 @@
     {% for v in videos %}
     <li class="video-card card {{ 'has-error' if v.error }}">
       <div class="video-thumb" aria-hidden="true">
-        {% if v.thumb %}<img src="{{ v.thumb }}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'), {textContent: '▶'}))">{% else %}<span>▶</span>{% endif %}
+        {% if v.thumb %}<img src="{{ v.thumb }}" alt="" loading="lazy">{% else %}<span>▶</span>{% endif %}
       </div>
       <div class="video-main">
         <h3 class="video-title">
@@ -125,18 +109,19 @@
           {% if user.is_admin %}<span>{{ "%.2f"|format(v.cost) }} $</span>{% endif %}
         </div>
         {% if v.paused and not user.is_admin and v.status != 'en_revue' %}
-        <p class="new-video-note">Beaucoup de demandes en ce moment : votre vidéo est bien reçue et vos clips arrivent dès que possible. Vous serez prévenu, rien à faire de votre côté.</p>
+        <p class="pause-note">Le traitement est momentanément interrompu de notre côté. Votre vidéo est bien reçue : elle repartira toute seule dès que c'est réparé, et l'équipe est déjà prévenue. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en file d\'attente')|urlencode }}">Une question ? Contacter l'assistant</a></p>
         {% elif v.paused and user.is_admin %}
         <p class="new-video-note">⚠️ En pause : {{ v.paused }} → <a href="/settings">Réglages</a></p>
         {% endif %}
         {% if v.status == 'attente_fichier' %}
         <p class="new-video-note">Nouvelle vidéo sur votre chaîne ! Envoyez son fichier et l'IA prépare les clips. <a href="/aide/recuperer-video">Comment le récupérer ?</a></p>
-        {% elif v.status != 'en_revue' and not v.error %}
+        {% elif v.status != 'en_revue' and not v.error and not v.paused %}
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ v.progress }}" aria-label="Avancement">
           <div style="width: {{ v.progress }}%"></div>
         </div>
         {% endif %}
-        {% if v.error %}<p class="error-line">{{ v.error }}</p>{% endif %}
+        {% if v.error and user.is_admin %}<p class="error-line">{{ v.error }}</p>
+        {% elif v.error %}<p class="error-line">La création des clips a échoué pour cette vidéo. Touchez « Réessayer » ; si le problème revient, <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en « Problème »')|urlencode }}">contactez l'assistant</a> : l'équipe regarde votre vidéo.</p>{% endif %}
       </div>
       <div class="video-actions">
         {% if v.status == 'attente_fichier' %}

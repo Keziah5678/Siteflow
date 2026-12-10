@@ -12,7 +12,7 @@
   </div>
   <p class="pro-link"><a href="/pro">Vous êtes un professionnel ? Accès Pro : vos clips publiés sur votre chaîne →</a></p>
   <ul class="source-chips" aria-label="Sources acceptées">
-    <li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Vimeo</li><li>Google Drive</li><li>Dropbox</li><li>Fichier vidéo</li>
+    {% if links_ok %}<li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Vimeo</li>{% endif %}<li>Vidéo du téléphone</li><li>Google Drive</li><li>Dropbox</li>
   </ul>
 </div>
 {% endblock %}
@@ -21,7 +21,7 @@
 <section class="section" aria-labelledby="t-how">
   <h2 id="t-how" class="center-title">Comment ça marche</h2>
   <ol class="how-grid">
-    <li class="card"><span class="how-num">1</span><h3>Choisissez votre vidéo</h3><p>Depuis les Photos de votre téléphone, ou en collant un lien YouTube, TikTok, Drive…</p></li>
+    <li class="card"><span class="how-num">1</span><h3>Choisissez votre vidéo</h3><p>Depuis les Photos de votre téléphone{% if links_ok %}, ou en collant un lien YouTube, TikTok, Drive…{% else %}, ou par un lien Google Drive ou Dropbox.{% endif %}</p></li>
     <li class="card"><span class="how-num">2</span><h3>L'IA trouve les pépites</h3><p>Clipper écoute tout, choisit les passages qui accrochent et décide lui-même combien de clips valent la peine (de 5 à 15).</p></li>
     <li class="card"><span class="how-num">3</span><h3>Publiez en un geste</h3><p>Touchez « Publier » : TikTok, YouTube ou Instagram s'ouvre avec le clip et son titre. C'est tout.</p></li>
   </ol>

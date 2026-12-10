@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Coller un lien · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Accueil</a>
+  <h1>Coller un lien</h1>
+  <p class="hero-sub">Le lien de votre vidéo suffit : Clipper la récupère et prépare vos clips.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card" aria-labelledby="t-link">
+  <h2 id="t-link">Votre lien</h2>
+  {% if not links_ok %}
+  <p class="soon-banner" role="status"><strong>Bientôt disponible.</strong> La lecture des liens ouvre très prochainement. En attendant, importez le fichier de votre vidéo depuis l'accueil.</p>
+  {% if user.is_admin %}
+  <div class="admin-note">
+    <p><strong>Pour ouvrir cette page aux clients</strong> (visible par vous seul) :</p>
+    <ol class="steps">
+      <li><span>Prenez un <strong>proxy résidentiel</strong> (adresse du type <code>http://identifiant:motdepasse@hôte:port</code>).</span></li>
+      <li><span>Collez-le dans <a href="/settings#proxy-form"><strong>Réglages → Téléchargement</strong></a>.</span></li>
+      <li><span>Touchez <strong>« Tester le téléchargement »</strong> : si le test passe, cette page s'ouvre toute seule pour tous les clients.</span></li>
+    </ol>
+  </div>
+  {% endif %}
+  {% elif not usage.active %}
+  <p class="hint">Choisissez d'abord une offre pour créer vos clips.</p>
+  <a class="btn gold big" href="/compte#offres">Choisir une offre</a>
+  {% endif %}
+
+  <form id="link-form" class="link-form" aria-label="Créer des clips à partir d'un lien" {% if not links_ok or not usage.active %}aria-disabled="true"{% endif %}>
+    <label for="link-url" class="field-label">Lien de la vidéo</label>
+    <input id="link-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off"
+           {% if not links_ok or not usage.active %}disabled{% endif %}>
+    <p class="link-platform" id="link-platform" aria-live="polite"></p>
+    {% if user.is_admin %}
+    <fieldset class="format-choice">
+      <legend class="sr-only">Format des clips</legend>
+      {% for key, f in FORMATS.items() %}
+      <label class="format-opt"><input type="radio" name="format" value="{{ key }}" {{ 'checked' if key == 'vertical' }}><span>{{ f.label }}</span></label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <label class="check rights">
+      <input type="checkbox" id="link-rights" required {% if not links_ok or not usage.active %}disabled{% endif %}>
+      <span>Je confirme que cette vidéo est <strong>la mienne</strong>, ou que son auteur m'a autorisé à la clipper.</span>
+    </label>
+    <button class="btn gold big" type="submit" {% if not links_ok or not usage.active %}disabled{% endif %}>Créer mes clips</button>
+  </form>
+</section>
+
+<section class="card section-card" aria-labelledby="t-platforms">
+  <h2 id="t-platforms">Liens acceptés</h2>
+  <ul class="platform-grid">
+    <li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Facebook</li><li>X (Twitter)</li>
+    <li>Vimeo</li><li>Twitch <small>rediffusions</small></li><li>Dailymotion</li><li>Google Drive</li><li>Dropbox</li>
+  </ul>
+  <p class="hint small">Une vidéo à la fois (pas de playlist ni de chaîne entière), d'au moins 1 minute, publique ou « non répertoriée ». Pour Drive et Dropbox : lien de partage ouvert à « tous ceux qui ont le lien ».</p>
+  <p class="hint small"><strong>Spotify n'est pas pris en charge</strong> : ses contenus sont protégés et ne peuvent pas être récupérés.</p>
+  <p class="hint small">Une question ? <a href="/assistant">Demandez à l'assistant Clipper</a>.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}<script>
+(() => {
+  const form = document.getElementById("link-form");
+  const input = document.getElementById("link-url");
+  const label = document.getElementById("link-platform");
+  const platforms = [[/youtu\.?be/, "YouTube"], [/tiktok\.com/, "TikTok"], [/instagram\.com/, "Instagram"],
+    [/facebook\.com|fb\.watch/, "Facebook"], [/(twitter|x)\.com/, "X"], [/vimeo\.com/, "Vimeo"], [/twitch\.tv/, "Twitch"],
+    [/dailymotion\.com|dai\.ly/, "Dailymotion"], [/drive\.google\.com/, "Google Drive"], [/dropbox\.com/, "Dropbox"],
+    [/spotify\.com/, "spotify"]];
+  input.addEventListener("input", () => {
+    const hit = platforms.find(([re]) => re.test(input.value));
+    if (!input.value.trim()) { label.textContent = ""; label.className = "link-platform"; return; }
+    if (hit && hit[1] === "spotify") { label.textContent = "Spotify n'est pas pris en charge (contenus protégés)."; label.className = "link-platform warn"; }
+    else if (hit) { label.textContent = "✓ Lien " + hit[1] + " reconnu"; label.className = "link-platform ok"; }
+    else { label.textContent = "Plateforme non reconnue : essayez quand même, ou demandez à l'assistant."; label.className = "link-platform"; }
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector("button");
+    const fmt = (form.querySelector("input[name=format]:checked") || {}).value || "vertical";
+    btn.disabled = true; btn.textContent = "Lecture du lien…";
+    try {
+      const res = await fetch("/api/add", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: input.value.trim(), format: fmt, rights: document.getElementById("link-rights").checked }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Erreur " + res.status);
+      Clipper.toast("C'est parti : l'IA prépare vos clips");
+      setTimeout(() => (location.href = "/"), 900);
+    } catch (err) {
+      Clipper.toastHelp(err.message);
+      btn.disabled = false; btn.textContent = "Créer mes clips";
+    }
+  });
+})();
+</script>{% endblock %}

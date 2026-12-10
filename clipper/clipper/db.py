@@ -90,6 +90,17 @@ CREATE TABLE IF NOT EXISTS push_subs (
     created_at  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS support (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER,                       -- client (NULL = visiteur, repéré par guest)
+    guest       TEXT,                          -- identifiant du visiteur (cookie)
+    role        TEXT NOT NULL,                 -- user | assistant | admin
+    content     TEXT NOT NULL,
+    escalated   INTEGER NOT NULL DEFAULT 0,    -- 1 = transmis à l'équipe, en attente de réponse
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS support_owner ON support(user_id, guest);
+
 CREATE TABLE IF NOT EXISTS sources (
     url        TEXT PRIMARY KEY,
     kind       TEXT NOT NULL,              -- video | playlist | chaine
@@ -278,6 +289,41 @@ class DB:
             c.execute("INSERT INTO push_subs(endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?)"
                       " ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh,"
                       " auth=excluded.auth", (endpoint, user_id, p256dh, auth, now()))
+
+    # --- Assistant (messages des clients) ------------------------------------------
+    @staticmethod
+    def _owner(user_id: int | None, guest: str | None) -> tuple[str, tuple]:
+        if user_id is not None:
+            return "user_id=?", (user_id,)
+        return "user_id IS NULL AND guest=?", (guest or "",)
+
+    def add_support_message(self, user_id: int | None, guest: str | None, role: str, content: str,
+                            escalated: bool = False) -> None:
+        with self.tx() as c:
+            c.execute("INSERT INTO support(user_id, guest, role, content, escalated, created_at) VALUES (?,?,?,?,?,?)",
+                      (user_id, None if user_id is not None else guest, role, content, int(escalated), now()))
+
+    def support_messages(self, user_id: int | None, guest: str | None) -> list[sqlite3.Row]:
+        where, args = self._owner(user_id, guest)
+        return self.conn.execute(f"SELECT * FROM support WHERE {where} ORDER BY id", args).fetchall()
+
+    def support_count(self, user_id: int | None, guest: str | None, since: str) -> int:
+        where, args = self._owner(user_id, guest)
+        return self.conn.execute(f"SELECT COUNT(*) FROM support WHERE {where} AND role='user' AND created_at>=?",
+                                 (*args, since)).fetchone()[0]
+
+    def close_support(self, user_id: int | None, guest: str | None) -> None:
+        where, args = self._owner(user_id, guest)
+        with self.tx() as c:
+            c.execute(f"UPDATE support SET escalated=0 WHERE {where}", args)
+
+    def support_threads(self) -> list[sqlite3.Row]:
+        """Une ligne par conversation, la plus récente d'abord, avec le nombre de demandes en attente."""
+        return self.conn.execute(
+            "SELECT g.*, u.email, (SELECT content FROM support t WHERE t.id = g.last_id) AS last FROM"
+            " (SELECT user_id, guest, MAX(id) AS last_id, MAX(created_at) AS last_at, COUNT(*) AS n,"
+            "  SUM(escalated) AS pending FROM support GROUP BY user_id, guest) g"
+            " LEFT JOIN users u ON u.id = g.user_id ORDER BY g.pending > 0 DESC, g.last_at DESC").fetchall()
 
     def push_subs(self, user_id: int) -> list[sqlite3.Row]:
         return self.conn.execute("SELECT * FROM push_subs WHERE user_id=?", (user_id,)).fetchall()

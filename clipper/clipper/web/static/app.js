@@ -13,13 +13,20 @@ const Clipper = (() => {
   }
 
   let toastTimer;
+  // Une erreur explique le problème et donne toujours le moyen de nous joindre : l'assistant.
   function toast(message, isError = false) {
     const el = document.getElementById("toast");
     el.textContent = message;
     el.className = "toast" + (isError ? " error" : "");
+    if (isError && !location.pathname.startsWith("/assistant") && document.body.dataset.admin !== "1") {
+      const a = document.createElement("a");
+      a.href = "/assistant?sujet=" + encodeURIComponent("J'ai ce message : « " + message + " »");
+      a.textContent = "Contacter l'assistant →";
+      el.append(document.createElement("br"), a);
+    }
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (el.hidden = true), isError ? 5000 : 1800);
+    toastTimer = setTimeout(() => (el.hidden = true), isError ? 9000 : 1800);
   }
 
   async function safe(fn, okMessage) {
@@ -480,5 +487,69 @@ const Clipper = (() => {
     };
   }
 
-  return { initIndex, initVideo, initPlans, initClips, initInstall, initNotifications, toast };
+  // --- Assistant Clipper ------------------------------------------------------------
+  function initAssistant() {
+    const log = document.getElementById("chat-log");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("chat-input");
+    const btn = form.querySelector("button");
+    const names = { user: "Vous", assistant: "Assistant Clipper", admin: "Équipe Clipper" };
+    // Les chemins cités (/compte, /lien…) deviennent des liens ; tout le reste reste du texte.
+    const pages = { "/compte": "page Compte", "/lien": "page Coller un lien", "/assistant": "Assistant", "/resultats": "page Résultats",
+      "/pro": "page Pro", "/telecharger": "page Installer l'appli", "/aide/recuperer-video": "guide Récupérer sa vidéo",
+      "/cgv": "conditions générales", "/confidentialite": "page Confidentialité", "/login": "page Connexion", "/inscription": "page Inscription" };
+    function fill(p, text) {
+      text.split(/(\*\*[^*]+\*\*|\/(?:compte|lien|assistant|resultats|pro|telecharger|aide\/recuperer-video|cgv|confidentialite|login|inscription)(?![\w/-]))/g).forEach((part) => {
+        if (/^\*\*.+\*\*$/.test(part)) { const b = document.createElement("strong"); b.textContent = part.slice(2, -2); p.append(b); }
+        else if (/^\/(?:compte|lien|assistant|resultats|pro|telecharger|aide\/recuperer-video|cgv|confidentialite|login|inscription)(?![\w/-])$/.test(part)) { const a = document.createElement("a"); a.href = part; a.textContent = pages[part] || part; p.append(a); }
+        else p.append(part);
+      });
+    }
+    function add(role, text, extra) {
+      const li = document.createElement("li");
+      li.className = "msg msg-" + role + (extra ? " " + extra : "");
+      const who = document.createElement("span"); who.className = "msg-who"; who.textContent = names[role];
+      const p = document.createElement("p"); fill(p, text);
+      li.append(who, p); log.append(li);
+      li.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      return li;
+    }
+    log.querySelectorAll(".msg p").forEach((p) => { const t = p.textContent; p.textContent = ""; fill(p, t); });
+    const last = log.lastElementChild; if (last && log.children.length > 1) last.scrollIntoView({ block: "end" });
+    function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; }
+    input.addEventListener("input", grow); grow();
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+    document.querySelectorAll("#chat-suggest .chip-btn").forEach((b) => (b.onclick = () => { input.value = b.textContent; form.requestSubmit(); }));
+    let count = log.children.length;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text || btn.disabled) return;
+      const sug = document.getElementById("chat-suggest"); if (sug) sug.remove();
+      add("user", text);
+      input.value = ""; grow();
+      btn.disabled = true;
+      const wait = add("assistant", "…", "typing");
+      try {
+        const r = await api("/api/assistant", { message: text });
+        wait.remove(); add("assistant", r.answer);
+        count += 2;
+      } catch (err) {
+        wait.remove(); add("assistant", err.message, "msg-error");
+      }
+      btn.disabled = false; input.focus();
+    });
+    // Réponse de l'équipe : vérifiée toutes les 30 s tant que la page est ouverte.
+    setInterval(async () => {
+      if (document.hidden || btn.disabled) return;
+      try {
+        const { thread } = await api("/api/assistant");
+        thread.slice(count - 1).forEach((m) => { if (m.role === "admin") add("admin", m.content); });
+        count = thread.length + 1;
+      } catch (e) { /* hors ligne : on réessaiera */ }
+    }, 30000);
+  }
+
+  return { initIndex, initVideo, initPlans, initClips, initInstall, initNotifications, initAssistant, toast,
+           toastHelp: (msg) => toast(msg, true) };
 })();

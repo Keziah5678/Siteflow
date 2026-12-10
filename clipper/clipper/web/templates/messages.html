@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Messages · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Messages des clients</h1>
+  <p class="hero-sub">L'assistant répond seul ; les demandes qu'il vous transmet sont marquées « À traiter ». Votre réponse s'affiche dans la conversation du client, qui reçoit une notification.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if current %}
+<section class="card section-card" aria-labelledby="t-thread">
+  <a href="/messages" class="back-link dark">← Toutes les conversations</a>
+  <h2 id="t-thread">{{ current.email }}</h2>
+  <ol class="chat-log">
+    {% for m in current.thread %}
+    <li class="msg msg-{{ m.role }}"><span class="msg-who">{{ {'user': 'Client', 'assistant': 'Assistant', 'admin': 'Vous'}[m.role] }} · {{ m.at[:16]|replace('T', ' ') }}</span><p>{{ m.content }}</p></li>
+    {% endfor %}
+  </ol>
+  <form class="chat-form" id="reply-form" data-user="{{ current.user_id or '' }}" data-guest="{{ current.guest or '' }}">
+    <label for="reply-input" class="sr-only">Votre réponse</label>
+    <textarea id="reply-input" rows="2" placeholder="Votre réponse au client…" required></textarea>
+    <button class="btn primary" type="submit">Répondre</button>
+  </form>
+  {% if not current.user_id %}<p class="hint small">Visiteur sans compte : il verra votre réponse s'il revient sur la page Assistant avec le même appareil. S'il a laissé son e-mail, écrivez-lui aussi.</p>{% endif %}
+</section>
+{% else %}
+<section class="card section-card" aria-labelledby="t-threads">
+  <h2 id="t-threads">Conversations</h2>
+  {% if threads %}
+  <ul class="thread-list">
+    {% for t in threads %}
+    <li><a href="/messages?{{ ('u=' ~ t.user_id) if t.user_id else ('g=' ~ t.guest) }}">
+      <span class="thread-head"><strong>{{ t.email or 'Visiteur sans compte' }}</strong>{% if t.pending %}<span class="pill pill-error">À traiter</span>{% endif %}</span>
+      <span class="thread-last">{{ t.last[:140] }}</span>
+      <span class="thread-meta">{{ t.n }} message(s) · {{ t.last_at[:16]|replace('T', ' ') }}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="hint">Aucune question pour l'instant.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script>
+const rf = document.getElementById("reply-form");
+if (rf) rf.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/messages/reply", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: rf.dataset.user, guest: rf.dataset.guest, text: document.getElementById("reply-input").value }) });
+  if (res.ok) location.reload(); else Clipper.toast((await res.json().catch(() => ({}))).error || "Erreur", true);
+});
+</script>{% endblock %}

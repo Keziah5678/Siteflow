@@ -159,7 +159,7 @@ def test_ajustement_refuse_si_source_supprimee(server, cfg, db):
 def test_blocage_youtube_explique_en_clair():
     from clipper import ingest
     err = ingest._friendly(Exception("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies"))
-    assert "Envoyer un fichier vidéo" in str(err)
+    assert "importez le fichier" in str(err)
     autre = ValueError("autre")
     assert ingest._friendly(autre) is autre
 

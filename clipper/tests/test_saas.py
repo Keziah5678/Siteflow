@@ -68,7 +68,7 @@ def test_inscription_puis_abonnement_obligatoire(site, db):
     assert c.get("/compte").status_code == 200
     # Sans abonnement : pas de traitement, et l'accueil propose de choisir une offre.
     assert "Activer mon abonnement" in c.get("/").text
-    r = c.post("/api/add", json={"url": "https://www.youtube.com/watch?v=abc"})
+    r = c.post("/api/add", json={"url": "https://www.youtube.com/watch?v=abc", "rights": True})
     assert r.status_code == 402
     # Réservé à l'administrateur.
     assert c.get("/settings").status_code == 403
@@ -85,15 +85,16 @@ def test_inscription_refusee(site):
 
 
 def test_les_clients_ne_voient_que_leurs_videos(site, db, monkeypatch):
+    monkeypatch.setenv("CLIPPER_PROXY", "http://proxy.test:3128")  # lecture des liens ouverte
     a, b = client(site), client(site)
     signup(a, "a@exemple.fr")
     signup(b, "b@exemple.fr")
     ua, ub = activate(db, "a@exemple.fr"), activate(db, "b@exemple.fr")
     monkeypatch.setattr(ingest, "expand", lambda cfg, url: ("video", [
         {"id": "dQw4w9WgXcQ", "url": url, "title": "Ma vidéo", "duration": 1200}]))
-    assert a.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1", "format": "vertical"}).status_code == 200
+    assert a.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1", "rights": True, "format": "vertical"}).status_code == 200
     # La même vidéo peut être clippée par un autre client : identifiants distincts.
-    assert b.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1"}).status_code == 200
+    assert b.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1", "rights": True}).status_code == 200
     va = [v for v in db.videos() if v["user_id"] == ua["id"]][0]
     vb = [v for v in db.videos() if v["user_id"] == ub["id"]][0]
     assert va["id"] != vb["id"] and va["format"] == "vertical" and vb["format"] == "vertical"  # client : toujours vertical
@@ -109,23 +110,25 @@ def test_les_clients_ne_voient_que_leurs_videos(site, db, monkeypatch):
 
 
 def test_forfait_mensuel(site, db, cfg, monkeypatch):
+    monkeypatch.setenv("CLIPPER_PROXY", "http://proxy.test:3128")  # lecture des liens ouverte
     c = client(site)
     signup(c)
     activate(db, "client@exemple.fr")  # 10 h
     monkeypatch.setattr(ingest, "expand", lambda cfg, url: ("video", [
         {"id": url[-5:], "url": url, "title": "Longue", "duration": 6 * 3600}]))
-    assert c.post("/api/add", json={"url": "https://youtu.be/aaaaa"}).status_code == 200
-    r = c.post("/api/add", json={"url": "https://youtu.be/bbbbb"})
+    assert c.post("/api/add", json={"url": "https://youtu.be/aaaaa", "rights": True}).status_code == 200
+    r = c.post("/api/add", json={"url": "https://youtu.be/bbbbb", "rights": True})
     assert r.status_code == 400 and "Forfait" in r.json()["error"]
 
 
 def test_un_client_ne_colle_pas_une_chaine_entiere(site, db, monkeypatch):
+    monkeypatch.setenv("CLIPPER_PROXY", "http://proxy.test:3128")  # lecture des liens ouverte
     c = client(site)
     signup(c)
     activate(db, "client@exemple.fr")
     monkeypatch.setattr(ingest, "expand", lambda cfg, url: ("chaine", [
         {"id": f"v{i}", "url": url, "title": "x", "duration": 900} for i in range(3)]))
-    r = c.post("/api/add", json={"url": "https://www.youtube.com/@quelquun"})
+    r = c.post("/api/add", json={"url": "https://www.youtube.com/@quelquun", "rights": True})
     assert r.status_code == 400 and "une seule vidéo" in r.json()["error"]
 
 

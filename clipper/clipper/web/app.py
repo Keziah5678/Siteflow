@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, automation, billing, business, cut, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
+from .. import (accounts, assistant, automation, billing, business, cut, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
                watch, websub, youtube)
 from ..bounds import fmt_duration
 from ..config import Config
@@ -427,6 +427,13 @@ def create_app(cfg: Config) -> FastAPI:
         if not url.startswith("http"):
             raise HTTPException(400, "Collez un lien complet (https://…) : YouTube, TikTok, Instagram, Drive…")
         need_active(user)
+        if not user["is_admin"] and not body.get("rights"):
+            raise HTTPException(400, "Cochez la case pour confirmer que la vidéo est à vous (ou que son auteur vous a autorisé)")
+        if not ingest.is_share_link(url) and not watch.links_ok(cfg):
+            raise HTTPException(400, "La lecture des liens YouTube, TikTok… ouvre très bientôt. "
+                                     "En attendant, importez le fichier de la vidéo depuis l'accueil.")
+        if "spotify.com" in url:
+            raise HTTPException(400, "Spotify n'est pas pris en charge : ses contenus sont protégés.")
         if ingest.is_share_link(url):
             try:
                 ingest.direct_link(url)
@@ -474,7 +481,8 @@ def create_app(cfg: Config) -> FastAPI:
             return {**runner.state(), "videos": statuses, "quota_left": quota.remaining(cfg, d)}
         # Un client ne voit ni le journal ni les travaux des autres comptes.
         max_attempts = int(cfg.get("run.max_attempts", 3))
-        working = [v for v in videos if v["status"] in pipeline.STEPS and v["attempts"] < max_attempts and not v["error"]]
+        working = [v for v in videos if v["status"] in pipeline.STEPS and v["attempts"] < max_attempts
+                   and not v["error"] and not v["paused"]]
         return {"current": "Création de vos clips" if working else None, "pending": 0, "logs": [],
                 "error": None, "videos": statuses}
 
@@ -591,6 +599,88 @@ def create_app(cfg: Config) -> FastAPI:
         proto = request.headers.get("x-forwarded-proto", request.url.scheme)
         host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
         return f"{proto}://{host}"
+
+    # --- Assistant Clipper (contact unique des clients) -----------------------------------
+    GUEST_COOKIE = "clipper_guest"
+
+    def support_owner(request: Request) -> tuple[int | None, str | None]:
+        user = request.state.user
+        if user is not None:
+            return user["id"], None
+        guest = request.cookies.get(GUEST_COOKIE, "")
+        return None, guest if re.fullmatch(r"[0-9a-f]{32}", guest) else None
+
+    @app.get("/assistant", response_class=HTMLResponse)
+    def assistant_page(request: Request):
+        uid, guest = support_owner(request)
+        new_guest = None
+        if uid is None and guest is None:
+            import secrets as _secrets
+            guest = new_guest = _secrets.token_hex(16)
+        resp = templates.TemplateResponse(request, "assistant.html", {
+            "nav": "aide", "user": request.state.user, "thread": assistant.thread(db(), uid, guest),
+            "subject": request.query_params.get("sujet", "")[:300],
+        })
+        if new_guest:
+            resp.set_cookie(GUEST_COOKIE, new_guest, max_age=180 * 86400, httponly=True, samesite="lax",
+                            secure=cfg.server_mode)
+        return resp
+
+    @app.get("/api/assistant")
+    def api_assistant_thread(request: Request):
+        uid, guest = support_owner(request)
+        if uid is None and guest is None:
+            return {"thread": []}
+        return {"thread": assistant.thread(db(), uid, guest)}
+
+    @app.post("/api/assistant")
+    async def api_assistant(request: Request):
+        uid, guest = support_owner(request)
+        if uid is None and guest is None:
+            raise HTTPException(400, "Rechargez la page pour démarrer la conversation")
+        body = await request.json()
+        d = db()
+        try:
+            return await run_in_threadpool(assistant.ask, cfg, d, request.state.user, guest,
+                                           str(body.get("message", "")), watch.links_ok(cfg))
+        except assistant.AssistantError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.get("/messages", response_class=HTMLResponse)
+    def messages_page(request: Request):
+        need_admin(request)
+        d = db()
+        threads = [dict(t) for t in d.support_threads()]
+        uid = request.query_params.get("u")
+        guest = request.query_params.get("g")
+        current = None
+        if uid or guest:
+            owner = (int(uid), None) if uid and uid.isdigit() else (None, guest)
+            current = {"user_id": owner[0], "guest": owner[1],
+                       "email": (d.user(owner[0]) or {"email": "?"})["email"] if owner[0] else "Visiteur sans compte",
+                       "thread": assistant.thread(d, *owner)}
+        return templates.TemplateResponse(request, "messages.html", {
+            "nav": "messages", "threads": threads, "current": current})
+
+    @app.post("/api/messages/reply")
+    async def api_messages_reply(request: Request):
+        need_admin(request)
+        body = await request.json()
+        uid = body.get("user_id")
+        try:
+            assistant.reply(cfg, db(), int(uid) if uid not in (None, "") else None, body.get("guest") or None,
+                            str(body.get("text", "")))
+        except assistant.AssistantError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True}
+
+    # --- Coller un lien (YouTube, TikTok…) : ouvert dès qu'un proxy est réglé ----------------
+    @app.get("/lien", response_class=HTMLResponse)
+    def link_page(request: Request):
+        user = request.state.user
+        return templates.TemplateResponse(request, "lien.html", {
+            "nav": "home", "user": user, "links_ok": watch.links_ok(cfg), "usage": usage(db(), user),
+        })
 
     @app.get("/aide/recuperer-video", response_class=HTMLResponse)
     def help_video(request: Request):
