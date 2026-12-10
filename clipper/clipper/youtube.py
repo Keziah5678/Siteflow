@@ -210,6 +210,17 @@ class YouTube:
                  "published_at": i["contentDetails"].get("videoPublishedAt") or i["snippet"].get("publishedAt")}
                 for i in items.get("items", [])]
 
+    def video_stats(self, video_ids: list[str]) -> dict[str, dict]:
+        """Vues, j'aime et commentaires (1 unité par lot de 50) : {id: {views, likes, comments}}."""
+        out: dict[str, dict] = {}
+        for i in range(0, len(video_ids), 50):
+            res = self._run(self.api.videos().list(part="statistics", id=",".join(video_ids[i:i + 50])))
+            for item in res.get("items", []):
+                st = item.get("statistics", {})
+                out[item["id"]] = {"views": int(st.get("viewCount", 0)), "likes": int(st.get("likeCount", 0)),
+                                   "comments": int(st.get("commentCount", 0))}
+        return out
+
     def views(self, video_ids: list[str]) -> dict[str, int]:
         """Vues actuelles (temps réel), 1 unité par lot de 50."""
         out: dict[str, int] = {}

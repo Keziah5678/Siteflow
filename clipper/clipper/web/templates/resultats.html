@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Résultats · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Vos résultats</h1>
+  <p class="hero-sub">Ce que vos clips ont déjà produit{% if r.published %}, et comment ils marchent sur YouTube{% endif %}.</p>
+  <ul class="kpi-grid kpi-hero" aria-label="Chiffres clés">
+    <li class="kpi"><span class="kpi-label">Clips créés</span><strong class="kpi-value">{{ r.clips|num }}</strong></li>
+    <li class="kpi"><span class="kpi-label">Montage économisé</span><strong class="kpi-value">≈ {{ "%.0f"|format(r.hours_saved) }} h</strong></li>
+    {% if r.published %}
+    <li class="kpi"><span class="kpi-label">Vues YouTube</span><strong class="kpi-value">{{ r.views|num }}</strong></li>
+    {% else %}
+    <li class="kpi"><span class="kpi-label">Vidéos importées</span><strong class="kpi-value">{{ r.videos|num }}</strong></li>
+    {% endif %}
+  </ul>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card" aria-labelledby="t-prod">
+  <h2 id="t-prod">Production</h2>
+  <ul class="kpi-grid">
+    <li class="kpi light"><span class="kpi-label">Vidéos importées</span><strong class="kpi-value">{{ r.videos|num }}</strong></li>
+    <li class="kpi light"><span class="kpi-label">Clips créés</span><strong class="kpi-value">{{ r.clips|num }}</strong></li>
+    <li class="kpi light"><span class="kpi-label">Minutes de clips</span><strong class="kpi-value">{{ "%.0f"|format(r.clip_minutes) }}</strong></li>
+    {% if r.credits_month is not none %}
+    <li class="kpi light"><span class="kpi-label">Crédits utilisés ce mois-ci</span><strong class="kpi-value">{{ r.credits_month|num }}</strong></li>
+    {% endif %}
+  </ul>
+  <p class="hint small">Montage économisé : estimation de {{ r.minutes_per_clip }} min de travail à la main par clip (repérage, découpe, cadrage, sous-titres, titre).</p>
+
+  <h3 class="chart-title" id="t-month">Clips créés par mois</h3>
+  <div class="colchart" role="img" aria-labelledby="t-month" aria-describedby="month-table">
+    {% for m in r.monthly %}
+    <div class="col" tabindex="0" title="{{ m.label }} : {{ m.n }} clip(s)" aria-label="{{ m.label }} : {{ m.n }} clip(s)">
+      <span class="col-value">{{ m.n }}</span>
+      <span class="col-bar" style="height: {{ (100 * m.n / r.monthly_max)|round(1) if m.n else 0 }}%"></span>
+      <span class="col-label">{{ m.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <table class="sr-only" id="month-table"><caption>Clips créés par mois</caption>
+    <tr><th>Mois</th><th>Clips</th></tr>
+    {% for m in r.monthly %}<tr><td>{{ m.label }}</td><td>{{ m.n }}</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="card section-card" aria-labelledby="t-yt-res">
+  <h2 id="t-yt-res">Sur YouTube</h2>
+  {% if r.published %}
+    <ul class="kpi-grid">
+      <li class="kpi light"><span class="kpi-label">Clips publiés</span><strong class="kpi-value">{{ r.published|num }}</strong></li>
+      <li class="kpi light"><span class="kpi-label">Vues</span><strong class="kpi-value">{{ r.views|num }}</strong></li>
+      <li class="kpi light"><span class="kpi-label">J'aime</span><strong class="kpi-value">{{ r.likes|num }}</strong></li>
+      <li class="kpi light"><span class="kpi-label">Commentaires</span><strong class="kpi-value">{{ r.comments|num }}</strong></li>
+    </ul>
+    {% if r.top %}
+    <h3 class="chart-title" id="t-top">Vos clips les plus vus</h3>
+    <ol class="barlist" aria-labelledby="t-top">
+      {% for c in r.top %}
+      <li tabindex="0" title="{{ c.title }} : {{ c.views|num }} vues · {{ c.likes|num }} j'aime · {{ c.comments|num }} commentaires">
+        <div class="barlist-head">
+          <a href="https://youtu.be/{{ c.youtube_id }}" target="_blank" rel="noopener" class="barlist-name">{{ c.title }}</a>
+          <span class="barlist-value">{{ c.views|num }} vues</span>
+        </div>
+        <span class="barlist-track"><span class="barlist-bar" style="width: {{ (100 * c.views / r.top_max)|round(1) if c.views else 0 }}%"></span></span>
+        <span class="barlist-sub">{{ c.likes|num }} j'aime · {{ c.comments|num }} commentaires</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <p class="hint small">
+      {% if refreshing %}Mise à jour des vues en cours…{% elif stats_at %}Chiffres relevés le {{ stats_at }}, mis à jour toutes les 3 heures.{% else %}Les vues apparaissent quelques heures après la publication.{% endif %}
+    </p>
+  {% elif yt.allowed and not yt.connected %}
+    <p class="hint">Connectez votre chaîne pour publier vos clips en un bouton et suivre ici leurs vues, j'aime et commentaires.</p>
+    <a class="btn primary" href="/compte#youtube">Connecter ma chaîne YouTube</a>
+  {% elif yt.allowed or admin_connected %}
+    <p class="hint">Publiez un clip sur YouTube depuis Clipper : ses vues, j'aime et commentaires s'afficheront ici.</p>
+  {% elif user.is_admin %}
+    <p class="hint">Connectez votre chaîne dans Réglages pour suivre ici les vues de vos clips publiés.</p>
+  {% else %}
+    <p class="hint">Les clips que vous publiez vous-même sur TikTok, YouTube ou Instagram n'envoient pas leurs vues à Clipper. Avec l'<strong>offre Pro</strong>, vos clips partent sur votre chaîne YouTube en un bouton et leurs vues s'affichent ici.</p>
+    <a class="btn primary" href="/compte#offres">Découvrir l'offre Pro</a>
+  {% endif %}
+</section>
+{% endblock %}

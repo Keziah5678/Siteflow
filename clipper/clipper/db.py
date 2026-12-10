@@ -26,6 +26,10 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 
 # Colonnes ajoutées après la phase 1 (migration automatique d'une base existante).
 CLIP_COLUMNS = {
+    "views": "INTEGER",         # vues YouTube (page Résultats), relevées par results.refresh
+    "likes": "INTEGER",
+    "comments": "INTEGER",
+    "stats_at": "TEXT",         # date du dernier relevé (UTC)
     "titles_json": "TEXT",      # 3 propositions de titre
     "title": "TEXT",            # titre retenu (éditable)
     "description": "TEXT",

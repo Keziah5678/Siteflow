@@ -73,6 +73,13 @@ def pro_channels(cfg: Config, db: DB) -> None:
                 pipeline.run(cfg, db)
         except Exception as exc:  # noqa: BLE001
             log.error("Chaîne du client %s : %s", user["id"], exc)
+        try:
+            from . import results
+
+            if results.stale(db, user["id"], hours=3):
+                results.refresh(cfg, db, user["id"])  # vues de ses clips (page Résultats)
+        except Exception as exc:  # noqa: BLE001
+            log.error("Résultats du client %s : %s", user["id"], exc)
         if publish.queue(db, user["id"]):
             try:
                 publish.publish(cfg, db, user_id=user["id"])
@@ -105,6 +112,13 @@ def tick(cfg: Config, db: DB) -> None:
                 publish.publish(cfg, db)
             except Exception as exc:  # noqa: BLE001
                 log.error("Publication automatique : %s", exc)
+        try:
+            from . import results
+
+            if results.stale(db, None, hours=3):
+                results.refresh(cfg, db)
+        except Exception as exc:  # noqa: BLE001
+            log.error("Résultats : %s", exc)
         try:
             stats.update(cfg, db)
             stats.export_csv(db, cfg.data_dir / "stats.csv")

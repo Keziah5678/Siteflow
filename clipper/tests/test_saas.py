@@ -542,3 +542,39 @@ def test_renouvellement_des_alertes_youtube(site, db, cfg, hub, monkeypatch):
     maintenance.pro_channels(cfg, db)
     assert hub.calls[-1]["hub.callback"] == f"https://clipper.example/websub/{user['id']}"
     assert not websub.needs_renewal(db.user(user["id"]))
+
+
+def test_page_resultats(site, db, cfg):
+    from clipper import results
+
+    assert "Pour youtubeurs" not in client(site).get("/").text  # mention retirée du haut de la page
+    c, user = pro_client(site, db, cfg)
+    page = c.get("/resultats")
+    assert page.status_code == 200 and "Vos résultats" in page.text and "Connecter ma chaîne YouTube" not in page.text
+    db.add_video("upro-r", "fichier:x.mp4", None, "Vidéo", 600, user_id=user["id"], fmt="vertical")
+    db.save_candidates("upro-r", [{"start": 0, "end": 30, "topic": "a", "score": 80},
+                                  {"start": 100, "end": 160, "topic": "b", "score": 80},
+                                  {"start": 300, "end": 345, "topic": "c", "score": 80}])
+    a, b, _ = db.clips("upro-r")
+    db.update_clip(a["id"], status="programme", youtube_id="ytA", title="Clip A")
+    db.update_clip(b["id"], status="programme", youtube_id="ytB", title="Clip B")
+
+    class Fake(FakeProYouTube):
+        def video_stats(self, ids):
+            return {"ytA": {"views": 1200, "likes": 80, "comments": 9}, "ytB": {"views": 15400, "likes": 900, "comments": 41}}
+    fake = Fake()
+    assert results.stale(db, user["id"])
+    assert results.refresh(cfg, db, user["id"], yt_factory=fake) == 2 and fake.users == [user["id"]]
+    assert not results.stale(db, user["id"])
+    r = results.summary(cfg, db, db.user(user["id"]))
+    assert r["clips"] == 3 and r["published"] == 2 and r["views"] == 16600 and r["likes"] == 980
+    assert [t["title"] for t in r["top"]] == ["Clip B", "Clip A"]  # le plus vu en premier
+    assert sum(m["n"] for m in r["monthly"]) == 3 and len(r["monthly"]) == 6
+    page = c.get("/resultats").text
+    assert "16 600" in page and "Clip B" in page and "15 400 vues" in page
+    # Un client sans offre Pro voit ses chiffres, et l'invitation à passer Pro
+    other = client(site)
+    signup(other, "simple@exemple.fr")
+    activate(db, "simple@exemple.fr")
+    page = other.get("/resultats").text
+    assert "Découvrir l'offre Pro" in page and "Clip B" not in page

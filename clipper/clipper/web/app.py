@@ -24,8 +24,8 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, billing, cut, ingest, maintenance, notify, pipeline, publish, quota, stats, thumbs, watch,
-               websub, youtube)
+from .. import (accounts, billing, cut, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
+               watch, websub, youtube)
 from ..bounds import fmt_duration
 from ..config import Config
 from ..db import DB, now
@@ -249,7 +249,7 @@ def create_app(cfg: Config) -> FastAPI:
     def fmt_credits(n) -> str:
         return f"{int(n):,}".replace(",", "\u202f")  # 15 000 (espace fine insécable)
 
-    templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt, credits=fmt_credits)
+    templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt, credits=fmt_credits, num=fmt_credits)
     plans_shown = {k: {**p, "credits": accounts.plan_credits(cfg, p)} for k, p in accounts.plans(cfg).items()}
     templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,
                                  PLANS=plans_shown, FORMATS=cfg.get("formats", {}) or {},
@@ -860,6 +860,26 @@ def create_app(cfg: Config) -> FastAPI:
         return {"ok": True}
 
     # --- Compte client et abonnement (Stripe) ------------------------------------------
+    @app.get("/resultats", response_class=HTMLResponse)
+    def results_page(request: Request):
+        """Résultats : clips créés, temps gagné et, pour les clips publiés par Clipper, vues YouTube."""
+        user = request.state.user
+        d = db()
+        owner = results.owner_of(user)
+        connected = youtube.token_path(cfg, owner).exists()
+        refreshing = False
+        if connected and results.stale(d, owner):
+            def job(jc: Config, jd: DB) -> None:
+                results.refresh(jc, jd, owner)
+            refreshing = runner.submit(f"resultats:{owner}", "Relevé des vues YouTube", job) or \
+                runner.busy_with(f"resultats:{owner}")
+        r = results.summary(cfg, d, user)
+        return templates.TemplateResponse(request, "resultats.html", {
+            "nav": "resultats", "user": user, "r": r,
+            "yt": youtube_state(user), "admin_connected": bool(user["is_admin"]) and connected,
+            "refreshing": refreshing, "stats_at": local_dt(r["stats_at"]) if r["stats_at"] else "",
+        })
+
     def youtube_state(user) -> dict:
         """Offre Pro : la chaîne du client est-elle connectée ?"""
         allowed = bool(user) and not user["is_admin"] and accounts.has_youtube(cfg, user)
