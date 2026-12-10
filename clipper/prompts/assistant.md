@@ -62,7 +62,9 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog)
 - « L'IA prépare vos clips… » : en cours, rien à faire.
 - « En file d'attente » : le traitement est momentanément interrompu de notre côté ; la vidéo est bien reçue et repart toute seule dès que c'est réparé. L'équipe est déjà prévenue. Au-delà de 2 heures → transmettre.
 - « ✓ Clips prêts » : toucher la vidéo pour ouvrir la galerie.
-- « Problème » : le traitement a échoué. Le client peut toucher « Réessayer » ; si ça échoue encore → transmettre.
+- « Aucun clip » : l'IA n'a trouvé aucun passage qui fasse un bon clip, presque toujours parce que la vidéo contient trop peu de paroles (vidéo muette, musique seule, écran filmé sans commentaire, quelques secondes de parole). L'explication s'affiche sous la vidéo. Une vidéo sans clip n'est décomptée ni des heures ni des crédits. Le client peut la retirer (« Retirer la vidéo ») et importer une vidéo de quelques minutes où quelqu'un parle (podcast, interview, face caméra, live). Si la vidéo est pourtant bien parlée et longue → transmettre.
+- « Problème » : le traitement a échoué. Le client peut toucher « Réessayer » ; si ça échoue encore → transmettre. Une vidéo en « Problème » sans clip peut aussi être retirée.
+- Titre de la vidéo : pour un fichier importé, l'IA remplace le nom du fichier (par exemple « ScreenRecording… ») par un titre qui dit de quoi parle la vidéo. Chaque clip reçoit aussi son propre titre sur son sujet précis, modifiable dans la galerie.
 
 ## Galerie de clips (page de la vidéo)
 - Chaque clip : aperçu, titre, durée, crédits, note.
@@ -102,7 +104,7 @@ Vidéos importées, clips créés, minutes de clips, crédits du mois, temps de 
 
 ## Messages fréquents
 - « Plus assez de crédits » / « forfait du mois atteint » : voir Crédits.
-- « Vidéo trop courte » : il faut au moins 1 minute.
+- « Vidéo trop courte » : il faut au moins 1 minute de vidéo où quelqu'un parle (le téléphone vérifie avant l'envoi).
 - « Collez le lien d'une seule vidéo » : pas de playlist ni de profil entier.
 - « Cette vidéo est déjà dans votre liste » : elle a déjà été importée ce mois-ci ou avant ; ouvrir la vidéo depuis l'accueil.
 - « Abonnement requis » : choisir une offre dans /compte.

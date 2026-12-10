@@ -360,7 +360,7 @@ def create_app(cfg: Config) -> FastAPI:
             clips = d.clips(v["id"])
             videos.append({
                 "id": v["id"], "title": v["title"] or v["url"], "status": v["status"],
-                "error": v["error"], "paused": v["paused"], "duration": v["duration"] or 0, "cost": costs.get(v["id"], 0),
+                "error": v["error"], "paused": v["paused"], "note": v["note"], "duration": v["duration"] or 0, "cost": costs.get(v["id"], 0),
                 "n_candidates": sum(c["status"] == "candidat" for c in clips),
                 "n_valid": sum(c["status"] in ("valide", "upload_en_cours", "programme") for c in clips),
                 "n_total": sum(c["status"] != "hors_duree" for c in clips),
@@ -469,6 +469,16 @@ def create_app(cfg: Config) -> FastAPI:
         own_video(d, request, video_id)
         d.update_video(video_id, attempts=0, error=None)
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
+        return {"ok": True}
+
+    @app.post("/api/video/{video_id}/delete")
+    def api_video_delete(request: Request, video_id: str):
+        d = db()
+        v = own_video(d, request, video_id)
+        # Seulement une vidéo terminée sans clip (ou en échec) : les clips créés restent décomptés.
+        if not (v["status"] == "en_revue" or v["error"]) or any(c["status"] != "hors_duree" for c in d.clips(video_id)):
+            raise HTTPException(409, "Seule une vidéo sans clip peut être retirée")
+        accounts.delete_video(cfg, d, video_id)
         return {"ok": True}
 
     @app.get("/api/state")

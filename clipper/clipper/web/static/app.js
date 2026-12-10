@@ -77,9 +77,30 @@ const Clipper = (() => {
     });
     // Envoi d'un fichier vidéo (XMLHttpRequest plutôt que fetch : il donne la progression).
     // attach : identifiant d'une vidéo détectée sur la chaîne, qui attendait son fichier.
-    function sendFile(input, attach) {
+    // Durée lue sur le téléphone avant l'envoi (null si le navigateur ne sait pas la lire).
+    function videoDuration(file) {
+      return new Promise((resolve) => {
+        const v = document.createElement("video"), url = URL.createObjectURL(file);
+        const done = (d) => { URL.revokeObjectURL(url); resolve(d); };
+        const timer = setTimeout(() => done(null), 6000);
+        v.preload = "metadata";
+        v.onloadedmetadata = () => { clearTimeout(timer); done(isFinite(v.duration) ? v.duration : null); };
+        v.onerror = () => { clearTimeout(timer); done(null); };
+        v.src = url;
+      });
+    }
+    async function sendFile(input, attach) {
       const file = input.files[0];
       if (!file) return;
+      if (!attach) {
+        const min = chosenFormat() === "horizontal" ? 240 : 60;
+        const d = await videoDuration(file);
+        if (d !== null && d < min) {
+          toast(`Vidéo trop courte (${Math.round(d)} s) : il faut au moins ${min / 60} min de vidéo où quelqu'un parle pour en tirer des clips.`, true);
+          input.value = "";
+          return;
+        }
+      }
       const box = document.getElementById("upload-progress");
       const bar = box.querySelector("div"), label = box.querySelector("span");
       box.hidden = false;
@@ -96,10 +117,10 @@ const Clipper = (() => {
         let data = {};
         try { data = JSON.parse(xhr.responseText); } catch (_) {}
         if (xhr.status === 200) { toast("Fichier reçu : traitement lancé"); box.hidden = true; poll(); }
-        else toast(data.error || `Erreur ${xhr.status}`, true);
+        else { toast(data.error || `Erreur ${xhr.status}`, true); box.hidden = true; }
         input.value = "";
       };
-      xhr.onerror = () => { toast("Envoi interrompu : vérifiez la connexion et réessayez", true); input.value = ""; };
+      xhr.onerror = () => { box.hidden = true; toast("Envoi interrompu : vérifiez la connexion et réessayez", true); input.value = ""; };
       xhr.send(file);
     }
     const fileInput = document.getElementById("upload-file");
@@ -112,6 +133,12 @@ const Clipper = (() => {
     on("stats-btn", () => safe(() => api("/api/stats", {}), "Relevé lancé").then(poll));
     document.querySelectorAll("[data-retry]").forEach((b) =>
       (b.onclick = () => safe(() => api(`/api/video/${b.dataset.retry}/retry`, {}), "Nouvel essai lancé").then(poll)));
+    document.querySelectorAll("[data-delete-video]").forEach((b) =>
+      (b.onclick = async () => {
+        if (!confirm("Retirer cette vidéo de la liste ?")) return;
+        if (await safe(() => api(`/api/video/${b.dataset.deleteVideo}/delete`, {}), "Vidéo retirée"))
+          b.closest("li")?.remove();
+      }));
     poll();
   }
 

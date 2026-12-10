@@ -39,9 +39,10 @@ CANDIDATES_SCHEMA: dict[str, Any] = {
                 "required": ["start_sentence", "end_sentence", "topic", "score", "reason"],
                 "additionalProperties": False,
             },
-        }
+        },
+        "video_title": {"type": "string"},
     },
-    "required": ["candidates"],
+    "required": ["video_title", "candidates"],
     "additionalProperties": False,
 }
 
@@ -188,6 +189,8 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
         })
         text = llm.cached_call(cfg, db, video_id, "selection", f"selection-bloc{n}",
                                sys_txt, user, CANDIDATES_SCHEMA, caller)
+        if n == 1:
+            _maybe_retitle(db, video_id, row, text)
         cands, errors = parse_candidates(text, sentences, (a, b))
         for e in errors:
             log.warning("[%s] Candidat écarté : %s", video_id, e)
@@ -199,4 +202,30 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
                     video_id, len(final), min_clips)
     inserted = db.save_candidates(video_id, final)
     log.info("[%s] %d candidat(s) enregistré(s)", video_id, inserted)
+    if not final:
+        words = sum(len(s.text.split()) for s in sentences)
+        if words < int(cfg.get("selection.min_words", 150)):
+            note = (f"Pas de clip : la vidéo contient trop peu de paroles ({words} mot{'s' if words > 1 else ''}). "
+                    "Clipper découpe les passages où quelqu'un parle : importez une vidéo de quelques minutes "
+                    "(podcast, interview, face caméra, live…).")
+        else:
+            note = ("Pas de clip : l'IA n'a trouvé aucun passage qui tienne seul et donne envie de regarder. "
+                    "Essayez une vidéo plus longue ou plus riche en échanges.")
+        db.update_video(video_id, note=note)
     return final
+
+
+def _maybe_retitle(db: DB, video_id: str, row, text: str) -> None:
+    """Vidéo envoyée en fichier : le nom du fichier (« ScreenRecording… ») est remplacé par un vrai titre."""
+    if not str(row["url"] or "").startswith("fichier:"):
+        return  # les vidéos YouTube gardent leur titre
+    try:
+        title = str((extract_json(text) or {}).get("video_title") or "").strip().strip("«»\"' ")[:80]
+    except (ValueError, AttributeError):
+        return
+    if len(title) >= 4:
+        db.update_video(video_id, title=title)
+        meta = json.loads(row["meta_json"] or "{}")
+        meta["title"] = title
+        db.update_video(video_id, meta=meta)
+        log.info("[%s] Titre de la vidéo : %s", video_id, title)

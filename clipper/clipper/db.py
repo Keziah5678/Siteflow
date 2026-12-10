@@ -53,7 +53,8 @@ CLIP_COLUMNS = {
 VIDEO_COLUMNS = {
     "user_id": "INTEGER",                        # propriétaire (NULL = administrateur)
     "format": "TEXT NOT NULL DEFAULT 'horizontal'",  # vertical | horizontal
-    "paused": "TEXT",                            # traitement en pause (clé manquante ou épuisée) : raison
+    "paused": "TEXT",
+    "note": "TEXT",                              # explication affichée quand la vidéo n'a donné aucun clip                            # traitement en pause (clé manquante ou épuisée) : raison
 }
 
 USER_COLUMNS = {

@@ -112,14 +112,19 @@ def test_envoi_direct_d_un_fichier(server, cfg, db, tmp_path):
     login(server)
     src = tmp_path / "Mon épisode.mp4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10",
-                    "-f", "lavfi", "-i", "sine", "-t", "3", "-c:v", "libx264", "-preset", "ultrafast",
+                    "-f", "lavfi", "-i", "sine", "-t", "61", "-c:v", "libx264", "-preset", "ultrafast",
                     "-c:a", "aac", str(src)], check=True)
     r = server.put("/api/upload", params={"name": src.name}, content=src.read_bytes())
     assert r.status_code == 200, r.text
     vid = r.json()["video_id"]
     row = db.video(vid)
     assert row["status"] == "telechargee" and row["title"] == "Mon épisode"
-    assert row["duration"] == pytest.approx(3, abs=0.2)
+    assert row["duration"] == pytest.approx(61, abs=0.3)
+    court = tmp_path / "court.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=5",
+                    "-t", "20", "-c:v", "libx264", "-preset", "ultrafast", str(court)], check=True)
+    r = server.put("/api/upload", params={"name": "court.mp4"}, content=court.read_bytes())
+    assert r.status_code == 400 and "trop courte" in r.json()["error"]
     assert server.put("/api/upload", params={"name": "x.exe"}, content=b"x").status_code == 400
 
 

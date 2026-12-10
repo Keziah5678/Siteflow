@@ -74,7 +74,7 @@
     {% if request.state.user %} · <a href="/logout">Se déconnecter</a>{% endif %}
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=10"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
   {% block scripts %}{% endblock %}
 </body>

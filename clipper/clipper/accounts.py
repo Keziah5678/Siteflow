@@ -94,7 +94,9 @@ def month_start() -> str:
 def used_seconds(db: DB, user_id: int) -> float:
     """Durée des vidéos ajoutées ce mois-ci (calendaire, UTC)."""
     return db.conn.execute(
-        "SELECT COALESCE(SUM(duration), 0) FROM videos WHERE user_id=? AND created_at>=?",
+        "SELECT COALESCE(SUM(duration), 0) FROM videos WHERE user_id=? AND created_at>=?"
+        " AND NOT (status='en_revue' AND NOT EXISTS (SELECT 1 FROM clips c WHERE c.video_id=videos.id"
+        " AND c.status != 'hors_duree'))",  # vidéo sans aucun clip : offerte
         (user_id, month_start())).fetchone()[0]
 
 
@@ -171,33 +173,13 @@ def change_password(db: DB, user, old: str, new: str) -> None:
 
 def delete_account(cfg: Config, db: DB, user) -> int:
     """Efface un compte client et tout ce qui lui appartient (fichiers compris). Renvoie le nombre de vidéos."""
-    import json
-    from pathlib import Path
-
     if user["is_admin"]:
         raise ValueError("Le compte administrateur ne peut pas être supprimé")
 
-    def rm(path) -> None:
-        if path:
-            Path(path).unlink(missing_ok=True)
-
     videos = db.user_videos(user["id"])
     for v in videos:
-        rm(v["file_path"])
-        for c in db.clips(v["id"]):
-            rm(c["clip_path"])
-            rm(c["thumb_path"])
-            for f in json.loads(c["frames_json"] or "{}").get("frames", []):
-                rm(f.get("path"))
-        for sub in ("transcripts", "llm"):
-            for f in cfg.subdir(sub).glob(f"{v['id']}.*"):
-                f.unlink(missing_ok=True)
+        delete_video(cfg, db, v["id"])
     with db.tx() as c:
-        for v in videos:
-            c.execute("DELETE FROM stats WHERE clip_id IN (SELECT id FROM clips WHERE video_id=?)", (v["id"],))
-            c.execute("DELETE FROM clips WHERE video_id=?", (v["id"],))
-            c.execute("DELETE FROM transcripts WHERE video_id=?", (v["id"],))
-            c.execute("DELETE FROM videos WHERE id=?", (v["id"],))
         c.execute("DELETE FROM push_subs WHERE user_id=?", (user["id"],))
         c.execute("DELETE FROM support WHERE user_id=?", (user["id"],))
         c.execute("DELETE FROM users WHERE id=?", (user["id"],))
@@ -205,6 +187,34 @@ def delete_account(cfg: Config, db: DB, user) -> int:
 
     token_path(cfg, user["id"]).unlink(missing_ok=True)
     return len(videos)
+
+
+def delete_video(cfg: Config, db: DB, video_id: str) -> None:
+    """Efface une vidéo, ses clips et tous leurs fichiers."""
+    import json
+    from pathlib import Path
+
+    def rm(path) -> None:
+        if path:
+            Path(path).unlink(missing_ok=True)
+
+    v = db.video(video_id)
+    if v is None:
+        return
+    rm(v["file_path"])
+    for c in db.clips(video_id):
+        rm(c["clip_path"])
+        rm(c["thumb_path"])
+        for f in json.loads(c["frames_json"] or "{}").get("frames", []):
+            rm(f.get("path"))
+    for sub in ("transcripts", "llm"):
+        for f in cfg.subdir(sub).glob(f"{video_id}.*"):
+            f.unlink(missing_ok=True)
+    with db.tx() as c:
+        c.execute("DELETE FROM stats WHERE clip_id IN (SELECT id FROM clips WHERE video_id=?)", (video_id,))
+        c.execute("DELETE FROM clips WHERE video_id=?", (video_id,))
+        c.execute("DELETE FROM transcripts WHERE video_id=?", (video_id,))
+        c.execute("DELETE FROM videos WHERE id=?", (video_id,))
 
 
 def has_youtube(cfg: Config, user) -> bool:

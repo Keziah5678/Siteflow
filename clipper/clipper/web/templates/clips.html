@@ -3,14 +3,18 @@
 {% block hero %}
 <div class="hero hero-compact">
   <a href="/" class="back-link">← Accueil</a>
-  <h1 class="video-h1">Vos {{ clips|length }} clips sont prêts</h1>
-  <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller.</p>
+  {% if not clips %}<h1 class="video-h1">{{ video.title }}</h1>
+  <p class="hero-sub">Aucun clip n'a pu être tiré de cette vidéo.</p>
+  {% else %}<h1 class="video-h1">Vos {{ clips|length }} clips sont prêts</h1>
+  <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller.</p>{% endif %}
 </div>
 {% endblock %}
 
 {% block content %}
 {% if not clips %}
-  <div class="empty-state card"><p><strong>Aucun clip trouvé dans cette vidéo.</strong><br>Essayez avec une vidéo où l'on parle davantage.</p></div>
+  <div class="empty-state card"><p><strong>Aucun clip dans cette vidéo.</strong><br>{{ video.note or "L'IA n'a trouvé aucun passage assez fort pour faire un clip." }}</p>
+  <p>Cette vidéo n'est décomptée ni de vos heures ni de vos crédits.</p>
+  <p><a class="btn primary" href="/">Importer une autre vidéo</a> <a class="btn" href="/assistant?sujet={{ ('Ma vidéo « ' ~ video.title ~ ' » n\'a donné aucun clip')|urlencode }}">Contacter l'assistant</a></p></div>
 {% endif %}
 <ul class="clip-grid">
   {% for c in clips %}

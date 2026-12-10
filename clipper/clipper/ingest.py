@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from .bounds import fmt_duration
 from .config import Config
 from .db import DB
 from .log import get_logger
@@ -208,6 +209,11 @@ def register_file(cfg: Config, db: DB, path: Path, original_name: str,
     attendait son fichier ; elle garde alors son identifiant et son lien YouTube.
     """
     duration = probe_duration(path)
+    # Fichier envoyé : au moins 1 min, et au moins deux fois la durée minimale d'un clip du format.
+    min_s = max(60.0, 2 * float(cfg.for_format(fmt).get("clips.min_duration_s", 30) or 30))
+    if duration and not attach_to and duration < min_s:
+        raise ValueError(f"Vidéo trop courte ({int(duration)} s) : il faut au moins {fmt_duration(min_s)} "
+                         "de vidéo où quelqu'un parle pour en tirer des clips")
     if user is not None and not user["is_admin"] and not attach_to:
         from . import accounts
         accounts.check_room(cfg, db, user, duration)
