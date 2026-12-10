@@ -36,7 +36,7 @@ packages = ["clipper", "clipper.web"]
 
 [tool.setuptools.package-data]
 "clipper" = ["assets/fonts/*"]
-"clipper.web" = ["templates/*.html", "static/*"]
+"clipper.web" = ["templates/*.html", "static/*", "static/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
