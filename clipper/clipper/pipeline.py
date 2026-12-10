@@ -32,9 +32,12 @@ FINAL_STATUS = VIDEO_STEPS[-1]
 
 def process_video(cfg: Config, db: DB, video_id: str) -> bool:
     """Fait avancer une vidéo jusqu'au bout. Renvoie True si elle est arrivée au statut final."""
+    advanced = False
     while True:
         row = db.video(video_id)
         if row["status"] not in STEPS:
+            if advanced and row["status"] == FINAL_STATUS:
+                _notify_ready(cfg, db, video_id)
             return row["status"] == FINAL_STATUS
         label, step = STEPS[row["status"]]
         vcfg = cfg.for_format(row["format"] if "format" in row.keys() else None)
@@ -54,6 +57,17 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
             db.set_error(video_id, f"{label} : statut inchangé")
             return False
         db.update_video(video_id, attempts=0, error=None)  # étape réussie : compteur remis à zéro
+        advanced = True
+
+
+def _notify_ready(cfg: Config, db: DB, video_id: str) -> None:
+    """Notification « vos clips sont prêts » sur le téléphone (jamais bloquante)."""
+    try:
+        from . import notify
+
+        notify.video_ready(cfg, db, video_id)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("[%s] Notification non envoyée : %s", video_id, exc)
 
 
 def run(cfg: Config, db: DB, only: str | None = None, force: bool = False) -> tuple[int, int, int]:

@@ -13,6 +13,26 @@ from clipper.transcript import Word
 from clipper.web import app as webapp
 
 
+class FakeHub:
+    """Hub WebSub de Google : enregistre les demandes d'abonnement au lieu d'appeler Internet."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, url, data=None, timeout=None):
+        self.calls.append(data)
+        return type("R", (), {"status_code": 202, "text": ""})()
+
+
+@pytest.fixture(autouse=True)
+def hub(monkeypatch):
+    from clipper import websub
+
+    fake = FakeHub()
+    monkeypatch.setattr(websub.httpx, "post", fake)
+    return fake
+
+
 @pytest.fixture
 def site(cfg, monkeypatch):
     monkeypatch.setenv("CLIPPER_PASSWORD", "secret-test")
@@ -331,8 +351,8 @@ class FakeProYouTube:
     def recent_uploads(self):
         return self.channel
 
-    def channel_title(self):
-        return "Ma Super Chaîne"
+    def channel_info(self):
+        return "UCsuperchaine0000000000a", "Ma Super Chaîne"
 
 
 def pro_client(site, db, cfg):
@@ -356,7 +376,7 @@ def test_offre_pro_et_page_d_acces(site, db, cfg):
     assert accounts.has_youtube(cfg, activate(db, "simple@exemple.fr", plan="pro"))
 
 
-def test_connexion_de_la_chaine_du_client(site, db, cfg, monkeypatch):
+def test_connexion_de_la_chaine_du_client(site, db, cfg, monkeypatch, hub):
     from clipper import youtube
 
     c = client(site)
@@ -374,6 +394,11 @@ def test_connexion_de_la_chaine_du_client(site, db, cfg, monkeypatch):
     assert r.headers["location"] == "/compte?youtube=ok" and seen["owner"] == user["id"]
     u = db.user(user["id"])
     assert u["yt_channel"] == "Ma Super Chaîne" and u["yt_since"]
+    # Le robot est branché : alertes YouTube demandées pour cette chaîne
+    assert u["yt_channel_id"] == "UCsuperchaine0000000000a" and u["websub_until"]
+    sub = hub.calls[-1]
+    assert sub["hub.mode"] == "subscribe" and sub["hub.callback"].endswith(f"/websub/{user['id']}")
+    assert sub["hub.topic"].endswith("channel_id=UCsuperchaine0000000000a")
     assert youtube.token_path(cfg, user["id"]) != youtube.token_path(cfg)  # pas la chaîne de l'admin
     assert "Ma Super Chaîne" in c.get("/compte").text
     assert c.post("/api/youtube/disconnect").status_code == 200
@@ -432,3 +457,88 @@ def test_nouvelles_videos_de_la_chaine_du_client(site, db, cfg, monkeypatch):
     v = db.video(accounts.video_prefix(user) + "nouvelle001")
     assert v["user_id"] == user["id"] and v["format"] == "vertical" and v["status"] == "attente_fichier"
     assert watch.check_user(cfg, db, db.user(user["id"]), yt_factory=fake) == 0  # pas de doublon
+
+
+ATOM = """<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+ <entry>
+  <id>yt:video:{vid}</id><yt:videoId>{vid}</yt:videoId><yt:channelId>{ch}</yt:channelId>
+  <title>Ma nouvelle vidéo</title><published>{pub}</published><updated>{pub}</updated>
+ </entry>
+</feed>"""
+
+
+def test_robot_alerte_youtube_puis_notification(site, db, cfg, monkeypatch):
+    import hashlib
+    import hmac
+
+    from clipper import notify, pipeline, watch, websub
+    from clipper.web import auth
+
+    c, user = pro_client(site, db, cfg)
+    db.update_user(user["id"], yt_since="2026-12-01T00:00:00Z", yt_channel_id="UCpro00000000000000000001")
+    anon = client(site)
+    # 1. Google vérifie l'abonnement
+    topic = websub.topic("UCpro00000000000000000001")
+    r = anon.get(f"/websub/{user['id']}", params={"hub.mode": "subscribe", "hub.topic": topic,
+                                                  "hub.challenge": "abc123"})
+    assert r.status_code == 200 and r.text == "abc123"
+    assert anon.get(f"/websub/{user['id']}", params={"hub.mode": "subscribe", "hub.topic": "x",
+                                                     "hub.challenge": "z"}).status_code == 404
+    # 2. Alerte « nouvelle vidéo » signée par le hub
+    body = ATOM.format(vid="nouvelle002", ch="UCpro00000000000000000001", pub="2026-12-10T08:00:00+00:00").encode()
+    sig = hmac.new(websub.secret(auth.secret_key(cfg.data_dir), user["id"]).encode(), body, hashlib.sha1).hexdigest()
+    sent = []
+    monkeypatch.setattr(notify, "sender", lambda cfg_, sub, payload: sent.append(payload) or 201)
+    db.add_push_sub(user["id"], "https://push.example/abc", "clé", "auth")
+    monkeypatch.setattr(watch, "links_ok", lambda cfg_: False)
+    assert anon.post(f"/websub/{user['id']}", content=body, headers={"X-Hub-Signature": "sha1=faux"}).json() == {"ok": False}
+    r = anon.post(f"/websub/{user['id']}", content=body, headers={"X-Hub-Signature": f"sha1={sig}"})
+    assert r.json()["added"] == 1
+    vid = accounts.video_prefix(user) + "nouvelle002"
+    assert db.video(vid)["status"] == "attente_fichier"
+    assert sent[-1]["title"] == "🎬 Nouvelle vidéo repérée"  # sans proxy : on demande le fichier
+    # Même alerte une deuxième fois (YouTube renvoie aussi les modifications) : pas de doublon
+    assert anon.post(f"/websub/{user['id']}", content=body, headers={"X-Hub-Signature": f"sha1={sig}"}).json()["added"] == 0
+    # 3. Clips prêts → « Vos clips sont prêts »
+    db.save_candidates(vid, [{"start": 0, "end": 40, "topic": "t", "score": 90}])
+    db.update_video(vid, status="decoupee")
+    monkeypatch.setitem(pipeline.STEPS, "decoupee", ("miniatures", lambda c_, d, v: d.update_video(v, status="en_revue")))
+    assert pipeline.process_video(cfg, db, vid)
+    assert sent[-1]["title"] == "✅ 1 clip(s) prêt(s) !" and sent[-1]["url"] == f"/video/{vid}"
+    # Appli désinstallée : l'abonnement est supprimé
+    monkeypatch.setattr(notify, "sender", lambda cfg_, sub, payload: 410)
+    notify.notify(cfg, db, user["id"], "t", "b")
+    assert db.push_subs(user["id"]) == []
+
+
+def test_activer_les_notifications(site, db, cfg, monkeypatch):
+    from clipper import notify
+
+    c = client(site)
+    signup(c)
+    activate(db, "client@exemple.fr")
+    assert "Activer les notifications" in c.get("/compte").text
+    key = c.get("/api/push/key").json()["key"]
+    assert len(key) == 87  # clé publique P-256 non compressée, en base64 URL
+    assert c.post("/api/push/subscribe", json={"endpoint": "http://pas-https"}).status_code == 400
+    sub = {"endpoint": "https://fcm.googleapis.com/fcm/send/xyz", "keys": {"p256dh": "p", "auth": "a"}}
+    assert c.post("/api/push/subscribe", json=sub).status_code == 200
+    monkeypatch.setattr(notify, "sender", lambda cfg_, s, payload: 201)
+    assert c.post("/api/push/test").status_code == 200
+    assert client(site).get("/api/push/key", follow_redirects=False).status_code in (302, 303, 401)
+
+
+def test_renouvellement_des_alertes_youtube(site, db, cfg, hub, monkeypatch):
+    from clipper import maintenance, websub
+
+    _, user = pro_client(site, db, cfg)
+    db.update_user(user["id"], yt_channel_id="UCpro00000000000000000001", yt_since="2026-12-01T00:00:00Z")
+    assert websub.needs_renewal(db.user(user["id"]))
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "clipper.example")
+    from clipper import watch
+
+    monkeypatch.setattr(watch, "check_user", lambda *a, **k: 0)
+    maintenance.pro_channels(cfg, db)
+    assert hub.calls[-1]["hub.callback"] == f"https://clipper.example/websub/{user['id']}"
+    assert not websub.needs_renewal(db.user(user["id"]))

@@ -414,5 +414,49 @@ const Clipper = (() => {
     window.addEventListener("appinstalled", () => { btn.hidden = true; document.getElementById("installed-note").hidden = false; });
   }
 
-  return { initIndex, initVideo, initPlans, initClips, initInstall, toast };
+  // --- Notifications sur le téléphone ------------------------------------------------
+  // iPhone : uniquement dans l'appli ajoutée à l'écran d'accueil (iOS 16.4 ou plus récent).
+  function initNotifications() {
+    const box = document.getElementById("notif-box");
+    if (!box) return;
+    const btn = box.querySelector("[data-notif-on]");
+    const state = box.querySelector("[data-notif-state]");
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    function show(text, ok) { state.textContent = text; state.className = "notif-state " + (ok ? "ok" : "warn"); }
+    if (!supported) {
+      btn.hidden = true;
+      show(isIOS && !standalone
+        ? "Sur iPhone, installez d'abord l'appli (bouton « Télécharger l'appli » en bas de page), ouvrez-la depuis l'écran d'accueil, puis revenez ici."
+        : "Ce navigateur ne permet pas les notifications.", false);
+      return;
+    }
+    if (Notification.permission === "granted") show("✓ Notifications activées sur cet appareil.", true);
+    if (Notification.permission === "denied") show("Notifications bloquées : autorisez Clipper dans les réglages du téléphone.", false);
+    function b64ToBytes(b64) {
+      const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+      const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+      return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    }
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        if ((await Notification.requestPermission()) !== "granted") throw new Error("Notifications refusées");
+        const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
+        const { key } = await api("/api/push/key");
+        const sub = (await reg.pushManager.getSubscription()) ||
+          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }));
+        await api("/api/push/subscribe", sub.toJSON());
+        await api("/api/push/test", {});
+        show("✓ Notifications activées sur cet appareil.", true);
+      } catch (e) {
+        show(e.message, false);
+      }
+      btn.disabled = false;
+    };
+  }
+
+  return { initIndex, initVideo, initPlans, initClips, initInstall, initNotifications, toast };
 })();

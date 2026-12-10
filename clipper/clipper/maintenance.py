@@ -60,11 +60,14 @@ def youtube_connected(cfg: Config) -> bool:
 
 def pro_channels(cfg: Config, db: DB) -> None:
     """Offre Pro : nouvelles vidéos des chaînes connectées, puis envoi des clips que le client a publiés."""
-    from . import accounts, watch
+    from . import accounts, notify, watch, websub
+    from .web.auth import secret_key
 
     for user in db.users():
         if user["is_admin"] or not accounts.has_youtube(cfg, user) or not token_path(cfg, user["id"]).exists():
             continue
+        if websub.needs_renewal(user):  # alertes YouTube en temps réel (abonnement de 10 jours)
+            websub.subscribe(cfg, db, user, secret_key(cfg.data_dir), notify.site_url())
         try:
             if watch.check_user(cfg, db, user):
                 pipeline.run(cfg, db)

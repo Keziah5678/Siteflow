@@ -18,6 +18,7 @@ dependencies = [
   "google-api-python-client>=2.130",
   "google-auth-oauthlib>=1.2",
   "tzdata",
+  "pywebpush>=2",  # notifications sur le téléphone (Web Push)
 ]
 
 [project.optional-dependencies]

@@ -53,6 +53,8 @@ VIDEO_COLUMNS = {
 USER_COLUMNS = {
     "yt_channel": "TEXT",                        # nom de la chaîne YouTube connectée (offre Pro)
     "yt_since": "TEXT",                          # nouvelles vidéos clippées à partir de cette date (UTC)
+    "yt_channel_id": "TEXT",                     # identifiant UC… (alertes YouTube en temps réel)
+    "websub_until": "TEXT",                      # fin de l'abonnement aux alertes YouTube (UTC)
 }
 
 SCHEMA = """
@@ -70,6 +72,14 @@ CREATE TABLE IF NOT EXISTS users (
     period_end      TEXT,                      -- fin de la période payée (UTC, ISO)
     cancel_at_end   INTEGER NOT NULL DEFAULT 0,
     created_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS push_subs (
+    endpoint    TEXT PRIMARY KEY,              -- adresse du service de notification de l'appareil
+    user_id     INTEGER NOT NULL,
+    p256dh      TEXT NOT NULL,
+    auth        TEXT NOT NULL,
+    created_at  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS sources (
@@ -253,6 +263,20 @@ class DB:
 
     def users(self) -> list[sqlite3.Row]:
         return self.conn.execute("SELECT * FROM users ORDER BY id").fetchall()
+
+    # --- Notifications -------------------------------------------------------
+    def add_push_sub(self, user_id: int, endpoint: str, p256dh: str, auth: str) -> None:
+        with self.tx() as c:
+            c.execute("INSERT INTO push_subs(endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?)"
+                      " ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh,"
+                      " auth=excluded.auth", (endpoint, user_id, p256dh, auth, now()))
+
+    def push_subs(self, user_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM push_subs WHERE user_id=?", (user_id,)).fetchall()
+
+    def delete_push_sub(self, endpoint: str) -> None:
+        with self.tx() as c:
+            c.execute("DELETE FROM push_subs WHERE endpoint=?", (endpoint,))
 
     # --- Transcriptions ----------------------------------------------------
     def transcript(self, video_id: str) -> sqlite3.Row | None:

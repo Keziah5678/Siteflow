@@ -60,8 +60,6 @@ def check_user(cfg: Config, db: DB, user, yt_factory: Callable[..., YouTube] = Y
     On ignore ce qui précède la connexion (`yt_since`) et les clips que Clipper a lui-même publiés
     sur sa chaîne (sinon on clipperait ses propres clips). Renvoie le nombre de vidéos ajoutées.
     """
-    from . import accounts
-
     since = user["yt_since"]
     if not since:
         return 0
@@ -71,27 +69,47 @@ def check_user(cfg: Config, db: DB, user, yt_factory: Callable[..., YouTube] = Y
     quota.spend(cfg, db, "list")
     quota.spend(cfg, db, "list")
     videos = yt_factory(cfg, user_id=user["id"]).recent_uploads()
-    ours = {r[0] for r in db.conn.execute("SELECT youtube_id FROM clips WHERE youtube_id IS NOT NULL")}
-    prefix = accounts.video_prefix(user)
     added = 0
     for v in videos:
-        if not v.get("published_at") or v["published_at"] < since or v["id"] in ours:
-            continue
-        vid = prefix + v["id"]
-        if db.video(vid):
-            continue
-        try:
-            accounts.check_room(cfg, db, user, 0)
-        except (PermissionError, ValueError) as exc:
-            log.info("Client %s : nouvelle vidéo « %s » non traitée (%s)", user["id"], v["title"], exc)
+        status = add_channel_video(cfg, db, user, v)
+        if status == "full":
             break
-        url = f"https://www.youtube.com/watch?v={v['id']}"
-        if db.add_video(vid, url, "veille:pro", v["title"], None, user_id=user["id"], fmt="vertical"):
+        if status:
             added += 1
-            if not links_ok(cfg):
-                db.update_video(vid, status=WAITING)
-            log.info("Client %s : nouvelle vidéo détectée sur sa chaîne : %s", user["id"], v["title"])
     return added
+
+
+def add_channel_video(cfg: Config, db: DB, user, v: dict) -> str | None:
+    """Ajoute une vidéo de la chaîne d'un client Pro. Renvoie l'id ajouté, « full » si le forfait
+    est épuisé, ou None si la vidéo est ignorée (déjà connue, antérieure à la connexion, clip Clipper)."""
+    from . import accounts
+
+    since = user["yt_since"]
+    if not since or not v.get("published_at") or v["published_at"] < since:
+        return None  # publiée avant la connexion : on ne retraite pas tout l'historique
+    if db.conn.execute("SELECT 1 FROM clips WHERE youtube_id=?", (v["id"],)).fetchone():
+        return None  # un clip que Clipper a lui-même publié sur la chaîne
+    vid = accounts.video_prefix(user) + v["id"]
+    if db.video(vid):
+        return None
+    try:
+        accounts.check_room(cfg, db, user, 0)
+    except (PermissionError, ValueError) as exc:
+        log.info("Client %s : nouvelle vidéo « %s » non traitée (%s)", user["id"], v.get("title"), exc)
+        return "full"
+    url = f"https://www.youtube.com/watch?v={v['id']}"
+    if not db.add_video(vid, url, "veille:pro", v.get("title") or "", None, user_id=user["id"], fmt="vertical"):
+        return None
+    log.info("Client %s : nouvelle vidéo sur sa chaîne : %s", user["id"], v.get("title"))
+    if not links_ok(cfg):
+        db.update_video(vid, status=WAITING)
+        try:
+            from . import notify
+
+            notify.video_waiting(cfg, db, vid)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Notification non envoyée : %s", exc)
+    return vid
 
 
 def since_now() -> str:

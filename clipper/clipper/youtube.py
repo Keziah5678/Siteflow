@@ -178,11 +178,11 @@ class YouTube:
                  "published_at": i.get("contentDetails", {}).get("videoPublishedAt") or i["snippet"].get("publishedAt")}
                 for i in items.get("items", [])]
 
-    def channel_title(self) -> str:
-        """Nom de la chaîne connectée (1 unité)."""
+    def channel_info(self) -> tuple[str, str]:
+        """(identifiant UC…, nom) de la chaîne connectée (1 unité)."""
         ch = self._run(self.api.channels().list(part="snippet", mine=True))
         items = ch.get("items") or []
-        return items[0]["snippet"]["title"] if items else ""
+        return (items[0]["id"], items[0]["snippet"]["title"]) if items else ("", "")
 
     def channel_uploads(self, ref: str) -> list[dict]:
         """Dernières vidéos d'une chaîne publique (2 unités) : [{id, title, published_at}].

@@ -24,7 +24,8 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import accounts, billing, cut, ingest, maintenance, pipeline, publish, quota, stats, thumbs, watch, youtube
+from .. import (accounts, billing, cut, ingest, maintenance, notify, pipeline, publish, quota, stats, thumbs, watch,
+               websub, youtube)
 from ..bounds import fmt_duration
 from ..config import Config
 from ..db import DB, now
@@ -652,13 +653,17 @@ def create_app(cfg: Config) -> FastAPI:
             get_logger("web").error("Connexion YouTube : %s", exc)
             return RedirectResponse(f"{back}?youtube=erreur")
         if owner is not None:
-            name = ""
+            channel_id, name = "", ""
             try:
                 quota.spend(cfg, db(), "list")
-                name = youtube.YouTube(cfg, user_id=owner).channel_title()
+                channel_id, name = youtube.YouTube(cfg, user_id=owner).channel_info()
             except Exception as exc:  # noqa: BLE001
-                get_logger("web").warning("Nom de la chaîne du client %s : %s", owner, exc)
-            db().update_user(owner, yt_channel=name or "Ma chaîne", yt_since=watch.since_now())
+                get_logger("web").warning("Chaîne du client %s : %s", owner, exc)
+            d = db()
+            d.update_user(owner, yt_channel=name or "Ma chaîne", yt_channel_id=channel_id or None,
+                          yt_since=watch.since_now())
+            # Le « bot » : YouTube prévient Clipper dès que le client publie une vidéo.
+            websub.subscribe(cfg, d, d.user(owner), key, base)
         get_logger("web").info("Chaîne YouTube connectée%s", "" if owner is None else f" (client {owner})")
         return RedirectResponse(f"{back}?youtube=ok")
 
@@ -667,8 +672,63 @@ def create_app(cfg: Config) -> FastAPI:
         owner = youtube_owner(request)
         if owner is None:
             raise HTTPException(400, "Réglages → Chaîne YouTube pour la chaîne de l'administrateur")
+        d = db()
+        websub.subscribe(cfg, d, d.user(owner), key, public_base(request), mode="unsubscribe")
         youtube.token_path(cfg, owner).unlink(missing_ok=True)
-        db().update_user(owner, yt_channel=None, yt_since=None)
+        d.update_user(owner, yt_channel=None, yt_channel_id=None, yt_since=None, websub_until=None)
+        return {"ok": True}
+
+    # --- Alertes YouTube en temps réel (offre Pro) ---------------------------------
+    @app.get("/websub/{user_id}")
+    def websub_verify(user_id: int, request: Request):
+        """Le hub de Google vérifie qu'on a bien demandé l'abonnement : on renvoie hub.challenge."""
+        q = request.query_params
+        u = db().user(user_id)
+        expected = websub.topic(u["yt_channel_id"]) if u and u["yt_channel_id"] else None
+        if q.get("hub.mode") == "unsubscribe" and q.get("hub.challenge"):
+            return HTMLResponse(q["hub.challenge"], media_type="text/plain")
+        if not expected or q.get("hub.topic") != expected or not q.get("hub.challenge"):
+            raise HTTPException(404, "Abonnement inconnu")
+        return HTMLResponse(q["hub.challenge"], media_type="text/plain")
+
+    @app.post("/websub/{user_id}")
+    async def websub_push(user_id: int, request: Request):
+        """Alerte « nouvelle vidéo » : on l'ajoute et on lance le traitement tout de suite."""
+        body = await request.body()
+        if not websub.valid_signature(key, user_id, body, request.headers.get("x-hub-signature")):
+            return JSONResponse({"ok": False}, status_code=202)  # signature fausse : ignorée sans indice
+        d = db()
+        u = d.user(user_id)
+        if not u or not accounts.has_youtube(cfg, u) or not u["yt_channel_id"]:
+            return {"ok": True}
+        added = [vid for v in websub.parse(body)
+                 if v["channel_id"] == u["yt_channel_id"]
+                 and (vid := watch.add_channel_video(cfg, d, u, v)) not in (None, "full")]
+        if added and watch.links_ok(cfg):
+            runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
+        return {"ok": True, "added": len(added)}
+
+    # --- Notifications sur le téléphone ---------------------------------------------
+    @app.get("/api/push/key")
+    def api_push_key():
+        return {"key": notify.public_key(cfg)}
+
+    @app.post("/api/push/subscribe")
+    async def api_push_subscribe(request: Request):
+        sub = await request.json()
+        keys = sub.get("keys") or {}
+        endpoint = str(sub.get("endpoint", ""))
+        if not endpoint.startswith("https://") or not keys.get("p256dh") or not keys.get("auth"):
+            raise HTTPException(400, "Abonnement aux notifications invalide")
+        db().add_push_sub(request.state.user["id"], endpoint, keys["p256dh"], keys["auth"])
+        return {"ok": True}
+
+    @app.post("/api/push/test")
+    def api_push_test(request: Request):
+        n = notify.notify(cfg, db(), request.state.user["id"], "🔔 Notifications activées",
+                          "Clipper vous préviendra dès que vos clips sont prêts.", "/")
+        if not n:
+            raise HTTPException(409, "Aucun appareil n'a reçu la notification : réactivez-les sur ce téléphone")
         return {"ok": True}
 
     @app.post("/api/clip/{clip_id}/youtube")
