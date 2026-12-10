@@ -387,6 +387,7 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .link-option { margin-top: 14px; text-align: left; }
 .link-option summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; }
 .link-option .add-form { margin-top: 10px; box-shadow: none; border: 1px solid var(--line); }
+.hero > .link-option summary { color: rgba(255,255,255,.92); }
 .period-choice { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; }
 .period-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
 .period-opt:has(input:checked) { border-color: var(--violet-2); background: var(--soft); }

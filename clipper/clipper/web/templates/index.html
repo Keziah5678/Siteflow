@@ -29,29 +29,31 @@
   </div>
   {% endif %}
   {% else %}
-  <h1>Collez un lien,<br><span class="grad-text">récupérez vos clips.</span></h1>
-  <p class="hero-sub">YouTube, TikTok, Instagram, Twitch, Google Drive, Dropbox… ou un fichier de votre téléphone. L'IA trouve les meilleurs moments et prépare les clips.</p>
+  <h1>Importez une vidéo,<br><span class="grad-text">récupérez vos clips.</span></h1>
+  <p class="hero-sub">Choisissez une vidéo dans vos Photos ou vos Fichiers : l'IA trouve les meilleurs moments et prépare les clips.</p>
 
   {% if usage.active %}
-  <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
-    <label for="add-url" class="sr-only">Lien de la vidéo</label>
-    <input id="add-url" type="url" inputmode="url" placeholder="Collez le lien d'une vidéo…" required autocomplete="off">
-    <button class="btn primary big" type="submit">Créer les clips</button>
-  </form>
+  <div class="upload-hero">
+    <label class="btn gold big upload-big" for="upload-file">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
+      Importer une vidéo
+    </label>
+    <input id="upload-file" type="file" accept="video/*" class="sr-only">
+  </div>
   <fieldset class="format-choice">
     <legend class="sr-only">Format des clips</legend>
     {% for key, f in FORMATS.items() %}
     <label class="format-opt"><input type="radio" name="format" value="{{ key }}" {{ 'checked' if key == 'vertical' }}><span>{{ f.label }}</span></label>
     {% endfor %}
   </fieldset>
-  <div class="upload-row">
-    <span>ou</span>
-    <label class="btn glass" for="upload-file">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
-      Envoyer un fichier vidéo
-    </label>
-    <input id="upload-file" type="file" accept="video/*" class="sr-only">
-  </div>
+  <details class="link-option">
+    <summary>Ou coller un lien (YouTube, TikTok, Drive…)</summary>
+    <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
+      <label for="add-url" class="sr-only">Lien de la vidéo</label>
+      <input id="add-url" type="url" inputmode="url" placeholder="https://…" required autocomplete="off">
+      <button class="btn primary" type="submit">Créer les clips</button>
+    </form>
+  </details>
   {% else %}
   <div class="upload-hero">
     <a class="btn gold big" href="/compte#offres">Choisir un abonnement</a>
@@ -95,7 +97,7 @@
   {% if not videos %}
     <div class="empty-state card">
       <img src="/static/logo.svg" alt="" width="56" height="56">
-      <p><strong>Aucune vidéo pour l'instant.</strong><br>{{ 'Collez un lien' if user.is_admin else 'Choisissez une vidéo' }} en haut de la page pour commencer.</p>
+      <p><strong>Aucune vidéo pour l'instant.</strong><br>Importez une vidéo en haut de la page pour commencer.</p>
     </div>
   {% else %}
   <ul class="video-list">
