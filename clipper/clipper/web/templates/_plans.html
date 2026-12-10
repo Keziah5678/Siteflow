@@ -11,6 +11,10 @@
       <span data-price-month><strong>{{ p.monthly }} €</strong> / mois</span>
       <span data-price-year hidden><strong>{{ p.yearly }} €</strong> / an <small>soit {{ "%.2f"|format(p.yearly / 12) | replace('.', ',') }} € / mois</small></span>
     </p>
+    {% set fo = founder_offer() %}
+    {% if fo.left > 0 and not (me and (me.is_admin or me.activated_at)) %}
+    <p class="founder-price">Tarif fondateur : <span data-price-month><strong>{{ "%.2f"|format(founder_price(p.monthly))|replace('.', ',')|replace(',00', '') }} €</strong> / mois</span><span data-price-year hidden><strong>{{ "%.2f"|format(founder_price(p.yearly))|replace('.', ',')|replace(',00', '') }} €</strong> / an</span> à vie</p>
+    {% endif %}
     <ul class="plan-list">
       <li><strong>{{ p.hours }} h de téléchargement</strong> par mois = <strong>{{ p.credits|credits }} crédits</strong> (environ {{ p.hours * 10 }} clips)</li>
       <li>Clips verticaux sous-titrés automatiquement</li>

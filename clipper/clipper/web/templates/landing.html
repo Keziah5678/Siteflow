@@ -3,6 +3,9 @@
 {% block hero %}
 <div class="hero landing-hero">
   {% if deleted %}<p class="welcome-note" role="status">Votre compte a bien été supprimé. À bientôt !</p>{% endif %}
+  {% if invited %}<p class="welcome-note invite-note" role="status">🎁 Un ami vous invite : <strong>votre 2ᵉ mois est offert</strong> après votre premier paiement.</p>{% endif %}
+  {% set fo = founder_offer() %}
+  {% if fo.left > 0 %}<p class="founder-note"><strong>Offre de lancement :</strong> -{{ fo.percent }} % à vie pour les {{ fo.seats }} premiers abonnés · plus que <strong>{{ fo.left }}</strong> place{{ 's' if fo.left > 1 }}</p>{% endif %}
   <h1>Importez une vidéo.<br><span class="grad-text">Récupérez vos meilleurs clips.</span></h1>
   <p class="hero-sub">L'IA de Clipper regarde votre vidéo, repère les moments les plus forts et vous rend des clips prêts à publier : cadrés en vertical, sous-titrés, avec leurs titres.</p>
   <div class="cta-row">
@@ -26,6 +29,20 @@
     <li class="card"><span class="how-num">3</span><h3>Publiez en un geste</h3><p>Touchez « Publier » : TikTok, YouTube ou Instagram s'ouvre avec le clip et son titre. C'est tout.</p></li>
   </ol>
 </section>
+
+{% if examples %}
+<section class="section" aria-labelledby="t-ex" id="exemples">
+  <h2 id="t-ex" class="center-title">Des clips faits avec Clipper</h2>
+  <ul class="example-grid">
+    {% for c in examples %}
+    <li class="example card">
+      <video src="/exemples/{{ c.id }}.mp4#t=0.1" controls playsinline muted preload="metadata" aria-label="{{ c.title or c.topic }}"></video>
+      <p>{{ c.title or c.topic }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <section class="section" aria-labelledby="t-feat">
   <h2 id="t-feat" class="center-title">Tout ce qu'il faut pour percer</h2>

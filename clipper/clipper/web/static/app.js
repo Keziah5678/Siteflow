@@ -162,6 +162,45 @@ const Clipper = (() => {
     toast("Mot de passe provisoire créé : vérifiez la réponse puis touchez « Répondre »");
   };
 
+  // Lien de parrainage : partage du téléphone (Messages, WhatsApp…), sinon copie.
+  document.querySelectorAll("[data-share-link]").forEach((b) =>
+    (b.onclick = async () => {
+      const url = b.dataset.shareLink, text = b.dataset.shareText || "";
+      if (navigator.share) {
+        try { await navigator.share({ title: "Clipper", text, url }); return; }
+        catch (e) { if (e.name === "AbortError") return; }
+      }
+      try { await navigator.clipboard.writeText(`${text} ${url}`.trim()); toast("Lien copié : collez-le à vos amis"); }
+      catch (_) { toast("Copiez le lien affiché", true); }
+    }));
+
+  // Vitrine (admin) : montrer un clip en exemple sur la page de vente.
+  document.querySelectorAll("[data-featured]").forEach((b) =>
+    (b.onclick = async () => {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      if (await safe(() => api(`/api/clip/${b.dataset.featured}/featured`, { featured: on }),
+                      on ? "Clip ajouté aux exemples de la page de vente" : "Clip retiré des exemples")) {
+        b.setAttribute("aria-pressed", String(on));
+        b.textContent = on ? "★ En vitrine" : "☆ Mettre en vitrine";
+      }
+    }));
+
+  // Résultats (admin) : ambassadeurs et versements de commissions.
+  const ambForm = document.getElementById("amb-form");
+  if (ambForm) ambForm.onsubmit = async (e) => {
+    e.preventDefault();
+    if (await safe(() => api("/api/admin/ambassador", { email: document.getElementById("amb-email").value,
+                                                       pct: document.getElementById("amb-pct").value }), "Ambassadeur enregistré"))
+      setTimeout(() => location.reload(), 900);
+  };
+  document.querySelectorAll("[data-payout]").forEach((b) =>
+    (b.onclick = async () => {
+      const amount = prompt("Montant versé (€) :", b.dataset.amount);
+      if (!amount) return;
+      if (await safe(() => api("/api/admin/payout", { user_id: b.dataset.payout, amount }), "Versement noté"))
+        setTimeout(() => location.reload(), 900);
+    }));
+
   let polling = false, wasBusy = false, lastStatuses = null;
   async function poll() {
     if (polling) return;

@@ -135,6 +135,13 @@ def checkout_url(cfg: Config, db: DB, user, plan: str, interval: str, base: str)
         "subscription_data": {"metadata": {"clipper_user": str(user["id"]), "clipper_plan": plan}},
         "metadata": {"clipper_user": str(user["id"])},
     }
+    from . import growth
+
+    if growth.founder_eligible(cfg, db, user):
+        # Offre fondateur : remise à vie (un seul bon de réduction possible au Checkout).
+        data["discounts"] = [{"coupon": growth.founder_coupon(cfg)}]
+        data.pop("allow_promotion_codes")
+        data["metadata"]["clipper_founder"] = str(int(growth.founder_percent(cfg)))
     if user["stripe_customer"]:
         data["customer"] = user["stripe_customer"]
     else:
@@ -176,6 +183,9 @@ def confirm_checkout(db: DB, user, session_id: str) -> bool:
     if not isinstance(sub, dict):
         return False
     apply_subscription(db, user["id"], sub)
+    founder = (session.get("metadata") or {}).get("clipper_founder")
+    if founder and founder.isdigit() and not user["founder"]:
+        db.update_user(user["id"], founder=int(founder))
     log.info("Abonnement activé pour le compte %s", user["id"])
     return True
 

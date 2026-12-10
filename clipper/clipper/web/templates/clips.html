@@ -57,6 +57,12 @@
   </li>
   {% endfor %}
 </ul>
+{% if invite_link and clips %}
+<aside class="card invite-card" aria-label="Parrainage">
+  <p><strong>🎁 Offrez 1 mois à un ami créateur</strong> (et recevez-en un) : il s'abonne avec votre lien, vous avez chacun un mois offert.</p>
+  <button class="btn" type="button" data-share-link="{{ invite_link }}" data-share-text="Je crée mes clips TikTok, Shorts et Reels avec Clipper : l'IA trouve les meilleurs moments de mes vidéos. Avec ce lien, ton 2ᵉ mois est offert 🎁">Partager mon lien</button>
+</aside>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}<script>Clipper.initClips();</script>{% endblock %}

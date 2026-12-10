@@ -125,6 +125,14 @@ business:
   stripe_pct: 1.5        # frais Stripe : pourcentage…
   stripe_fixed_eur: 0.25 # …plus un fixe par paiement
 
+# Croissance : offre fondateur, parrainage, ambassadeurs (voir growth.py).
+growth:
+  founder_seats: 100       # les N premiers abonnés…
+  founder_percent: 30      # …gardent cette remise à vie (0 = offre fermée)
+  referral: true           # parrainage : 1 mois offert au parrain et au filleul après le 1er paiement du filleul
+  ambassador_pct: 25       # commission proposée aux ambassadeurs (modifiable par ambassadeur)
+  ambassador_months: 12    # commission versée pendant les N premiers mois de chaque filleul
+
 legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
   contact: ""             # e-mail de contact affiché aux clients

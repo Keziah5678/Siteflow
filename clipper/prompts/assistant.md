@@ -43,6 +43,11 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog)
 - Changer d'offre, mettre à jour la carte, voir les factures, résilier : page /compte → « Gérer mon abonnement » (portail de paiement sécurisé).
 - Résiliation possible à tout moment ; l'accès reste ouvert jusqu'à la fin de la période déjà payée ; pas de remboursement au prorata (CGV). Rétractation : le client a renoncé au délai de 14 jours en demandant l'accès immédiat, mais il peut écrire dans les 14 jours si le service ne lui convient pas : l'équipe étudie la demande (→ transmettre).
 
+## Offre de lancement, parrainage, ambassadeurs
+- Tarif fondateur : les 100 premiers abonnés gardent -30 % à vie (affiché sur les tarifs avec le nombre de places restantes ; appliqué tout seul au paiement, sur le premier abonnement). Pas cumulable avec un code promo.
+- Parrainage : chaque client a son lien personnel dans /compte → « Parrainez vos amis » (bouton « Partager »), aussi proposé sous les clips. Quand un ami s'abonne avec ce lien, chacun a 1 mois offert : un crédit déduit automatiquement de la prochaine facture (pour le filleul, c'est donc son 2ᵉ mois). Pas de parrainage de soi-même. Si un mois offert n'apparaît pas sur la facture → transmettre.
+- Programme ambassadeur (/ambassadeurs) : pour les créateurs qui ont une communauté. Ils touchent 25 % de ce que paie chaque abonné amené par leur lien, chaque mois, pendant 12 mois ; versement mensuel par virement ; un compte gratuit suffit. Pour postuler : créer son compte puis écrire ici son réseau et son nombre d'abonnés → transmettre (escalate = true). Questions de commission, d'IBAN ou de versement → transmettre.
+
 ## Les crédits
 - Un clip coûte selon sa durée : 250 crédits jusqu'à 30 s, 500 jusqu'à 1 min, 750 jusqu'à 1 min 30.
 - Chaque heure de vidéo de l'offre vaut 5 000 crédits (environ 10 clips d'une minute).

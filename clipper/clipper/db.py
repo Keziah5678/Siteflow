@@ -27,6 +27,7 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 # Colonnes ajoutées après la phase 1 (migration automatique d'une base existante).
 CLIP_COLUMNS = {
     "auto_pub": "INTEGER NOT NULL DEFAULT 0",  # 1 = choisi par la publication automatique (envois espacés)
+    "featured": "INTEGER NOT NULL DEFAULT 0",  # 1 = montré en exemple sur la page de vente
     "views": "INTEGER",         # vues YouTube (page Résultats), relevées par results.refresh
     "likes": "INTEGER",
     "comments": "INTEGER",
@@ -64,6 +65,12 @@ USER_COLUMNS = {
     "websub_until": "TEXT",                      # fin de l'abonnement aux alertes YouTube (UTC)
     "auto_pub": "INTEGER NOT NULL DEFAULT 0",    # offre Pro : nombre de meilleurs clips publiés tout seuls (0 = non)
     "credit_alert": "TEXT",                      # mois (AAAA-MM) de la dernière alerte « crédits bientôt épuisés »
+    "ref_code": "TEXT",                          # code de parrainage personnel (lien /r/<code>)
+    "referred_by": "INTEGER",                    # compte qui a parrainé ce client
+    "founder": "INTEGER NOT NULL DEFAULT 0",     # tarif fondateur : % de remise à vie (0 = non)
+    "activated_at": "TEXT",                      # premier abonnement actif (UTC)
+    "referral_rewarded": "INTEGER NOT NULL DEFAULT 0",  # 1 = mois offerts du parrainage déjà donnés
+    "affiliate_pct": "REAL NOT NULL DEFAULT 0",  # ambassadeur : commission en % (0 = non)
 }
 
 SCHEMA = """
@@ -101,6 +108,31 @@ CREATE TABLE IF NOT EXISTS support (
     created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS support_owner ON support(user_id, guest);
+
+CREATE TABLE IF NOT EXISTS rewards (           -- mois offerts (parrainage), crédités sur le compte Stripe
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,              -- qui reçoit
+    kind        TEXT NOT NULL,                 -- parrain | filleul
+    other_id    INTEGER,                       -- l'autre compte du parrainage
+    amount_eur  REAL NOT NULL,
+    created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS commissions (       -- ambassadeurs : une ligne par filleul abonné et par mois
+    ambassador_id INTEGER NOT NULL,
+    referee_id    INTEGER NOT NULL,
+    month         TEXT NOT NULL,               -- AAAA-MM
+    amount_eur    REAL NOT NULL,
+    created_at    TEXT NOT NULL,
+    PRIMARY KEY (ambassador_id, referee_id, month)
+);
+
+CREATE TABLE IF NOT EXISTS payouts (           -- commissions versées aux ambassadeurs
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ambassador_id INTEGER NOT NULL,
+    amount_eur    REAL NOT NULL,
+    created_at    TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS devices (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,

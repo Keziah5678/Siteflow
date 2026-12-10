@@ -98,6 +98,7 @@
       <button class="btn primary" type="button" data-decision="valide">✓ Valider <kbd>V</kbd></button>
       <button class="btn danger" type="button" data-decision="rejete">✕ Rejeter <kbd>X</kbd></button>
       <button class="btn ghost" type="button" data-decision="candidat">Remettre à décider</button>
+      <button class="btn ghost" type="button" data-featured="{{ c.id }}" aria-pressed="{{ 'true' if c.featured else 'false' }}" title="Montrer ce clip sur la page de vente">{{ '★ En vitrine' if c.featured else '☆ Mettre en vitrine' }}</button>
     </div>
     {% else %}
     <div class="decision">

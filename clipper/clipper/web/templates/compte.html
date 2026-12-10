@@ -83,6 +83,32 @@
 {% if usage.active %}{{ offers_html }}{% endif %}
 
 {% if not user.is_admin %}
+{% if not user.is_admin and (referral_on or amb) %}
+<section class="card section-card" aria-labelledby="t-ref" id="parrainage">
+  <h2 id="t-ref">{{ 'Programme ambassadeur' if amb else 'Parrainez vos amis' }}</h2>
+  {% if amb %}
+  <p>Vous touchez <strong>{{ user.affiliate_pct|round|int }} %</strong> de ce que paie chaque créateur abonné grâce à votre lien, chaque mois. Vos filleuls ont aussi leur 2ᵉ mois offert.</p>
+  <ul class="stat-row">
+    <li><strong>{{ ref.subscribed }}</strong><span>abonné{{ 's' if ref.subscribed > 1 }} grâce à vous</span></li>
+    <li><strong>{{ "%.2f"|format(amb.this_month)|replace('.', ',') }} €</strong><span>ce mois-ci</span></li>
+    <li><strong>{{ "%.2f"|format(amb.due)|replace('.', ',') }} €</strong><span>à recevoir</span></li>
+  </ul>
+  <p class="hint small">Total gagné : {{ "%.2f"|format(amb.earned)|replace('.', ',') }} € · déjà versé : {{ "%.2f"|format(amb.paid)|replace('.', ',') }} €. Les commissions sont versées chaque mois par virement : pour donner votre IBAN, écrivez à l'<a href="/assistant?sujet={{ 'Mon IBAN pour les commissions d\'ambassadeur'|urlencode }}">assistant</a>.</p>
+  {% else %}
+  <p>Un ami s'abonne avec votre lien : <strong>vous avez chacun 1 mois offert</strong>, déduit automatiquement de votre prochaine facture.</p>
+  <ul class="stat-row">
+    <li><strong>{{ ref.signed_up }}</strong><span>inscrit{{ 's' if ref.signed_up > 1 }}</span></li>
+    <li><strong>{{ ref.subscribed }}</strong><span>abonné{{ 's' if ref.subscribed > 1 }}</span></li>
+    <li><strong>{{ ref.months_offered }}</strong><span>mois offert{{ 's' if ref.months_offered > 1 }}</span></li>
+  </ul>
+  {% endif %}
+  <label class="field-label" for="ref-link">Votre lien personnel</label>
+  <div class="copy-row"><input id="ref-link" type="text" value="{{ ref_link }}" readonly>
+    <button class="btn primary" type="button" data-share-link="{{ ref_link }}" data-share-text="Je crée mes clips TikTok, Shorts et Reels avec Clipper : l'IA trouve les meilleurs moments de mes vidéos. Avec ce lien, ton 2ᵉ mois est offert 🎁">Partager</button></div>
+  {% if not amb %}<p class="hint small">Vous créez du contenu et avez une communauté ? <a href="/ambassadeurs">Devenez ambassadeur</a> et touchez une commission chaque mois.</p>{% endif %}
+</section>
+{% endif %}
+
 {% if not user.is_admin %}
 <section class="card section-card" aria-labelledby="t-device" id="appareil">
   <h2 id="t-device">Mon appareil</h2>

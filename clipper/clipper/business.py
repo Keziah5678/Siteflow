@@ -29,9 +29,9 @@ def settings(cfg: Config) -> dict:
 def monthly_price(cfg: Config, user) -> float:
     """Ce que rapporte un abonné par mois (TTC)."""
     plan = accounts.plans(cfg).get(user["plan"] or "", {})
-    if user["billing"] == "year":
-        return float(plan.get("yearly", 0)) / 12
-    return float(plan.get("monthly", 0))
+    price = float(plan.get("yearly", 0)) / 12 if user["billing"] == "year" else float(plan.get("monthly", 0))
+    founder = user["founder"] if "founder" in user.keys() else 0
+    return price * (1 - float(founder or 0) / 100)  # tarif fondateur : remise à vie
 
 
 def costs_by_user(db: DB, since: str) -> dict[int | None, float]:

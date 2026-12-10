@@ -171,7 +171,7 @@ table.data td { border-bottom: 1px solid var(--line); padding: 12px 8px; vertica
 
 .field-label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
 .counter.over { color: var(--bad); }
-.clip-body input[type=text], .clip-body textarea, .card input[type=text], .card input[type=password], .login-card input {
+.clip-body input[type=text], .clip-body textarea, .card input[type=text], .card input[type=password], .card input[type=email], .login-card input {
   width: 100%; font: inherit; padding: 11px 13px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); transition: border-color .12s; }
 .clip-body input:focus-visible, .clip-body textarea:focus-visible, .card input:focus-visible, .login-card input:focus-visible { border-color: var(--violet-2); box-shadow: 0 0 0 4px rgba(123,47,247,.15); border-radius: 12px; }
 .title-input { font-weight: 700 !important; font-size: 17px !important; }
@@ -712,3 +712,25 @@ main h1, main h2, main h3, .thread-head strong, .device-list strong { overflow-w
 .setting .name small { font-weight: 500; color: var(--muted); }
 #cookies textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 13px; }
 .steps-plain { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+
+/* Croissance : offre fondateur, parrainage, vitrine */
+.founder-note { display: inline-block; margin: 14px 0 0; padding: 8px 16px; border-radius: 99px; background: rgba(255,194,61,.16);
+  border: 1px solid rgba(255,194,61,.45); color: #fff; font-size: 15px; }
+.founder-note strong { color: var(--gold); }
+.invite-note { display: block; width: fit-content; margin-inline: auto; }
+.founder-price { margin: -4px 0 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255,194,61,.14); color: var(--ink); font-size: 14px; }
+.plan.popular .founder-price { color: #fff; }
+.founder-price strong { color: #b7791f; }
+.plan.popular .founder-price strong { color: var(--gold); }
+.example-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.example { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.example video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 14px; background: #12052B; }
+.example p { margin: 0; font-weight: 700; }
+.stat-row { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat-row li { background: var(--soft); border-radius: 14px; padding: 12px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.stat-row strong { font-size: 22px; }
+.stat-row span { color: var(--muted); font-size: 13px; }
+.copy-row input { flex: 1 1 200px; min-width: 0; }
+.invite-card { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.invite-card p { margin: 0; flex: 1 1 260px; }
+.kpi small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }

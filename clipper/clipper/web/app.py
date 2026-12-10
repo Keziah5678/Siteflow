@@ -18,13 +18,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, assistant, automation, billing, business, cut, devices, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
+from .. import (accounts, assistant, automation, billing, business, cut, devices, growth, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from ..bounds import fmt_duration
@@ -272,8 +272,12 @@ def create_app(cfg: Config) -> FastAPI:
             except billing.BillingError as exc:
                 get_logger("web").error("Paiement à l'inscription : %s", exc)
         token = request.cookies.get(devices.COOKIE) or devices.new_token()
-        devices.register(DB(cfg.db_path), uid, token, request.headers.get("user-agent", ""))
-        return set_device(set_session(RedirectResponse(target, status_code=303), uid), token)
+        d = DB(cfg.db_path)
+        growth.attach_referrer(cfg, d, uid, request.cookies.get(growth.REF_COOKIE), request.cookies.get(devices.COOKIE))
+        devices.register(d, uid, token, request.headers.get("user-agent", ""))
+        resp = set_device(set_session(RedirectResponse(target, status_code=303), uid), token)
+        resp.delete_cookie(growth.REF_COOKIE)
+        return resp
 
     def confirm_and_announce(d: DB, user, session_id: str) -> bool:
         """Confirme le paiement ; si c'est un nouvel abonné, l'administrateur reçoit une notification."""
@@ -282,7 +286,11 @@ def create_app(cfg: Config) -> FastAPI:
         fresh = d.user(user["id"])
         if ok and not was_active and accounts.is_active(fresh):
             try:
-                automation.new_subscriber(cfg, d, fresh)
+                growth.on_activated(cfg, d, fresh)  # date d'activation, mois offerts du parrainage
+            except Exception as exc:  # noqa: BLE001
+                get_logger("web").error("Parrainage à l'activation : %s", exc)
+            try:
+                automation.new_subscriber(cfg, d, d.user(user["id"]))
             except Exception as exc:  # noqa: BLE001
                 get_logger("web").warning("Notification « nouveau client » : %s", exc)
         return ok
@@ -304,6 +312,74 @@ def create_app(cfg: Config) -> FastAPI:
         resp = RedirectResponse("/", status_code=303)
         resp.delete_cookie(auth.COOKIE)
         return resp
+
+    # --- Croissance : parrainage, ambassadeurs, vitrine --------------------------------
+    @app.get("/r/{code}")
+    def referral_link(request: Request, code: str):
+        """Lien de parrainage : le code est gardé 60 jours, jusqu'à l'inscription."""
+        resp = RedirectResponse("/?invitation=1#tarifs", status_code=303)
+        if growth.referrer_by_code(db(), code):
+            resp.set_cookie(growth.REF_COOKIE, code.strip().lower(), max_age=growth.REF_COOKIE_AGE, httponly=True,
+                            samesite="lax", secure=cfg.server_mode)
+        return resp
+
+    @app.get("/exemples/{clip_id}.mp4")
+    def example_clip(clip_id: int):
+        """Clip mis en vitrine par l'administrateur (public, pour la page de vente)."""
+        row = db().conn.execute("SELECT clip_path FROM clips WHERE id=? AND featured=1", (clip_id,)).fetchone()
+        if not row or not row["clip_path"] or not Path(row["clip_path"]).exists():
+            raise HTTPException(404, "Exemple introuvable")
+        return FileResponse(row["clip_path"], media_type="video/mp4")
+
+    @app.post("/api/clip/{clip_id}/featured")
+    async def api_clip_featured(request: Request, clip_id: int):
+        need_admin(request)
+        body = await request.json()
+        d = db()
+        if not d.conn.execute("SELECT 1 FROM clips WHERE id=?", (clip_id,)).fetchone():
+            raise HTTPException(404, "Clip inconnu")
+        d.update_clip(clip_id, featured=int(bool(body.get("featured"))))
+        return {"ok": True}
+
+    @app.get("/ambassadeurs", response_class=HTMLResponse)
+    def ambassadors_page(request: Request):
+        return templates.TemplateResponse(request, "ambassadeurs.html", {
+            "nav": "", "pct": int(cfg.get("growth.ambassador_pct", 25)),
+            "months": int(cfg.get("growth.ambassador_months", 12))})
+
+    @app.post("/api/admin/ambassador")
+    async def api_admin_ambassador(request: Request):
+        need_admin(request)
+        body = await request.json()
+        try:
+            growth.set_ambassador(db(), str(body.get("email", "")), float(str(body.get("pct", 0)).replace(",", ".")))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True}
+
+    @app.post("/api/admin/payout")
+    async def api_admin_payout(request: Request):
+        need_admin(request)
+        body = await request.json()
+        try:
+            growth.record_payout(db(), int(body.get("user_id")), float(str(body.get("amount", 0)).replace(",", ".")))
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(400, str(exc) or "Montant invalide")
+        return {"ok": True}
+
+    @app.get("/robots.txt", response_class=PlainTextResponse)
+    def robots(request: Request):
+        return (f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /settings\nDisallow: /messages\n"
+                f"Sitemap: {public_base(request)}/sitemap.xml\n")
+
+    @app.get("/sitemap.xml")
+    def sitemap(request: Request):
+        base = public_base(request)
+        urls = "".join(f"<url><loc>{base}{p}</loc></url>" for p in
+                       ("/", "/pro", "/ambassadeurs", "/telecharger", "/cgv", "/confidentialite", "/aide/recuperer-video"))
+        return Response('<?xml version="1.0" encoding="UTF-8"?>'
+                        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
+                        media_type="application/xml")
 
     @app.get("/pro", response_class=HTMLResponse)
     def pro_page(request: Request):
@@ -356,6 +432,14 @@ def create_app(cfg: Config) -> FastAPI:
                                  PLANS=plans_shown, FORMATS=cfg.get("formats", {}) or {},
                                  CREDIT_GRID=accounts.credit_grid(cfg), SITE_URL=notify.site_url())
 
+    def founder_offer() -> dict:
+        """Offre fondateur affichée sur les tarifs (places restantes lues en base à chaque page)."""
+        d = DB(cfg.db_path)
+        return {"percent": int(growth.founder_percent(cfg)), "left": growth.founder_seats_left(cfg, d),
+                "seats": int(cfg.get("growth.founder_seats", 0) or 0)}
+
+    templates.env.globals.update(founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p))
+
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
         app.mount(f"/media/{sub}", StaticFiles(directory=str(cfg.subdir(sub))), name=sub)
@@ -394,6 +478,7 @@ def create_app(cfg: Config) -> FastAPI:
             "recut_pending": bool(c["clip_path"]) and c["cut_sig"] != cut.signature(c["start"], c["end"]),
             "busy": runner.busy_with(f"recut:{c['id']}"),
             "youtube_id": c["youtube_id"], "publish_at": local_dt(c["publish_at"]),
+            "featured": bool(c["featured"]),
         }
 
     # --- Pages --------------------------------------------------------------------
@@ -413,8 +498,12 @@ def create_app(cfg: Config) -> FastAPI:
     def index(request: Request):
         user = request.state.user
         if user is None:
+            d = db()
+            referrer = growth.referrer_by_code(d, request.cookies.get(growth.REF_COOKIE))
             return templates.TemplateResponse(request, "landing.html", {
-                "nav": "", "links_ok": watch.links_ok(cfg), "deleted": request.query_params.get("compte") == "supprime"})
+                "nav": "", "links_ok": watch.links_ok(cfg), "deleted": request.query_params.get("compte") == "supprime",
+                "invited": referrer is not None and bool(cfg.get("growth.referral", True) or referrer["affiliate_pct"]),
+                "examples": growth.featured_clips(d)})
         d = db()
         costs = d.cost_by_video()
         videos = []
@@ -456,7 +545,11 @@ def create_app(cfg: Config) -> FastAPI:
             for c in main:
                 tags = " ".join("#" + "".join(t.split()) for t in c["tags"][:5])
                 c["caption"] = (c["title"] + ("\n\n" + tags if tags else "")).strip()
+            me = request.state.user
+            invite = (f"{public_base(request)}/r/{growth.ref_code(d, me)}"
+                      if not me["is_admin"] and cfg.get("growth.referral", True) else "")
             return templates.TemplateResponse(request, "clips.html", {
+                "invite_link": invite,
                 "nav": "home", "video": v, "clips": [c for c in main if c["status"] != "rejete" and c["clip_url"]],
                 "vertical": v["format"] == "vertical", "yt": youtube_state(request.state.user)})
         return templates.TemplateResponse(request, "video.html", {
@@ -1166,6 +1259,8 @@ def create_app(cfg: Config) -> FastAPI:
         r = results.summary(cfg, d, user)
         return templates.TemplateResponse(request, "resultats.html", {
             "b": business.summary(cfg, d) if user["is_admin"] else None,
+            "g": {**growth.summary(cfg, d), "default_pct": int(cfg.get("growth.ambassador_pct", 25)),
+                  "months": int(cfg.get("growth.ambassador_months", 12))} if user["is_admin"] else None,
             "nav": "resultats", "user": user, "r": r,
             "yt": youtube_state(user), "admin_connected": bool(user["is_admin"]) and connected,
             "refreshing": refreshing, "stats_at": local_dt(r["stats_at"]) if r["stats_at"] else "",
@@ -1196,6 +1291,10 @@ def create_app(cfg: Config) -> FastAPI:
         return templates.TemplateResponse(request, "compte.html", {
             "nav": "compte", "user": user, "usage": usage(d, user), "message": message,
             "my_devices": [] if user["is_admin"] else devices.active(d, user["id"]),
+            "ref_link": "" if user["is_admin"] else f"{public_base(request)}/r/{growth.ref_code(d, user)}",
+            "ref": None if user["is_admin"] else growth.referral_stats(d, user),
+            "amb": growth.ambassador_stats(d, user["id"]) if user["affiliate_pct"] else None,
+            "referral_on": bool(cfg.get("growth.referral", True)),
             "plan": accounts.plans(cfg).get(user["plan"] or "", {}), "billing_on": billing.enabled(),
             "wanted": request.query_params.get("offre", ""),
             "period_end": local_dt(user["period_end"]) if user["period_end"] else "",

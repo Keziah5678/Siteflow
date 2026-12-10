@@ -156,6 +156,10 @@ class FakeStripe:
                                               "recurring": {"interval": "year"}}}]}}}
         if path == "/billing_portal/sessions":
             return {"url": "https://billing.stripe.com/p/session/1"}
+        if path.startswith("/coupons"):
+            return {"id": path.rsplit("/", 1)[1] if method == "GET" else data["id"]}
+        if path.endswith("/balance_transactions"):
+            return {"id": "cbtxn_1"}
         if path.startswith("/subscriptions/") and method == "DELETE":
             return {"id": path.rsplit("/", 1)[1], "status": "canceled"}
         raise AssertionError(path)

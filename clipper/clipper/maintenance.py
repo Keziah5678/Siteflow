@@ -162,6 +162,12 @@ def tick(cfg: Config, db: DB) -> None:
             log.error("Relevé des statistiques : %s", exc)
     pro_channels(cfg, db)
     try:
+        from . import growth
+
+        growth.accrue_commissions(cfg, db)  # commissions du mois des ambassadeurs
+    except Exception as exc:  # noqa: BLE001
+        log.error("Commissions des ambassadeurs : %s", exc)
+    try:
         check_cookies(cfg, db)
     except Exception as exc:  # noqa: BLE001
         log.error("Vérification des cookies YouTube : %s", exc)

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Devenez ambassadeur Clipper · {{ pct }} % de commission chaque mois{% endblock %}
+{% block hero %}
+<div class="hero landing-hero">
+  <h1>Recommandez Clipper.<br><span class="grad-text">Touchez {{ pct }} % chaque mois.</span></h1>
+  <p class="hero-sub">Vous créez du contenu et votre communauté fait des vidéos ? Partagez votre lien : vous touchez {{ pct }} % de ce que paie chaque abonné que vous amenez, chaque mois, pendant {{ months }} mois.</p>
+  <div class="cta-row">
+    <a class="btn gold big" href="/assistant?sujet={{ 'Je veux devenir ambassadeur Clipper. Mon réseau : '|urlencode }}">Devenir ambassadeur</a>
+    <a class="btn glass big" href="/#tarifs">Voir les offres</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="section" aria-labelledby="t-how">
+  <h2 id="t-how" class="center-title">Comment ça marche</h2>
+  <ol class="steps card section-card">
+    <li><span><strong>Créez votre compte</strong> Clipper, puis écrivez à l'assistant (bouton ci-dessus) : votre réseau (TikTok, YouTube, Instagram…) et votre nombre d'abonnés. L'équipe valide votre candidature.</span></li>
+    <li><span>Vous recevez votre <strong>lien personnel</strong> dans Compte. Partagez-le en description, en story, dans vos vidéos.</span></li>
+    <li><span>Chaque créateur qui s'abonne avec votre lien a son <strong>2ᵉ mois offert</strong>, et vous touchez <strong>{{ pct }} %</strong> de ce qu'il paie, chaque mois, pendant {{ months }} mois.</span></li>
+    <li><span>Vos gains s'affichent en direct dans Compte. <strong>Versement chaque mois</strong> par virement.</span></li>
+  </ol>
+</section>
+
+<section class="section" aria-labelledby="t-calc">
+  <h2 id="t-calc" class="center-title">Combien ça rapporte ?</h2>
+  <div class="card section-card">
+    {% set crea = PLANS.get('clipper') %}
+    {% if crea %}
+    <p>Exemple : <strong>20 créateurs</strong> abonnés à l'offre {{ crea.name }} ({{ crea.monthly }} €/mois) grâce à vous =
+      <strong>{{ "%.0f"|format(20 * crea.monthly * pct / 100) }} € par mois</strong> pour vous, soit {{ "%.0f"|format(20 * crea.monthly * pct / 100 * months) }} € sur {{ months }} mois.</p>
+    {% endif %}
+    <p class="hint">Le tarif fondateur est déduit : la commission porte sur le prix de l'abonnement de votre filleul.</p>
+  </div>
+</section>
+
+<section class="section faq" aria-labelledby="t-faq">
+  <h2 id="t-faq" class="center-title">Questions fréquentes</h2>
+  <details class="card"><summary>Faut-il être abonné pour être ambassadeur ?</summary><p>Non : un compte gratuit suffit pour avoir votre lien et suivre vos gains.</p></details>
+  <details class="card"><summary>Combien d'abonnés faut-il ?</summary><p>Il n'y a pas de minimum : ce qui compte, c'est une communauté qui crée des vidéos (créateurs, podcasteurs, coachs, formateurs, monteurs…).</p></details>
+  <details class="card"><summary>Et si mon filleul résilie ?</summary><p>La commission s'arrête avec son abonnement, et reprend s'il revient pendant la période de {{ months }} mois.</p></details>
+</section>
+{% endblock %}

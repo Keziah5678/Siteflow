@@ -60,6 +60,34 @@
   {% else %}<p class="hint">Aucun client pour l'instant.</p>{% endif %}
   <p class="hint small">Coûts IA en dollars convertis à {{ b.settings.usd_eur }} €. Frais fixes et TVA : <a href="/settings#t-biz">Réglages</a>.</p>
 </section>
+
+<section class="card section-card" aria-labelledby="t-growth" id="croissance">
+  <h2 id="t-growth">Croissance</h2>
+  <ul class="kpi-grid">
+    <li class="kpi light"><span class="kpi-label">Places fondateur</span><strong class="kpi-value">{{ g.founders }} / {{ g.founder_seats }}</strong><small>-{{ g.founder_percent|int }} % à vie · reste {{ g.seats_left }}</small></li>
+    <li class="kpi light"><span class="kpi-label">Inscrits par parrainage</span><strong class="kpi-value">{{ g.referred_signups }}</strong><small>dont {{ g.referred_subs }} abonné{{ 's' if g.referred_subs > 1 }}</small></li>
+    <li class="kpi light"><span class="kpi-label">Mois offerts</span><strong class="kpi-value">{{ g.months_offered }}</strong><small>{{ "%.2f"|format(g.offered_eur)|replace('.', ',') }} € de remises</small></li>
+    <li class="kpi light"><span class="kpi-label">Commissions à verser</span><strong class="kpi-value">{{ "%.2f"|format(g.commissions_due)|replace('.', ',') }} €</strong><small>{{ g.ambassadors|length }} ambassadeur{{ 's' if g.ambassadors|length > 1 }}</small></li>
+  </ul>
+  <h3 class="chart-title">Ambassadeurs</h3>
+  {% if g.ambassadors %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">Ambassadeur</th><th scope="col">Commission</th><th scope="col">Abonnés amenés</th><th scope="col">Gagné</th><th scope="col">À verser</th><th scope="col"></th></tr></thead>
+    <tbody>{% for a in g.ambassadors %}
+      <tr><td>{{ a.email }}</td><td>{{ a.pct|round|int }} %</td><td>{{ a.referees }}</td>
+        <td class="money">{{ "%.2f"|format(a.earned)|replace('.', ',') }} €</td><td class="money">{{ "%.2f"|format(a.due)|replace('.', ',') }} €</td>
+        <td>{% if a.due > 0 %}<button class="btn small" type="button" data-payout="{{ a.id }}" data-amount="{{ a.due }}">Marquer versé</button>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucun ambassadeur pour l'instant. Les candidatures arrivent dans Messages (page publique <a href="/ambassadeurs">/ambassadeurs</a>).</p>{% endif %}
+  <form class="stack inline-form" id="amb-form">
+    <label class="field-label" for="amb-email">Nommer un ambassadeur (il doit avoir créé son compte)</label>
+    <div class="copy-row"><input id="amb-email" type="email" placeholder="adresse e-mail du compte" required autocapitalize="none">
+      <input id="amb-pct" type="number" min="0" max="60" step="1" value="{{ g.default_pct }}" aria-label="Commission en pourcentage" style="max-width:90px">
+      <button class="btn primary" type="submit">Enregistrer</button></div>
+    <p class="hint small">0 % retire le statut d'ambassadeur. Les commissions courent {{ g.months }} mois par filleul abonné ; versez-les par virement puis touchez « Marquer versé ».</p>
+  </form>
+</section>
 {% endif %}
 <section class="card section-card" aria-labelledby="t-prod">
   <h2 id="t-prod">Production</h2>
