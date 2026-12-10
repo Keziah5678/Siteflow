@@ -3,16 +3,17 @@
 <div class="hero">
   {% if not user.is_admin %}
   {% if welcome %}<p class="welcome-note" role="status">🎉 Bienvenue ! Votre abonnement est actif.</p>{% endif %}
-  <h1>Votre vidéo,<br><span class="grad-text">découpée en clips.</span></h1>
+  <h1>Importez une vidéo,<br><span class="grad-text">récupérez vos clips.</span></h1>
   <p class="hero-sub">Choisissez une vidéo : l'IA trouve les meilleurs moments, ajoute les sous-titres et vous rend des clips prêts à publier sur TikTok, YouTube et Instagram.</p>
   {% if usage.active %}
   <div class="upload-hero">
     <label class="btn gold big upload-big" for="upload-file">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
-      Choisir ma vidéo
+      Importer une vidéo
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only">
     <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
+    <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédits</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
     <details class="link-option">
       <summary>Ou coller un lien (YouTube, TikTok, Drive…)</summary>
       <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
@@ -69,6 +70,7 @@
     <li><strong>{{ uploads_left }}</strong> publication(s) possible(s) aujourd'hui</li>
     <li><strong>{{ "%.2f"|format(total_cost) }} $</strong> dépensés</li>
     {% elif usage.active %}
+    <li><strong>{{ usage.credits_left|credits }}</strong> crédits restants sur {{ usage.credits_limit|credits }}</li>
     <li><strong>{{ "%.1f"|format(usage.used_h)|replace('.', ',') }} h</strong> sur {{ usage.limit_h|int }} h utilisées ce mois-ci</li>
     {% endif %}
   </ul>

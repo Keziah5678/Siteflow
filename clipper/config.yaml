@@ -96,6 +96,16 @@ formats:
 # Abonnements : deux formules simples (on peut en ajouter d'autres sur le même modèle).
 # Prix TTC en euros ; « hours » = heures de vidéo source traitées par mois).
 # Les produits et les prix sont créés tout seuls dans Stripe au premier passage (clé STRIPE_SECRET_KEY).
+# Crédits : un clip coûte 250 crédits par tranche de 30 s commencée (0-30 s = 250,
+# 30 s-1 min = 500, 1 min-1 min 30 = 750, plafond 750).
+# Une heure de vidéo donne en moyenne 10 clips d'environ 1 min (500 crédits) :
+# 1 h de vidéo = 5 000 crédits, donc 3 h = 15 000 et 10 h = 50 000.
+credits:
+  per_step: 250        # crédits par tranche
+  step_s: 30           # durée d'une tranche (s)
+  max_s: 90            # au-delà, le prix ne monte plus
+  per_hour: 5000       # crédits inclus par heure de vidéo d'un abonnement
+
 plans:
   essentiel: {name: Essentiel, monthly: 19, yearly: 190, hours: 3,
               pitch: "Pour se lancer : quelques vidéos par mois."}

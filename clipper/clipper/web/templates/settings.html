@@ -65,7 +65,7 @@
     <thead><tr><th scope="col">E-mail</th><th scope="col">Offre</th><th scope="col">Statut</th><th scope="col">Ce mois-ci</th><th scope="col">Inscrit le</th></tr></thead>
     <tbody>{% for c in clients %}
       <tr><td>{{ c.email }}</td><td>{{ c.plan }} {{ c.billing }}</td><td>{{ '✓ Actif' if c.active else 'Sans abonnement' }}</td>
-        <td>{{ "%.1f"|format(c.used_h) }} h</td><td>{{ c.created }}</td></tr>
+        <td>{{ "%.1f"|format(c.used_h) }} h · {{ c.credits|credits }} crédits</td><td>{{ c.created }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
   {% else %}<p class="hint">Aucun client pour l'instant. Partagez l'adresse du site : chacun crée son compte et choisit son offre.</p>{% endif %}

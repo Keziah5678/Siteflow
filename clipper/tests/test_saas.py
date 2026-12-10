@@ -218,7 +218,7 @@ def test_decoupe_verticale_sous_titree(cfg, tmp_path):
 def test_page_de_vente_et_cgv(site):
     c = client(site)
     page = c.get("/").text
-    assert all(x in page for x in ("19 €", "190 €", "49 €", "490 €", "3 h de vidéo", "10 h de vidéo", "TikTok"))
+    assert all(x in page for x in ("19 €", "190 €", "49 €", "490 €", "3 h de téléchargement", "10 h de téléchargement", "TikTok"))
     assert c.get("/cgv").status_code == 200
     assert c.get("/inscription?offre=pro").status_code == 200
 
@@ -239,7 +239,7 @@ def test_inscription_mene_directement_au_paiement(site, db, monkeypatch):
     assert r.headers["location"] == "/?bienvenue=1"
     assert accounts.is_active(db.user_by_email("n@exemple.fr"))
     home = c.get("/?bienvenue=1").text
-    assert "Bienvenue" in home and "Choisir ma vidéo" in home
+    assert "Bienvenue" in home and "Importer une vidéo" in home
 
 
 def test_galerie_de_clips_pour_le_client(site, db, cfg):
@@ -282,3 +282,32 @@ def test_formule_essentielle_a_19_euros(site, db, monkeypatch, cfg):
     assert price["unit_amount"] == 1900 and price["lookup_key"] == "clipper_essentiel_month"
     user = activate(db, "e@exemple.fr", plan="essentiel")
     assert accounts.limit_seconds(cfg, user) == 3 * 3600
+
+
+def test_credits_par_clip_et_par_abonnement(site, db, cfg):
+    assert [accounts.clip_credits(cfg, d) for d in (5, 30, 31, 60, 61, 90, 140)] == [250, 250, 500, 500, 750, 750, 750]
+    assert accounts.credit_grid(cfg) == [("0 à 30 s", 250), ("30 s à 1 min", 500), ("1 min à 1 min 30", 750)]
+    plans = accounts.plans(cfg)
+    assert accounts.plan_credits(cfg, plans["essentiel"]) == 15_000
+    assert accounts.plan_credits(cfg, plans["clipper"]) == 50_000
+    page = client(site).get("/").text
+    assert "15 000 crédits" in page and "50 000 crédits" in page and "Clip de 0 à 30 s" in page
+
+    c = client(site)
+    signup(c)
+    user = activate(db, "client@exemple.fr", plan="essentiel")
+    db.add_video("u1-vid", "fichier:x.mp4", None, "Ma vidéo", 600, user_id=user["id"], fmt="vertical")
+    db.save_candidates("u1-vid", [{"start": 0, "end": 25, "topic": "a", "score": 80},
+                                  {"start": 100, "end": 170, "topic": "b", "score": 80},
+                                  {"start": 300, "end": 500, "topic": "c", "score": 80}])
+    hors = [x for x in db.clips("u1-vid") if x["start"] == 300][0]
+    db.update_clip(hors["id"], status="hors_duree")  # écarté automatiquement : gratuit
+    assert accounts.used_credits(cfg, db, user["id"]) == 250 + 750
+    assert "14 000" in c.get("/").text and "1 000 crédits" in c.get("/compte").text
+
+    # Crédits épuisés : plus d'envoi possible
+    many = [{"start": 1000 + i * 100, "end": 1000 + i * 100 + 80, "topic": f"t{i}", "score": 80} for i in range(19)]
+    db.save_candidates("u1-vid", many)
+    assert accounts.used_credits(cfg, db, user["id"]) == 1000 + 19 * 750 > 15_000 - 250
+    with pytest.raises(ValueError, match="crédits"):
+        accounts.check_room(cfg, db, db.user(user["id"]), 60)

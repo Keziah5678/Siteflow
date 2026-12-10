@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import os
 import re
 import secrets
@@ -104,12 +105,55 @@ def limit_seconds(cfg: Config, user) -> float:
     return float(plan.get("hours", 0)) * 3600
 
 
+# --- Crédits -------------------------------------------------------------------------
+
+def clip_credits(cfg: Config, duration: float) -> int:
+    """Prix d'un clip : 250 crédits par tranche de 30 s commencée, plafonné à 1 min 30."""
+    step = float(cfg.get("credits.step_s", 30))
+    steps = max(1, math.ceil(min(duration or 0, float(cfg.get("credits.max_s", 90))) / step - 1e-9))
+    return steps * int(cfg.get("credits.per_step", 250))
+
+
+def credit_grid(cfg: Config) -> list[tuple[str, int]]:
+    """Barème affiché : [("0 à 30 s", 250), ("30 s à 1 min", 500), ("1 min à 1 min 30", 750)]."""
+    step, top = int(cfg.get("credits.step_s", 30)), int(cfg.get("credits.max_s", 90))
+
+    def label(s: int) -> str:
+        m, r = divmod(s, 60)
+        return f"{s} s" if not m else f"{m} min" + (f" {r}" if r else "")
+
+    return [(f"{label(a) if a else '0'} à {label(a + step)}", (i + 1) * int(cfg.get("credits.per_step", 250)))
+            for i, a in enumerate(range(0, top, step))]
+
+
+def plan_credits(cfg: Config, plan: dict) -> int:
+    return int(plan.get("credits") or float(plan.get("hours", 0)) * int(cfg.get("credits.per_hour", 5000)))
+
+
+def used_credits(cfg: Config, db: DB, user_id: int) -> int:
+    """Crédits des clips générés ce mois-ci (les clips écartés automatiquement ne comptent pas)."""
+    rows = db.conn.execute(
+        "SELECT c.start, c.end FROM clips c JOIN videos v ON v.id = c.video_id "
+        "WHERE v.user_id=? AND c.created_at>=? AND c.status != 'hors_duree'",
+        (user_id, month_start())).fetchall()
+    return sum(clip_credits(cfg, r["end"] - r["start"]) for r in rows)
+
+
+def limit_credits(cfg: Config, user) -> float:
+    if user["is_admin"]:
+        return float("inf")
+    return plan_credits(cfg, plans(cfg).get(user["plan"] or "", {}))
+
+
 def check_room(cfg: Config, db: DB, user, seconds: float) -> None:
     """Refuse (ValueError en clair) si l'abonnement est inactif ou si le forfait du mois est dépassé."""
     if user["is_admin"]:
         return
     if not is_active(user):
         raise PermissionError("Choisissez un abonnement pour créer des clips")
+    if used_credits(cfg, db, user["id"]) + clip_credits(cfg, 0) > limit_credits(cfg, user):
+        raise ValueError("Plus assez de crédits ce mois-ci. Passez à l'abonnement supérieur "
+                         "dans « Compte » ou attendez le mois prochain.")
     used, limit = used_seconds(db, user["id"]), limit_seconds(cfg, user)
     if used + (seconds or 0) > limit:
         left = max(0.0, limit - used) / 60

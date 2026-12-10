@@ -408,3 +408,12 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .install-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; }
 .step-num { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--grad); color: #fff; font-weight: 800; }
 .inline-ico { vertical-align: -5px; color: #0a84ff; }
+
+/* Crédits */
+.credit-grid { max-width: 520px; margin: 22px auto 0; padding: 20px 22px; }
+.credit-grid h3 { margin: 0 0 4px; }
+.credit-grid ul { list-style: none; padding: 0; margin: 12px 0; }
+.credit-grid li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.credit-grid li:last-child { border-bottom: 0; }
+.credit-grid strong { color: var(--violet, #7c3aed); white-space: nowrap; }
+.credit-cost { font-size: .92rem; color: var(--muted); margin-top: 8px; }

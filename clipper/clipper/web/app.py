@@ -239,9 +239,14 @@ def create_app(cfg: Config) -> FastAPI:
             return ""
         return datetime.fromisoformat(iso).astimezone(tz).strftime("%d/%m/%Y %H:%M")
 
-    templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt)
+    def fmt_credits(n) -> str:
+        return f"{int(n):,}".replace(",", "\u202f")  # 15 000 (espace fine insécable)
+
+    templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt, credits=fmt_credits)
+    plans_shown = {k: {**p, "credits": accounts.plan_credits(cfg, p)} for k, p in accounts.plans(cfg).items()}
     templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,
-                                 PLANS=accounts.plans(cfg), FORMATS=cfg.get("formats", {}) or {})
+                                 PLANS=plans_shown, FORMATS=cfg.get("formats", {}) or {},
+                                 CREDIT_GRID=accounts.credit_grid(cfg))
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
@@ -269,6 +274,7 @@ def create_app(cfg: Config) -> FastAPI:
             "start": c["start"], "end": c["end"], "duration": c["end"] - c["start"],
             "start_label": fmt_ts(c["start"]), "end_label": fmt_ts(c["end"]),
             "duration_label": fmt_duration(c["end"] - c["start"]),
+            "credits": accounts.clip_credits(cfg, c["end"] - c["start"]),
             "topic": c["topic"], "score": c["score"], "reason": c["reason"],
             "reject_reason": c["reject_reason"],
             "titles": json.loads(c["titles_json"] or "[]"), "title": c["title"] or "",
@@ -286,7 +292,12 @@ def create_app(cfg: Config) -> FastAPI:
     def usage(d: DB, user) -> dict:
         used = accounts.used_seconds(d, user["id"])
         limit = accounts.limit_seconds(cfg, user)
-        return {"used_h": used / 3600, "limit_h": limit / 3600 if limit != float("inf") else None,
+        cused, climit = accounts.used_credits(cfg, d, user["id"]), accounts.limit_credits(cfg, user)
+        finite = climit != float("inf")
+        return {"credits_used": cused, "credits_limit": climit if finite else None,
+                "credits_left": max(0, climit - cused) if finite else None,
+                "credits_pct": min(100, round(100 * cused / climit)) if finite and climit else 0,
+                "used_h": used / 3600, "limit_h": limit / 3600 if limit != float("inf") else None,
                 "pct": min(100, round(100 * used / limit)) if limit and limit != float("inf") else 0,
                 "active": accounts.is_active(user)}
 
@@ -546,6 +557,7 @@ def create_app(cfg: Config) -> FastAPI:
         clients = [{"email": u["email"], "plan": (accounts.plans(cfg).get(u["plan"] or "", {}) or {}).get("name", "—"),
                     "billing": {"month": "mensuel", "year": "annuel"}.get(u["billing"] or "", ""),
                     "active": accounts.is_active(u), "used_h": accounts.used_seconds(d, u["id"]) / 3600,
+                    "credits": accounts.used_credits(cfg, d, u["id"]),
                     "created": local_dt(u["created_at"])} for u in d.users() if not u["is_admin"]]
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {

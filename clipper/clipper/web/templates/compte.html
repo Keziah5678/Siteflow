@@ -18,6 +18,10 @@
     <p class="sub-line"><span class="pill pill-ok">Actif</span> Offre <strong>{{ plan.name }}</strong>, paiement {{ 'annuel' if user.billing == 'year' else 'mensuel' }}.
       {% if user.cancel_at_end %}Se termine le {{ period_end }}.{% else %}Prochain renouvellement le {{ period_end }}.{% endif %}</p>
     <div class="usage">
+      <div class="usage-bar" role="progressbar" aria-label="Crédits utilisés ce mois-ci" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ usage.credits_pct }}"><div style="width: {{ usage.credits_pct }}%"></div></div>
+      <span><strong>{{ usage.credits_used|credits }} crédits</strong> utilisés sur {{ usage.credits_limit|credits }} · il en reste {{ usage.credits_left|credits }}</span>
+    </div>
+    <div class="usage">
       <div class="usage-bar" role="progressbar" aria-label="Heures de vidéo utilisées ce mois-ci" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ usage.pct }}"><div style="width: {{ usage.pct }}%"></div></div>
       <span><strong>{{ "%.1f"|format(usage.used_h)|replace('.', ',') }} h</strong> utilisées sur {{ usage.limit_h|int }} h ce mois-ci</span>
     </div>
