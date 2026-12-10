@@ -205,12 +205,10 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
     if not final:
         words = sum(len(s.text.split()) for s in sentences)
         if words < int(cfg.get("selection.min_words", 150)):
-            note = (f"Pas de clip : la vidéo contient trop peu de paroles ({words} mot{'s' if words > 1 else ''}). "
-                    "Clipper découpe les passages où quelqu'un parle : importez une vidéo de quelques minutes "
-                    "(podcast, interview, face caméra, live…).")
+            note = (f"Trop peu de paroles ({words} mot{'s' if words > 1 else ''}) : Clipper a besoin d'une vidéo "
+                    "où quelqu'un parle (podcast, interview, face caméra).")
         else:
-            note = ("Pas de clip : l'IA n'a trouvé aucun passage qui tienne seul et donne envie de regarder. "
-                    "Essayez une vidéo plus longue ou plus riche en échanges.")
+            note = "Aucun passage assez fort pour un clip : essayez une vidéo plus longue ou plus vivante."
         db.update_video(video_id, note=note)
     return final
 

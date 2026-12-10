@@ -100,15 +100,19 @@ def _ass_time(t: float) -> str:
     return f"{h}:{m:02d}:{sec:02d}.{cs:02d}"
 
 
-def caption_groups(words: list, start: float, end: float, max_words: int = 3) -> list[tuple[float, float, str]]:
-    """Petits groupes de mots (≤ 3) calés sur le temps du clip, comme les sous-titres TikTok."""
-    groups: list[tuple[float, float, str]] = []
+def caption_groups(words: list, start: float, end: float, max_words: int = 3,
+                   with_words: bool = False) -> list[tuple]:
+    """Petits groupes de mots (≤ 3) calés sur le temps du clip, comme les sous-titres TikTok.
+
+    with_words : ajoute à chaque groupe la liste (début, fin, mot) de ses mots (style karaoké).
+    """
+    groups: list[tuple] = []
     cur: list = []
 
     def flush() -> None:
         if cur:
-            groups.append((max(0.0, cur[0].start - start), min(end, cur[-1].end) - start,
-                           " ".join(w.text for w in cur)))
+            timed = [(max(0.0, w.start - start), min(end, w.end) - start, w.text) for w in cur]
+            groups.append((timed[0][0], timed[-1][1], " ".join(w.text for w in cur), timed))
             cur.clear()
 
     for w in words:
@@ -121,22 +125,59 @@ def caption_groups(words: list, start: float, end: float, max_words: int = 3) ->
             flush()
     flush()
     # Chaque groupe reste affiché jusqu'au suivant (pas de clignotement entre deux mots).
-    return [(a, max(b, groups[i + 1][0]) if i + 1 < len(groups) and groups[i + 1][0] - b < 0.6 else b, txt)
-            for i, (a, b, txt) in enumerate(groups)]
+    out = []
+    for i, (a, b, txt, timed) in enumerate(groups):
+        if i + 1 < len(groups) and groups[i + 1][0] - b < 0.6:
+            b = max(b, groups[i + 1][0])
+        out.append((a, b, txt, timed) if with_words else (a, b, txt))
+    return out
 
 
-def write_ass(groups: list[tuple[float, float, str]], out: Path) -> Path:
+# Styles de sous-titres proposés aux clients (couleurs ASS en &HAABBGGRR).
+# key : (nom affiché, couleur du texte, contour, fond, BorderStyle, épaisseur du contour, ombre, couleur du mot actif ou None)
+CAPTION_STYLES = {
+    "classique": ("Classique", "&H00FFFFFF", "&H00000000", "&H64000000", 1, 7, 2, None),
+    "karaoke": ("Karaoké", "&H00FFFFFF", "&H00000000", "&H64000000", 1, 7, 2, "&H003DC2FF"),
+    "jaune": ("Jaune", "&H003DC2FF", "&H00000000", "&H64000000", 1, 7, 2, None),
+    "neon": ("Néon", "&H00FFFFFF", "&H00A307F1", "&H80A307F1", 1, 6, 4, None),
+    "boite": ("Encadré", "&H00FFFFFF", "&H00160512", "&H00160512", 3, 14, 0, None),
+}
+DEFAULT_CAPTION_STYLE = "classique"
+
+
+def caption_style(name: str | None) -> str:
+    return name if name in CAPTION_STYLES else DEFAULT_CAPTION_STYLE
+
+
+def _clean(text: str) -> str:
+    return text.replace("\\", "").replace("{", "(").replace("}", ")").upper()
+
+
+def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE) -> Path:
+    _, primary, outline, back, border, thick, shadow, active = CAPTION_STYLES[caption_style(style)]
     head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n"
             "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
             "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, "
             "Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-            "Style: Clip,Inter Display Black,86,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,"
-            "100,100,0,0,1,7,2,2,80,80,560,1\n\n"
+            f"Style: Clip,Inter Display Black,86,{primary},{primary},{outline},{back},1,0,0,0,"
+            f"100,100,0,0,{border},{thick},{shadow},2,80,80,560,1\n\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     lines = []
-    for a, b, text in groups:
-        text = text.replace("\\", "").replace("{", "(").replace("}", ")").upper()
-        lines.append(f"Dialogue: 0,{_ass_time(a)},{_ass_time(b)},Clip,,0,0,0,,{text}")
+    for g in groups:
+        a, b, text = g[0], g[1], g[2]
+        timed = g[3] if len(g) > 3 else None
+        if active and timed and len(timed) > 1:
+            # Karaoké : le groupe reste affiché, le mot prononcé passe en couleur.
+            for i, (wa, _wb, _w) in enumerate(timed):
+                sa = a if i == 0 else wa
+                sb = timed[i + 1][0] if i + 1 < len(timed) else b
+                if sb <= sa:
+                    continue
+                parts = [("{\\c" + active + "&}" + _clean(w) + "{\\c" + primary + "&}") if j == i else _clean(w)
+                         for j, (_x, _y, w) in enumerate(timed)]
+                lines.append(f"Dialogue: 0,{_ass_time(sa)},{_ass_time(sb)},Clip,,0,0,0,,{' '.join(parts)}")
+        else:
+            lines.append(f"Dialogue: 0,{_ass_time(a)},{_ass_time(b)},Clip,,0,0,0,,{_clean(text)}")
     out.write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
     return out
 
@@ -158,7 +199,7 @@ def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None) -> str:
 
 
 def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
-             words: list | None = None) -> None:
+             words: list | None = None, style: str | None = None) -> None:
     duration = end - start
     fade = float(cfg.get("clips.fade_s", 0.3))
     target = float(cfg.get("clips.loudness_lufs", -14))
@@ -166,7 +207,9 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
     fmt = cfg.get("format") or "horizontal"
     ass = None
     if fmt == "vertical" and cfg.get("captions") and words:
-        ass = write_ass(caption_groups(words, start, end), out.with_suffix(".ass"))
+        style = caption_style(style or cfg.get("caption_style"))
+        ass = write_ass(caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None),
+                        out.with_suffix(".ass"), style)
     vf = video_filter(fmt, face_center(src, start, end) if fmt == "vertical" else 0.5, ass)
     tmp = out.with_suffix(".tmp.mp4")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -203,7 +246,9 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
             words = load_words(db, clip["video_id"])
         except Exception:  # noqa: BLE001 — sans transcription, clip sans sous-titres
             words = None
-    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words)
+    owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
+    style = owner["caption_style"] if owner else None
+    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style)
     db.update_clip(clip_id, clip_path=str(out), cut_sig=sig)
     return out
 

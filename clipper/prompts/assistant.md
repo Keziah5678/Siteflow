@@ -80,6 +80,15 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog)
 - « Problème » : le traitement a échoué. Le client peut toucher « Réessayer » ; si ça échoue encore → transmettre. Une vidéo en « Problème » sans clip peut aussi être retirée.
 - Titre de la vidéo : pour un fichier importé, l'IA remplace le nom du fichier (par exemple « ScreenRecording… ») par un titre qui dit de quoi parle la vidéo. Chaque clip reçoit aussi son propre titre sur son sujet précis, modifiable dans la galerie.
 
+## Pendant la création des clips
+- L'accueil montre l'avancement en 4 étapes : Réception → Écoute → Choix des moments → Montage. En général 3 à 10 minutes (plus pour une longue vidéo) ; une notification prévient quand c'est prêt (si elles sont activées dans Compte).
+
+## Style des sous-titres
+- Compte → « Style des sous-titres » : Classique (blanc contour noir), Karaoké (le mot prononcé passe en jaune), Jaune, Néon (contour magenta), Encadré (texte sur fond sombre). S'applique aux vidéos importées ENSUITE ; les clips déjà créés gardent leur style (pour en changer, réimporter la vidéo).
+
+## Avis clients
+- Après 3 clips, la galerie propose de laisser un avis (étoiles, quelques mots, prénom). Il est publié sur la page d'accueil après vérification par l'équipe, avec le prénom seulement. On peut le modifier en écrivant ici → transmettre.
+
 ## Galerie de clips (page de la vidéo)
 - Chaque clip : aperçu, titre, durée, crédits, note.
 - « Partager (TikTok, Instagram…) » : ouvre le partage du téléphone avec le fichier du clip ; le titre et les hashtags sont copiés, il suffit de les coller dans l'application choisie.

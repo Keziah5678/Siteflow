@@ -109,6 +109,20 @@
 </section>
 {% endif %}
 
+<section class="card section-card" aria-labelledby="t-subs" id="sous-titres">
+  <h2 id="t-subs">Style des sous-titres</h2>
+  <p>Choisissez l'allure des sous-titres incrustés dans vos prochains clips.</p>
+  <div class="sub-styles" role="radiogroup" aria-label="Style des sous-titres">
+    {% for key, label in caption_styles.items() %}
+    <button type="button" class="sub-style sub-{{ key }}" role="radio" aria-checked="{{ 'true' if key == caption_style else 'false' }}" data-caption-style="{{ key }}">
+      <span class="sub-preview" aria-hidden="true"><span class="w">TON</span> <span class="w k">IDÉE</span> <span class="w">ICI</span></span>
+      <span class="sub-name">{{ label }}</span>
+    </button>
+    {% endfor %}
+  </div>
+  <p class="hint small">S'applique aux vidéos importées ensuite ; les clips déjà créés gardent leur style.</p>
+</section>
+
 {% if not user.is_admin %}
 <section class="card section-card" aria-labelledby="t-device" id="appareil">
   <h2 id="t-device">Mon appareil</h2>

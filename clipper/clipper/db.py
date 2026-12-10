@@ -54,8 +54,9 @@ CLIP_COLUMNS = {
 VIDEO_COLUMNS = {
     "user_id": "INTEGER",                        # propriétaire (NULL = administrateur)
     "format": "TEXT NOT NULL DEFAULT 'horizontal'",  # vertical | horizontal
-    "paused": "TEXT",
-    "note": "TEXT",                              # explication affichée quand la vidéo n'a donné aucun clip                            # traitement en pause (clé manquante ou épuisée) : raison
+    "paused": "TEXT",                            # traitement en pause (clé manquante ou épuisée) : raison
+    "note": "TEXT",                              # explication affichée quand la vidéo n'a donné aucun clip
+    "poster": "TEXT",                            # image d'aperçu tirée de la vidéo (accueil)
 }
 
 USER_COLUMNS = {
@@ -71,7 +72,8 @@ USER_COLUMNS = {
     "activated_at": "TEXT",                      # premier abonnement actif (UTC)
     "referral_rewarded": "INTEGER NOT NULL DEFAULT 0",  # 1 = mois offerts du parrainage déjà donnés
     "affiliate_pct": "REAL NOT NULL DEFAULT 0",  # ambassadeur : commission en % (0 = non)
-    "contest_alias": "TEXT",                     # pseudo public du concours de la semaine
+    "contest_alias": "TEXT",
+    "caption_style": "TEXT",                     # style des sous-titres choisi (cut.CAPTION_STYLES)                     # pseudo public du concours de la semaine
 }
 
 SCHEMA = """
@@ -175,6 +177,16 @@ CREATE TABLE IF NOT EXISTS contest_results (   -- classement figé d'une semaine
     created_at  TEXT NOT NULL,
     decided_at  TEXT,
     PRIMARY KEY (week, pos)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (           -- avis des clients (publiés après modération)
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL UNIQUE,       -- un avis par client (modifiable)
+    rating      INTEGER NOT NULL,              -- 1 à 5 étoiles
+    text        TEXT NOT NULL,
+    name        TEXT NOT NULL,                 -- prénom affiché
+    status      TEXT NOT NULL DEFAULT 'attente', -- attente | publie | masque
+    created_at  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS devices (

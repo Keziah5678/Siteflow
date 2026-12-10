@@ -201,6 +201,50 @@ const Clipper = (() => {
         setTimeout(() => location.reload(), 900);
     }));
 
+  // Apparition douce des sections au défilement (désactivée si l'utilisateur réduit les animations).
+  if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const targets = document.querySelectorAll("main .section, main .section-card, .how-grid > li, .feature-grid > li, .review-grid > li");
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+    }), { rootMargin: "0px 0px -8% 0px" });
+    targets.forEach((el) => {
+      if (el.getBoundingClientRect().top < innerHeight) return;  // déjà visible : on n'y touche pas
+      el.classList.add("reveal");
+      io.observe(el);
+    });
+  }
+
+  // Avis client (galerie) et modération (Résultats).
+  const reviewForm = document.getElementById("review-form");
+  if (reviewForm) {
+    let rating = 0;
+    const stars = reviewForm.querySelectorAll("[data-star]");
+    stars.forEach((b) => (b.onclick = () => {
+      rating = Number(b.dataset.star);
+      stars.forEach((s) => { s.classList.toggle("on", Number(s.dataset.star) <= rating);
+                             s.setAttribute("aria-checked", String(s === b)); });
+    }));
+    reviewForm.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!rating) { toast("Touchez les étoiles pour donner une note", true); return; }
+      if (await safe(() => api("/api/review", { rating, text: document.getElementById("rv-text").value, name: document.getElementById("rv-name").value }),
+                     "Merci pour votre avis ! 💜"))
+        reviewForm.closest("section").innerHTML = "<p><strong>Merci pour votre avis ! 💜</strong></p>";
+    };
+  }
+  document.querySelectorAll("[data-review]").forEach((b) =>
+    (b.onclick = async () => {
+      if (await safe(() => api(`/api/admin/review/${b.dataset.review}`, { status: b.dataset.status }), "C'est noté"))
+        setTimeout(() => location.reload(), 600);
+    }));
+
+  // Style des sous-titres (Compte).
+  document.querySelectorAll("[data-caption-style]").forEach((b) =>
+    (b.onclick = async () => {
+      if (await safe(() => api("/api/account/caption-style", { style: b.dataset.captionStyle }), "Style enregistré pour vos prochains clips"))
+        document.querySelectorAll("[data-caption-style]").forEach((o) => o.setAttribute("aria-checked", String(o === b)));
+    }));
+
   // Concours de la semaine : inscription d'un clip, retrait, et gestion par l'administrateur.
   const contestForm = document.getElementById("contest-form");
   if (contestForm) contestForm.onsubmit = async (e) => {

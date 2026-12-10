@@ -87,6 +87,22 @@
       <button class="btn primary" type="submit">Enregistrer</button></div>
     <p class="hint small">0 % retire le statut d'ambassadeur. Les commissions courent {{ g.months }} mois par filleul abonné ; versez-les par virement puis touchez « Marquer versé ».</p>
   </form>
+  <p class="hint"><a href="/concours#gestion">🏆 Gérer le concours de la semaine →</a></p>
+</section>
+
+<section class="card section-card" aria-labelledby="t-reviews" id="avis">
+  <h2 id="t-reviews">Avis clients</h2>
+  <p class="hint">Les clients sont invités à donner leur avis après 3 clips. Publiez ceux que vous voulez montrer sur la page de vente (ni modifiés ni inventés).</p>
+  {% if reviews %}
+  <ul class="review-admin">
+    {% for rv in reviews %}<li class="card">
+      <p><span class="stars" aria-label="{{ rv.rating }} sur 5">{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</span> <strong>{{ rv.name }}</strong> <small>{{ rv.email }}</small></p>
+      <p>« {{ rv.text }} »</p>
+      <p class="review-actions">{% if rv.status == 'publie' %}<span class="pill pill-ok">Publié</span> <button class="btn small" type="button" data-review="{{ rv.id }}" data-status="masque">Masquer</button>
+        {% else %}<span class="pill">{{ 'Masqué' if rv.status == 'masque' else 'En attente' }}</span> <button class="btn small primary" type="button" data-review="{{ rv.id }}" data-status="publie">Publier</button>{% endif %}</p>
+    </li>{% endfor %}
+  </ul>
+  {% else %}<p>Aucun avis pour l'instant.</p>{% endif %}
 </section>
 {% endif %}
 <section class="card section-card" aria-labelledby="t-prod">

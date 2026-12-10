@@ -110,20 +110,21 @@
           {% if user.is_admin %}<span>{{ "%.2f"|format(v.cost) }} $</span>{% endif %}
         </div>
         {% if v.paused and not user.is_admin and v.status != 'en_revue' %}
-        <p class="pause-note">Le traitement est momentanément interrompu de notre côté. Votre vidéo est bien reçue : elle repartira toute seule dès que c'est réparé, et l'équipe est déjà prévenue. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en file d\'attente')|urlencode }}">Une question ? Contacter l'assistant</a></p>
+        <p class="pause-note">Petite pause de notre côté : votre vidéo est bien reçue et repartira toute seule. L'équipe est prévenue. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en file d\'attente')|urlencode }}">Une question ?</a></p>
         {% elif v.paused and user.is_admin %}
         <p class="new-video-note">⚠️ En pause : {{ v.paused }} → <a href="/settings">Réglages</a></p>
         {% endif %}
         {% if v.status == 'en_revue' and not v.n_total %}
         <p class="pause-note">{{ v.note or "Pas de clip : l'IA n'a trouvé aucun passage assez fort pour faire un clip dans cette vidéo." }}
-        {% if not user.is_admin %}Cette vidéo n'est pas décomptée de vos heures ni de vos crédits. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » n\'a donné aucun clip')|urlencode }}">Une question ? Contacter l'assistant</a>{% endif %}</p>
+        {% if not user.is_admin %}Non décomptée de vos crédits. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » n\'a donné aucun clip')|urlencode }}">Une question ?</a>{% endif %}</p>
         {% endif %}
         {% if v.status == 'attente_fichier' %}
         <p class="new-video-note">Nouvelle vidéo sur votre chaîne ! Envoyez son fichier et l'IA prépare les clips. <a href="/aide/recuperer-video">Comment le récupérer ?</a></p>
         {% elif v.status != 'en_revue' and not v.error and not v.paused %}
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ v.progress }}" aria-label="Avancement">
-          <div style="width: {{ v.progress }}%"></div>
-        </div>
+        <ol class="steps-track" aria-label="Avancement : {{ PROGRESS_STEPS[v.step] }}">
+          {% for label in PROGRESS_STEPS %}<li class="{{ 'done' if loop.index0 < v.step else 'now' if loop.index0 == v.step }}"{% if loop.index0 == v.step %} aria-current="step"{% endif %}><span>{{ label }}</span></li>{% endfor %}
+        </ol>
+        <p class="steps-hint">En général 3 à 10 min · vous recevez une notification quand c'est prêt.</p>
         {% endif %}
         {% if v.error and user.is_admin %}<p class="error-line">{{ v.error }}</p>
         {% elif v.error %}<p class="error-line">La création des clips a échoué pour cette vidéo. Touchez « Réessayer » ; si le problème revient, <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en « Problème »')|urlencode }}">contactez l'assistant</a> : l'équipe regarde votre vidéo.</p>{% endif %}

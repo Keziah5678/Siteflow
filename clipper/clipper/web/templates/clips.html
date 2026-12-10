@@ -57,6 +57,22 @@
   </li>
   {% endfor %}
 </ul>
+{% if ask_review %}
+<section class="card review-ask" aria-labelledby="t-review">
+  <h2 id="t-review">Vous aimez vos clips ?</h2>
+  <p>Donnez votre avis en 20 secondes : il aide d'autres créateurs à découvrir Clipper.</p>
+  <form class="stack" id="review-form">
+    <div class="star-input" role="radiogroup" aria-label="Note">
+      {% for n in range(1, 6) %}<button type="button" role="radio" aria-checked="false" aria-label="{{ n }} étoile{{ 's' if n > 1 }}" data-star="{{ n }}">★</button>{% endfor %}
+    </div>
+    <label class="field-label" for="rv-text">Votre avis</label>
+    <textarea id="rv-text" name="text" rows="3" maxlength="400" required placeholder="Ce que Clipper vous apporte…"></textarea>
+    <label class="field-label" for="rv-name">Votre prénom (affiché avec l'avis)</label>
+    <input id="rv-name" name="name" type="text" maxlength="30" required autocomplete="given-name">
+    <button class="btn primary" type="submit">Envoyer mon avis</button>
+  </form>
+</section>
+{% endif %}
 {% if invite_link and clips %}
 <aside class="card invite-card" aria-label="Parrainage">
   <p><strong>🎁 Offrez 1 mois à un ami créateur</strong> (et recevez-en un) : il s'abonne avec votre lien, vous avez chacun un mois offert.</p>

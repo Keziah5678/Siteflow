@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Clipper · Vos vidéos transformées en clips viraux par l'IA{% endblock %}
 {% block hero %}
-<div class="hero landing-hero">
+<div class="hero landing-hero hero-split">
+  <div class="hero-copy">
   {% if deleted %}<p class="welcome-note" role="status">Votre compte a bien été supprimé. À bientôt !</p>{% endif %}
   {% if invited %}<p class="welcome-note invite-note" role="status">🎁 Un ami vous invite : <strong>votre 2ᵉ mois est offert</strong> après votre premier paiement.</p>{% endif %}
   {% set fo = founder_offer() %}
@@ -17,6 +18,24 @@
   <ul class="source-chips" aria-label="Sources acceptées">
     {% if links_ok %}<li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Twitch</li><li>Vimeo</li>{% endif %}<li>Vidéo du téléphone</li><li>Google Drive</li><li>Dropbox</li>
   </ul>
+  </div>
+  <div class="hero-visual" aria-hidden="true">
+    <div class="phone">
+      <div class="phone-screen">
+        {% if examples %}
+        <video src="/exemples/{{ examples[0].id }}.mp4" autoplay muted loop playsinline preload="metadata"></video>
+        {% else %}
+        <div class="demo-scene"><span class="demo-head"></span><span class="demo-body"></span></div>
+        <div class="demo-caps"><span>LE <em>SECRET</em></span><span>QUE <em>PERSONNE</em></span><span>NE VOUS <em>DIT</em></span></div>
+        {% endif %}
+        <span class="demo-score">🔥 92</span>
+        <span class="demo-title">{{ examples[0].title if examples else "L'erreur qui coûte cher" }}</span>
+      </div>
+    </div>
+    <span class="float-chip chip-a">✂️ Clips trouvés par l'IA</span>
+    <span class="float-chip chip-b">💬 Sous-titres auto</span>
+    <span class="float-chip chip-c">📱 Prêt pour TikTok</span>
+  </div>
 </div>
 {% endblock %}
 
@@ -47,14 +66,25 @@
 <section class="section" aria-labelledby="t-feat">
   <h2 id="t-feat" class="center-title">Tout ce qu'il faut pour percer</h2>
   <ul class="feature-grid">
-    <li class="card"><strong>Format vertical 9:16</strong><span>Cadré automatiquement sur le visage, pour TikTok, Reels et Shorts.</span></li>
-    <li class="card"><strong>Sous-titres incrustés</strong><span>Gros sous-titres mot à mot, lisibles sans le son.</span></li>
-    <li class="card"><strong>Titres qui donnent envie</strong><span>3 propositions par clip, avec les hashtags prêts à coller.</span></li>
-    <li class="card"><strong>Fort potentiel repéré</strong><span>Chaque clip est noté par l'IA : les meilleurs sont signalés 🔥, publiez-les d'abord.</span></li>
-    <li class="card"><strong>Publication en un geste</strong><span>« Publier » ouvre TikTok, YouTube ou Instagram avec le clip et son titre.</span></li>
-    <li class="card"><strong>Vos résultats en un coup d'œil</strong><span>Clips créés, temps gagné et, avec l'offre Pro, les vues de vos clips YouTube.</span></li>
+    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span><strong>Format vertical 9:16</strong><span>Cadré automatiquement sur le visage, pour TikTok, Reels et Shorts.</span></li>
+    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 14h4M12 14h6M6 10h8"/></svg></span><strong>Sous-titres incrustés</strong><span>Gros sous-titres mot à mot, lisibles sans le son.</span></li>
+    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg></span><strong>Titres qui donnent envie</strong><span>3 propositions par clip, avec les hashtags prêts à coller.</span></li>
+    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg></span><strong>Fort potentiel repéré</strong><span>Chaque clip est noté par l'IA : les meilleurs sont signalés 🔥, publiez-les d'abord.</span></li>
+    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span><strong>Publication en un geste</strong><span>« Publier » ouvre TikTok, YouTube ou Instagram avec le clip et son titre.</span></li>
+    <li class="card"><span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><strong>Vos résultats en un coup d'œil</strong><span>Clips créés, temps gagné et, avec l'offre Pro, les vues de vos clips YouTube.</span></li>
   </ul>
 </section>
+
+{% if reviews %}
+<section class="section" aria-labelledby="t-rev">
+  <h2 id="t-rev" class="center-title">Ils créent avec Clipper</h2>
+  <p class="center-note"><span class="stars">★★★★★</span> {{ "%.1f"|format(review_stats.average)|replace('.', ',') }} / 5 · {{ review_stats.count }} avis</p>
+  <ul class="review-grid">
+    {% for rv in reviews %}<li class="card"><span class="stars" aria-label="{{ rv.rating }} sur 5">{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</span><p>« {{ rv.text }} »</p><strong>{{ rv.name }}</strong></li>{% endfor %}
+  </ul>
+  <p class="hint small center">Avis déposés par des clients abonnés depuis leur compte, publiés après vérification, sans contrepartie.</p>
+</section>
+{% endif %}
 
 {% set ci = contest_info() %}
 <section class="section" aria-labelledby="t-contest">

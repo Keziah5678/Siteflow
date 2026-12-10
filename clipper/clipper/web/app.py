@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, assistant, automation, billing, business, contest, cut, devices, growth, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
+from .. import (accounts, assistant, automation, billing, business, contest, cut, devices, growth, ingest, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from ..bounds import fmt_duration
@@ -53,6 +53,28 @@ def video_progress(status: str) -> int:
     if status not in VIDEO_STEPS:
         return 0
     return round(100 * (VIDEO_STEPS.index(status) + 0.5) / len(VIDEO_STEPS))
+
+
+# Étapes montrées au client pendant la création des clips (statut atteint → étape en cours).
+PROGRESS_STEPS = ["Réception", "Écoute", "Choix des moments", "Montage"]
+_STEP_OF = {"ajoutee": 0, "telechargee": 1, "transcrite": 2, "selectionnee": 2, "bornee": 3, "titree": 3, "decoupee": 3}
+
+
+def video_step(status: str) -> int:
+    return _STEP_OF.get(status, 0)
+
+
+def poster_url(v, clips) -> str | None:
+    """Aperçu d'une vidéo : image tirée du fichier, sinon vignette YouTube, sinon miniature d'un clip."""
+    if v["poster"]:
+        return f"/media/frames/{v['poster']}"
+    yt = youtube_thumb(v["id"], v["url"])
+    if yt:
+        return yt
+    for c in clips:
+        if c["thumb_path"] and c["status"] != "hors_duree" and Path(c["thumb_path"]).exists():
+            return f"/media/thumbs/{Path(c['thumb_path']).name}"
+    return None
 
 
 def youtube_thumb(video_id: str, url: str | None) -> str | None:
@@ -537,6 +559,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt, credits=fmt_credits, num=fmt_credits)
     plans_shown = {k: {**p, "credits": accounts.plan_credits(cfg, p)} for k, p in accounts.plans(cfg).items()}
+    templates.env.globals.update(PROGRESS_STEPS=PROGRESS_STEPS)
     templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,
                                  PLANS=plans_shown, FORMATS=cfg.get("formats", {}) or {},
                                  CREDIT_GRID=accounts.credit_grid(cfg), SITE_URL=notify.site_url())
@@ -617,7 +640,8 @@ def create_app(cfg: Config) -> FastAPI:
             return templates.TemplateResponse(request, "landing.html", {
                 "nav": "", "links_ok": watch.links_ok(cfg), "deleted": request.query_params.get("compte") == "supprime",
                 "invited": referrer is not None and bool(cfg.get("growth.referral", True) or referrer["affiliate_pct"]),
-                "examples": growth.featured_clips(d)})
+                "examples": growth.featured_clips(d), "reviews": reviews.published(d),
+                "review_stats": reviews.summary(d)})
         d = db()
         costs = d.cost_by_video()
         videos = []
@@ -630,7 +654,8 @@ def create_app(cfg: Config) -> FastAPI:
                 "n_valid": sum(c["status"] in ("valide", "upload_en_cours", "programme") for c in clips),
                 "n_total": sum(c["status"] != "hors_duree" for c in clips),
                 "progress": video_progress(v["status"]),
-                "thumb": youtube_thumb(v["id"], v["url"]),
+                "thumb": poster_url(v, clips),
+                "step": video_step(v["status"]),
             })
         queue = [clip_dict(c) for c in publish.queue(d)]
         scheduled = [clip_dict(c) for c in sorted(publish.clips_of(d, ["programme", "upload_en_cours"]),
@@ -663,7 +688,7 @@ def create_app(cfg: Config) -> FastAPI:
             invite = (f"{public_base(request)}/r/{growth.ref_code(d, me)}"
                       if not me["is_admin"] and cfg.get("growth.referral", True) else "")
             return templates.TemplateResponse(request, "clips.html", {
-                "invite_link": invite,
+                "invite_link": invite, "ask_review": reviews.should_ask(d, me),
                 "nav": "home", "video": v, "clips": [c for c in main if c["status"] != "rejete" and c["clip_url"]],
                 "vertical": v["format"] == "vertical", "yt": youtube_state(request.state.user)})
         return templates.TemplateResponse(request, "video.html", {
@@ -1120,6 +1145,38 @@ def create_app(cfg: Config) -> FastAPI:
         db().update_user(owner, auto_pub=n)
         return {"ok": True}
 
+    @app.post("/api/review")
+    async def api_review(request: Request):
+        body = await request.json()
+        user = request.state.user
+        if user["is_admin"]:
+            raise HTTPException(400, "Les avis sont réservés aux clients")
+        try:
+            reviews.save(db(), user, body.get("rating"), str(body.get("text", "")), str(body.get("name", "")))
+        except reviews.ReviewError as exc:
+            raise HTTPException(400, str(exc))
+        automation.admin_alert(cfg, db(), f"avis-{user['id']}", "⭐ Nouvel avis client",
+                               "Un client a laissé un avis : publiez-le depuis Résultats.", "/resultats#avis")
+        return {"ok": True}
+
+    @app.post("/api/admin/review/{review_id}")
+    async def api_admin_review(request: Request, review_id: int):
+        need_admin(request)
+        try:
+            reviews.moderate(db(), review_id, str((await request.json()).get("status", "")))
+        except reviews.ReviewError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True}
+
+    @app.post("/api/account/caption-style")
+    async def api_caption_style(request: Request):
+        """Style des sous-titres incrustés dans les prochains clips."""
+        style = str((await request.json()).get("style", ""))
+        if style not in cut.CAPTION_STYLES:
+            raise HTTPException(400, "Style inconnu")
+        db().update_user(request.state.user["id"], caption_style=style)
+        return {"ok": True}
+
     @app.post("/api/youtube/disconnect")
     def api_youtube_disconnect(request: Request):
         owner = youtube_owner(request)
@@ -1376,6 +1433,7 @@ def create_app(cfg: Config) -> FastAPI:
             "g": {**growth.summary(cfg, d), "default_pct": int(cfg.get("growth.ambassador_pct", 25)),
                   "months": int(cfg.get("growth.ambassador_months", 12))} if user["is_admin"] else None,
             "nav": "resultats", "user": user, "r": r,
+            "reviews": reviews.all_reviews(d) if user["is_admin"] else [],
             "yt": youtube_state(user), "admin_connected": bool(user["is_admin"]) and connected,
             "refreshing": refreshing, "stats_at": local_dt(r["stats_at"]) if r["stats_at"] else "",
         })
@@ -1404,6 +1462,8 @@ def create_app(cfg: Config) -> FastAPI:
             message = request.query_params["erreur"]
         return templates.TemplateResponse(request, "compte.html", {
             "nav": "compte", "user": user, "usage": usage(d, user), "message": message,
+            "caption_styles": {k: v[0] for k, v in cut.CAPTION_STYLES.items()},
+            "caption_style": cut.caption_style(user["caption_style"]),
             "my_devices": [] if user["is_admin"] else devices.active(d, user["id"]),
             "ref_link": "" if user["is_admin"] else f"{public_base(request)}/r/{growth.ref_code(d, user)}",
             "ref": None if user["is_admin"] else growth.referral_stats(d, user),

@@ -42,7 +42,7 @@ def test_trop_peu_de_paroles_explique(cfg, db):
     prepare(cfg, db, "fcourt", make_deepgram(n_sentences=2, words_per_sentence=6), url="fichier:x.mp4")
     assert selection.select(cfg, db, "fcourt", caller_with([])) == []
     note = db.video("fcourt")["note"]
-    assert note.startswith("Pas de clip") and "12 mots" in note
+    assert note.startswith("Trop peu de paroles") and "12 mots" in note
 
 
 def test_video_sans_clip_offerte_et_retirable(cfg, db, monkeypatch):

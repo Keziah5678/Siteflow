@@ -249,6 +249,8 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         title=info.get("title"), channel=info.get("channel"),
         duration=info.get("duration"), upload_date=info.get("upload_date"),
     )
+    if not row["poster"]:
+        make_poster(cfg, db, video_id, path, info.get("duration"))
     log.info("[%s] Téléchargée : %s (%.0f min)", video_id, path.name, (info.get("duration") or 0) / 60)
     return path
 
@@ -260,6 +262,20 @@ def probe_duration(path: Path) -> float:
         return float(out.stdout.strip())
     except ValueError:
         raise RuntimeError("Fichier vidéo illisible (ffprobe)")
+
+
+def make_poster(cfg: Config, db: DB, video_id: str, path: Path, duration: float | None) -> None:
+    """Image d'aperçu de la vidéo pour l'accueil (prise vers 10 % de la durée). Sans effet si ça échoue."""
+    out = cfg.subdir("frames") / f"{video_id}_poster.jpg"
+    at = min(30.0, max(0.0, (duration or 0) * 0.1))
+    try:
+        proc = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{at:.2f}", "-i", str(path),
+                               "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", str(out)],
+                              capture_output=True, text=True, timeout=60)
+        if proc.returncode == 0 and out.exists():
+            db.update_video(video_id, poster=out.name)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("[%s] Aperçu non créé : %s", video_id, exc)
 
 
 def register_file(cfg: Config, db: DB, path: Path, original_name: str,
@@ -297,6 +313,7 @@ def register_file(cfg: Config, db: DB, path: Path, original_name: str,
         meta["credit"] = credit
     db.update_video(video_id, status="telechargee", file_path=str(final), error=None, attempts=0,
                     duration=duration, meta=meta)
+    make_poster(cfg, db, video_id, final, duration)
     log.info("[%s] Fichier reçu : %s (%.0f min)", video_id, original_name, duration / 60)
     return video_id
 
