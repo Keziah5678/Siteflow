@@ -218,7 +218,7 @@ def test_decoupe_verticale_sous_titree(cfg, tmp_path):
 def test_page_de_vente_et_cgv(site):
     c = client(site)
     page = c.get("/").text
-    assert all(x in page for x in ("49 €", "490 €", "TikTok", "Commencer"))
+    assert all(x in page for x in ("19 €", "190 €", "49 €", "490 €", "3 h de vidéo", "10 h de vidéo", "TikTok"))
     assert c.get("/cgv").status_code == 200
     assert c.get("/inscription?offre=pro").status_code == 200
 
@@ -267,3 +267,18 @@ def test_page_telecharger_l_appli(site):
     manifest = c.get("/static/manifest.webmanifest").json()
     assert manifest["display"] == "standalone" and any(i["sizes"] == "512x512" for i in manifest["icons"])
     assert 'rel="manifest"' in c.get("/").text and "/telecharger" in c.get("/").text
+
+
+def test_formule_essentielle_a_19_euros(site, db, monkeypatch, cfg):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    fake = FakeStripe()
+    monkeypatch.setattr(billing, "stripe_request", fake)
+    billing._prices.clear()
+    assert "Essentiel · 19 € / mois" in client(site).get("/inscription").text
+    r = client(site).post("/inscription", data={"email": "e@exemple.fr", "password": "motdepasse1", "cgv": "1",
+                                                "plan": "essentiel", "interval": "month"}, follow_redirects=False)
+    assert r.headers["location"].startswith("https://checkout.stripe.com")
+    price = [d for m, p, d in fake.calls if p == "/prices" and m == "POST"][-1]
+    assert price["unit_amount"] == 1900 and price["lookup_key"] == "clipper_essentiel_month"
+    user = activate(db, "e@exemple.fr", plan="essentiel")
+    assert accounts.limit_seconds(cfg, user) == 3 * 3600

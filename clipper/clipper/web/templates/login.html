@@ -26,15 +26,21 @@
       <input id="password" name="password" type="password" minlength="{{ 8 if mode == 'signup' else 1 }}"
              autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}" required>
       {% if mode == 'signup' %}
-        <input type="hidden" name="plan" value="{{ plan or '' }}">
-        {% set p = (PLANS.values()|list)[0] if PLANS else none %}
-        {% if p %}
+        {% if PLANS %}
+        {% set chosen = plan if plan in PLANS else ((PLANS.items()|selectattr('1.popular')|map('first')|list) or (PLANS.keys()|list))[0] %}
         <fieldset class="period-choice">
-          <legend class="field-label">Votre abonnement Clipper</legend>
+          <legend class="field-label">Votre formule</legend>
+          {% for key, p in PLANS.items() %}
+          <label class="period-opt"><input type="radio" name="plan" value="{{ key }}" {{ 'checked' if key == chosen }}>
+            <span><strong>{{ p.name }} · {{ p.monthly }} € / mois</strong><small>{{ p.hours }} h de vidéo par mois{% if p.popular %} · le plus choisi{% endif %}</small></span></label>
+          {% endfor %}
+        </fieldset>
+        <fieldset class="period-choice">
+          <legend class="field-label">Paiement</legend>
           <label class="period-opt"><input type="radio" name="interval" value="month" {{ 'checked' if interval != 'year' }}>
-            <span><strong>{{ p.monthly }} € / mois</strong><small>sans engagement</small></span></label>
+            <span><strong>Chaque mois</strong><small>sans engagement</small></span></label>
           <label class="period-opt"><input type="radio" name="interval" value="year" {{ 'checked' if interval == 'year' }}>
-            <span><strong>{{ p.yearly }} € / an</strong><small>2 mois offerts</small></span></label>
+            <span><strong>Chaque année</strong><small>2 mois offerts ({% for p in PLANS.values() %}{{ p.yearly }} €{{ ' ou ' if not loop.last }}{% endfor %} / an)</small></span></label>
         </fieldset>
         {% endif %}
         <label class="check consent">

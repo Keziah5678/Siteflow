@@ -93,12 +93,14 @@ formats:
     clips: {min_duration_s: 120, max_duration_s: 300}
     captions: false
 
-# Abonnement (une seule offre pour rester simple ; on peut en ajouter d'autres sur le même modèle).
+# Abonnements : deux formules simples (on peut en ajouter d'autres sur le même modèle).
 # Prix TTC en euros ; « hours » = heures de vidéo source traitées par mois).
 # Les produits et les prix sont créés tout seuls dans Stripe au premier passage (clé STRIPE_SECRET_KEY).
 plans:
-  clipper: {name: Clipper, monthly: 49, yearly: 490, hours: 10, popular: true,
-            pitch: "Tout compris : clips verticaux sous-titrés, titres, publication en un geste."}
+  essentiel: {name: Essentiel, monthly: 19, yearly: 190, hours: 3,
+              pitch: "Pour se lancer : quelques vidéos par mois."}
+  clipper:   {name: Créateur, monthly: 49, yearly: 490, hours: 10, popular: true,
+              pitch: "Pour publier des clips chaque semaine."}
 
 legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
