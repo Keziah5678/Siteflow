@@ -158,7 +158,8 @@ def create_app(cfg: Config) -> FastAPI:
     @app.get("/inscription", response_class=HTMLResponse)
     def signup_page(request: Request):
         return templates.TemplateResponse(request, "login.html", {
-            "mode": "signup", "plan": request.query_params.get("offre", ""), "error": None})
+            "mode": "signup", "plan": request.query_params.get("offre", ""), "error": None,
+            "interval": request.query_params.get("periode", "month")})
 
     @app.post("/inscription")
     async def signup(request: Request):
@@ -175,8 +176,31 @@ def create_app(cfg: Config) -> FastAPI:
             return templates.TemplateResponse(request, "login.html", {
                 "mode": "signup", "error": error, "email": form.get("email", ""), "plan": form.get("plan", "")},
                 status_code=400)
-        target = f"/compte?offre={form['plan']}" if form.get("plan") in accounts.plans(cfg) else "/compte"
+        # Compte créé : on part tout de suite au paiement (une étape de moins pour le client).
+        plans = accounts.plans(cfg)
+        plan = form.get("plan") if form.get("plan") in plans else next(iter(plans), None)
+        interval = "year" if form.get("interval") == "year" else "month"
+        target = "/compte"
+        if plan and billing.enabled():
+            try:
+                d = DB(cfg.db_path)
+                target = await run_in_threadpool(billing.checkout_url, cfg, d, d.user(uid), plan, interval,
+                                                 public_base(request))
+            except billing.BillingError as exc:
+                get_logger("web").error("Paiement à l'inscription : %s", exc)
         return set_session(RedirectResponse(target, status_code=303), uid)
+
+    @app.get("/bienvenue")
+    def welcome(request: Request):
+        """Retour de Stripe après paiement : abonnement activé, puis accueil prêt à recevoir la vidéo."""
+        user = request.state.user
+        if user and request.query_params.get("session") and not user["is_admin"]:
+            try:
+                billing.confirm_checkout(DB(cfg.db_path), user, request.query_params["session"])
+            except billing.BillingError as exc:
+                from urllib.parse import quote
+                return RedirectResponse(f"/compte?erreur={quote(str(exc))}", status_code=303)
+        return RedirectResponse("/?bienvenue=1", status_code=303)
 
     @app.get("/logout")
     def logout():
@@ -284,6 +308,7 @@ def create_app(cfg: Config) -> FastAPI:
             "quota_max": quota.daily_limit(cfg), "uploads_left": quota.uploads_left(cfg, d),
             "quota_per_clip": quota.cost_per_clip(cfg),
             "stats": d.all_stats(), "nav": "home", "user": user, "usage": usage(d, user),
+            "welcome": bool(request.query_params.get("bienvenue")),
             # Sur un serveur sans proxy ni cookies, YouTube bloque les liens : l'envoi de fichier passe en premier.
             "links_ok": watch.links_ok(cfg),
         })
@@ -296,6 +321,14 @@ def create_app(cfg: Config) -> FastAPI:
         clips = [clip_dict(c) for c in d.clips(video_id)]
         main = [c for c in clips if c["status"] != "hors_duree"]
         rejected = [c for c in clips if c["status"] == "hors_duree"]
+        if not request.state.user["is_admin"]:
+            # Client : une galerie de clips prêts à publier, sans réglages.
+            for c in main:
+                tags = " ".join("#" + "".join(t.split()) for t in c["tags"][:5])
+                c["caption"] = (c["title"] + ("\n\n" + tags if tags else "")).strip()
+            return templates.TemplateResponse(request, "clips.html", {
+                "nav": "home", "video": v, "clips": [c for c in main if c["status"] != "rejete" and c["clip_url"]],
+                "vertical": v["format"] == "vertical"})
         return templates.TemplateResponse(request, "video.html", {
             "nav": "home", "video": v, "clips": main, "rejected": rejected, "cost": d.cost_by_video().get(video_id, 0),
             "user": request.state.user, "vertical": v["format"] == "vertical",
@@ -307,7 +340,10 @@ def create_app(cfg: Config) -> FastAPI:
     def run_pipeline(c: Config, d: DB) -> None:
         pipeline.run(c, d)
 
-    def pick_format(value) -> str:
+    def pick_format(value, user=None) -> str:
+        """Les clients reçoivent toujours des clips verticaux (TikTok, Reels, Shorts) : rien à choisir."""
+        if user is not None and not user["is_admin"]:
+            return "vertical"
         return value if value in (cfg.get("formats") or {}) else "vertical"
 
     def need_active(user) -> None:
@@ -318,8 +354,8 @@ def create_app(cfg: Config) -> FastAPI:
     async def api_add(request: Request):
         body = await request.json()
         url = str(body.get("url", "")).strip()
-        fmt = pick_format(body.get("format"))
         user = request.state.user
+        fmt = pick_format(body.get("format"), user)
         if not url.startswith("http"):
             raise HTTPException(400, "Collez un lien complet (https://…) : YouTube, TikTok, Instagram, Drive…")
         need_active(user)
@@ -645,7 +681,7 @@ def create_app(cfg: Config) -> FastAPI:
                 fh.write(chunk)
         try:
             video_id = await run_in_threadpool(ingest.register_file, cfg, db(), tmp, name, None,
-                                               attach or None, user, pick_format(format))
+                                               attach or None, user, pick_format(format, user))
         except Exception as exc:  # noqa: BLE001
             tmp.unlink(missing_ok=True)
             raise HTTPException(400, str(exc))
@@ -660,7 +696,7 @@ def create_app(cfg: Config) -> FastAPI:
         name = str(body.get("creator_name", "")).strip()
         channel_url = str(body.get("channel_url", "")).strip()
         user = request.state.user
-        fmt = pick_format(body.get("format"))
+        fmt = pick_format(body.get("format"), user)
         need_active(user)
         if not body.get("authorized"):
             raise HTTPException(400, "Cochez la case : vous devez avoir l'autorisation du créateur")
@@ -695,6 +731,8 @@ def create_app(cfg: Config) -> FastAPI:
             user = d.user(user["id"])
         elif request.query_params.get("annule"):
             message = "Paiement annulé : rien n'a été débité."
+        elif request.query_params.get("erreur"):
+            message = request.query_params["erreur"]
         return templates.TemplateResponse(request, "compte.html", {
             "nav": "compte", "user": user, "usage": usage(d, user), "message": message,
             "plan": accounts.plans(cfg).get(user["plan"] or "", {}), "billing_on": billing.enabled(),

@@ -305,5 +305,69 @@ const Clipper = (() => {
     }
   }
 
-  return { initIndex, initVideo, initPlans, toast };
+  // --- Galerie de clips (clients) : publier en un geste ----------------------------
+  // Sur téléphone, le partage natif (Web Share) ouvre directement TikTok, YouTube, Instagram…
+  // avec le fichier joint. iOS exige que le partage parte d'un toucher : on prépare donc le
+  // fichier au premier toucher, puis « Publier maintenant » ouvre le partage.
+  function initClips() {
+    const files = new Map();
+    async function getFile(tile) {
+      if (files.has(tile)) return files.get(tile);
+      const res = await fetch(tile.dataset.url);
+      if (!res.ok) throw new Error("Clip introuvable, rechargez la page");
+      const blob = await res.blob();
+      const file = new File([blob], tile.dataset.name, { type: "video/mp4" });
+      files.set(tile, file);
+      return file;
+    }
+    function copyCaption(tile) {
+      const text = tile.dataset.caption;
+      if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+    }
+    function download(tile) {
+      const a = document.createElement("a");
+      a.href = tile.dataset.url; a.download = tile.dataset.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    document.querySelectorAll(".clip-tile").forEach((tile) => {
+      const btn = tile.querySelector("[data-share]");
+      const label = btn.querySelector("span");
+      btn.onclick = async () => {
+        copyCaption(tile);
+        const ready = files.get(tile);
+        if (ready && navigator.canShare && navigator.canShare({ files: [ready] })) {
+          try {
+            await navigator.share({ files: [ready], title: tile.querySelector(".clip-title").textContent });
+            label.textContent = "Publier";
+          } catch (e) { if (e.name !== "AbortError") toast("Partage impossible : utilisez « Télécharger »", true); }
+          return;
+        }
+        if (!navigator.canShare) {  // ordinateur : on télécharge et on explique
+          download(tile);
+          toast("Clip téléchargé et titre copié : choisissez TikTok, YouTube ou Instagram ci-dessous");
+          return;
+        }
+        btn.disabled = true; label.textContent = "Préparation du clip…";
+        try {
+          const file = await getFile(tile);
+          if (!navigator.canShare({ files: [file] })) { download(tile); toast("Clip téléchargé et titre copié"); label.textContent = "Publier"; }
+          else { label.textContent = "Publier maintenant"; btn.classList.add("pulse"); }
+        } catch (e) { toast(e.message, true); label.textContent = "Publier"; }
+        btn.disabled = false;
+      };
+      tile.querySelectorAll("[data-platform]").forEach((b) => (b.onclick = () => {
+        copyCaption(tile);
+        download(tile);
+        window.open(b.dataset.platform, "_blank", "noopener");
+        toast("Clip téléchargé et titre copié : ajoutez-le sur " + b.textContent);
+      }));
+      const input = tile.querySelector("[data-title-edit]");
+      const saveTitle = (value) => safe(() => api(`/api/clip/${tile.dataset.clip}/fields`, { title: value }), "Titre enregistré")
+        .then((c) => { if (c) { tile.querySelector(".clip-title").textContent = c.title; tile.dataset.caption = c.title + tile.dataset.caption.slice(tile.dataset.caption.indexOf("\n\n") >= 0 ? tile.dataset.caption.indexOf("\n\n") : tile.dataset.caption.length); } });
+      if (input) input.addEventListener("change", () => saveTitle(input.value));
+      tile.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { input.value = b.dataset.pick; saveTitle(b.dataset.pick); }));
+    });
+  }
+
+  return { initIndex, initVideo, initPlans, initClips, toast };
 })();

@@ -367,3 +367,32 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
   .plan-badge { right: 12px; }
   .cta-row .btn { flex: 1 1 100%; }
 }
+
+/* --- Version simple : galerie de clips à publier -------------------------------- */
+.clip-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.clip-tile { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.clip-tile video { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #0e0b1a; display: block; }
+.clip-tile video.vertical { aspect-ratio: 9 / 16; max-height: 72vh; object-fit: contain; }
+.clip-title { font-size: 17px; margin: 2px 0 0; line-height: 1.3; }
+.clip-meta { margin: 0; color: var(--muted); font-size: 14px; }
+.clip-meta .hot { color: #b45309; font-weight: 700; }
+.share-btn { width: 100%; }
+.share-btn.pulse { animation: pulse-gold 1.2s ease-in-out infinite; }
+@keyframes pulse-gold { 50% { box-shadow: 0 0 0 8px rgba(255,181,71,.35); } }
+.platforms { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.platforms .btn { width: 100%; }
+.clip-edit summary { cursor: pointer; color: var(--muted); font-size: 14px; min-height: 32px; }
+.clip-edit input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.welcome-note { display: inline-block; margin: 8px 0 0; padding: 8px 14px; border-radius: 99px; background: rgba(255,255,255,.2); font-weight: 700; }
+.link-option { margin-top: 14px; text-align: left; }
+.link-option summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 32px; }
+.link-option .add-form { margin-top: 10px; box-shadow: none; border: 1px solid var(--line); }
+.period-choice { border: 0; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; }
+.period-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.period-opt:has(input:checked) { border-color: var(--violet-2); background: var(--soft); }
+.period-opt input { accent-color: var(--violet-2); width: 20px; height: 20px; margin: 0; }
+.period-opt span { display: flex; flex-direction: column; }
+.period-opt small { color: var(--muted); }
+.pill-error { background: var(--bad-bg); color: var(--bad); }
+@media (prefers-reduced-motion: reduce) { .share-btn.pulse { animation: none; } }
+.plan-grid:has(> li:only-child) { max-width: 440px; margin: 0 auto; }

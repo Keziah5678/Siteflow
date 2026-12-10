@@ -1,6 +1,34 @@
 {% extends "base.html" %}
 {% block hero %}
 <div class="hero">
+  {% if not user.is_admin %}
+  {% if welcome %}<p class="welcome-note" role="status">🎉 Bienvenue ! Votre abonnement est actif.</p>{% endif %}
+  <h1>Votre vidéo,<br><span class="grad-text">découpée en clips.</span></h1>
+  <p class="hero-sub">Choisissez une vidéo : l'IA trouve les meilleurs moments, ajoute les sous-titres et vous rend des clips prêts à publier sur TikTok, YouTube et Instagram.</p>
+  {% if usage.active %}
+  <div class="upload-hero">
+    <label class="btn gold big upload-big" for="upload-file">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
+      Choisir ma vidéo
+    </label>
+    <input id="upload-file" type="file" accept="video/*" class="sr-only">
+    <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
+    <details class="link-option">
+      <summary>Ou coller un lien (YouTube, TikTok, Drive…)</summary>
+      <form id="add-form" class="add-form" aria-label="Créer des clips à partir d'un lien">
+        <label for="add-url" class="sr-only">Lien de la vidéo</label>
+        <input id="add-url" type="url" inputmode="url" placeholder="https://…" required autocomplete="off">
+        <button class="btn primary" type="submit">Créer les clips</button>
+      </form>
+    </details>
+  </div>
+  {% else %}
+  <div class="upload-hero">
+    <a class="btn gold big" href="/compte#offres">Activer mon abonnement</a>
+    <p>Un seul abonnement, sans engagement. Ensuite, il suffit de choisir une vidéo.</p>
+  </div>
+  {% endif %}
+  {% else %}
   <h1>Collez un lien,<br><span class="grad-text">récupérez vos clips.</span></h1>
   <p class="hero-sub">YouTube, TikTok, Instagram, Twitch, Google Drive, Dropbox… ou un fichier de votre téléphone. L'IA trouve les meilleurs moments et prépare les clips.</p>
 
@@ -29,6 +57,7 @@
     <a class="btn gold big" href="/compte#offres">Choisir un abonnement</a>
     <p>Choisissez une offre pour créer vos premiers clips. Sans engagement, résiliable en deux clics.</p>
   </div>
+  {% endif %}
   {% endif %}
   <div id="upload-progress" class="upload-progress" hidden role="progressbar" aria-label="Envoi du fichier"><div></div><span></span></div>
 
@@ -60,13 +89,13 @@
 
 <section class="section" aria-labelledby="t-videos">
   <div class="section-head">
-    <h2 id="t-videos"><span class="step">1</span> Vos vidéos</h2>
-    <button class="btn" id="run-btn" type="button">Relancer</button>
+    <h2 id="t-videos">{% if user.is_admin %}<span class="step">1</span> {% endif %}Vos vidéos</h2>
+    {% if user.is_admin %}<button class="btn" id="run-btn" type="button">Relancer</button>{% endif %}
   </div>
   {% if not videos %}
     <div class="empty-state card">
       <img src="/static/logo.svg" alt="" width="56" height="56">
-      <p><strong>Aucune vidéo pour l'instant.</strong><br>Collez un lien en haut de la page pour commencer.</p>
+      <p><strong>Aucune vidéo pour l'instant.</strong><br>{{ 'Collez un lien' if user.is_admin else 'Choisissez une vidéo' }} en haut de la page pour commencer.</p>
     </div>
   {% else %}
   <ul class="video-list">
@@ -80,7 +109,10 @@
           {% if v.status == 'en_revue' %}<a href="/video/{{ v.id }}">{{ v.title }}</a>{% else %}{{ v.title }}{% endif %}
         </h3>
         <div class="video-meta">
-          <span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span>
+          {% if user.is_admin %}<span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span>
+          {% elif v.error %}<span class="pill pill-error">Problème</span>
+          {% elif v.status == 'en_revue' %}<span class="pill pill-ok">✓ Clips prêts</span>
+          {% else %}<span class="pill pill-en_revue">L'IA prépare vos clips…</span>{% endif %}
           <span>{{ v.duration|ts }}</span>
           {% if v.n_total %}<span>{{ v.n_total }} clip(s){% if v.n_valid %} · {{ v.n_valid }} validé(s){% endif %}</span>{% endif %}
           {% if user.is_admin %}<span>{{ "%.2f"|format(v.cost) }} $</span>{% endif %}

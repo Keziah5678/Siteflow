@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Vos clips · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Accueil</a>
+  <h1 class="video-h1">Vos {{ clips|length }} clips sont prêts</h1>
+  <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if not clips %}
+  <div class="empty-state card"><p><strong>Aucun clip trouvé dans cette vidéo.</strong><br>Essayez avec une vidéo où l'on parle davantage.</p></div>
+{% endif %}
+<ul class="clip-grid">
+  {% for c in clips %}
+  <li class="clip-tile card" data-clip="{{ c.id }}" data-url="{{ c.clip_url or '' }}" data-caption="{{ c.caption }}" data-name="clip-{{ loop.index }}.mp4">
+    <video controls playsinline preload="metadata" src="{{ c.clip_url or '' }}" class="{{ 'vertical' if vertical }}" aria-label="Clip {{ loop.index }}"></video>
+    <h2 class="clip-title">{{ c.title or c.topic }}</h2>
+    <p class="clip-meta">{{ c.duration_label }}{% if c.score >= 85 %} · <span class="hot">🔥 Fort potentiel</span>{% endif %}</p>
+    <button class="btn gold big share-btn" type="button" data-share>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1Z"/></svg>
+      <span>Publier</span>
+    </button>
+    <div class="platforms" role="group" aria-label="Publier sur une plateforme">
+      <button class="btn small" type="button" data-platform="https://www.tiktok.com/upload">TikTok</button>
+      <button class="btn small" type="button" data-platform="https://www.youtube.com/upload">YouTube</button>
+      <button class="btn small" type="button" data-platform="https://www.instagram.com/">Instagram</button>
+      <a class="btn small" href="{{ c.clip_url or '#' }}" download="clip-{{ loop.index }}.mp4">Télécharger</a>
+    </div>
+    <details class="clip-edit">
+      <summary>Modifier le titre</summary>
+      <label class="field-label" for="t-{{ c.id }}">Titre</label>
+      <input id="t-{{ c.id }}" type="text" maxlength="60" value="{{ c.title }}" data-title-edit>
+      {% if c.titles|length > 1 %}
+      <div class="title-options">{% for t in c.titles %}<button type="button" class="title-option" data-pick="{{ t }}">{{ t }}</button>{% endfor %}</div>
+      {% endif %}
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}
+
+{% block scripts %}<script>Clipper.initClips();</script>{% endblock %}

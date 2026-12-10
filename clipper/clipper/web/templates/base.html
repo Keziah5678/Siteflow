@@ -31,11 +31,11 @@
       {% else %}
         <a href="/" {% if nav == 'home' %}aria-current="page"{% endif %}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 2 11h3v9h6v-6h2v6h6v-9h3L12 3Z"/></svg><span>Accueil</span></a>
-        <a href="/createur" {% if nav == 'createur' %}aria-current="page"{% endif %}>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg><span>Créateur</span></a>
         <a href="/aide/recuperer-video" {% if nav == 'aide' %}aria-current="page"{% endif %}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 17h-2v-2h2v2Zm2.1-7.8-.9.9c-.7.7-1.2 1.3-1.2 2.9h-2v-.5c0-1.1.5-2.1 1.2-2.8l1.2-1.3a2 2 0 1 0-3.4-1.4H8a4 4 0 1 1 7.1 2.2Z"/></svg><span>Aide</span></a>
         {% if me.is_admin %}
+        <a href="/createur" {% if nav == 'createur' %}aria-current="page"{% endif %}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg><span>Créateur</span></a>
         <a href="/settings" {% if nav == 'settings' %}aria-current="page"{% endif %}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.7c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.8ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg><span>Réglages</span></a>
         {% else %}

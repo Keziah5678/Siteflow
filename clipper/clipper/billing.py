@@ -128,7 +128,7 @@ def checkout_url(cfg: Config, db: DB, user, plan: str, interval: str, base: str)
         "mode": "subscription",
         "line_items": [{"price": price_id(cfg, plan, interval), "quantity": 1}],
         "client_reference_id": str(user["id"]),
-        "success_url": f"{base}/compte?session={{CHECKOUT_SESSION_ID}}",
+        "success_url": f"{base}/bienvenue?session={{CHECKOUT_SESSION_ID}}",
         "cancel_url": f"{base}/compte?annule=1",
         "allow_promotion_codes": True,
         "locale": "fr",

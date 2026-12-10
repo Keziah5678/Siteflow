@@ -85,7 +85,7 @@ pricing:
 formats:
   vertical:               # TikTok, Reels, Shorts : 9:16, cadré sur le visage, sous-titres incrustés
     label: "Vertical · TikTok, Reels, Shorts"
-    clips: {min_duration_s: 30, max_duration_s: 90}
+    clips: {min_duration_s: 30, max_duration_s: 90, crf: 21}
     ingest: {min_duration_s: 60}
     captions: true
   horizontal:             # YouTube : 16:9, 2 à 5 min
@@ -93,15 +93,12 @@ formats:
     clips: {min_duration_s: 120, max_duration_s: 300}
     captions: false
 
-# Abonnements (prix TTC en euros ; « hours » = heures de vidéo source traitées par mois).
+# Abonnement (une seule offre pour rester simple ; on peut en ajouter d'autres sur le même modèle).
+# Prix TTC en euros ; « hours » = heures de vidéo source traitées par mois).
 # Les produits et les prix sont créés tout seuls dans Stripe au premier passage (clé STRIPE_SECRET_KEY).
 plans:
-  essentiel: {name: Essentiel, monthly: 19, yearly: 190, hours: 3,
-              pitch: "Pour se lancer et tester sur ses propres vidéos."}
-  createur:  {name: Créateur, monthly: 49, yearly: 490, hours: 10, popular: true,
-              pitch: "Pour les youtubeurs et TikTokers qui publient chaque semaine."}
-  pro:       {name: Pro, monthly: 119, yearly: 1190, hours: 30,
-              pitch: "Pour les agences, monteurs et créateurs à gros volume."}
+  clipper: {name: Clipper, monthly: 49, yearly: 490, hours: 10, popular: true,
+            pitch: "Tout compris : clips verticaux sous-titrés, titres, publication en un geste."}
 
 legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)

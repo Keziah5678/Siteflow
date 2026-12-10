@@ -29,7 +29,7 @@ def signup(c, email="client@exemple.fr", password="motdepasse1"):
     return c.post("/inscription", data={"email": email, "password": password, "cgv": "1"}, follow_redirects=False)
 
 
-def activate(db, email, plan="createur"):
+def activate(db, email, plan="clipper"):
     user = db.user_by_email(email)
     db.update_user(user["id"], plan=plan, billing="month", sub_status="active", stripe_customer="cus_1",
                    stripe_sub="sub_1", period_end="2999-01-01T00:00:00+00:00")
@@ -47,7 +47,7 @@ def test_inscription_puis_abonnement_obligatoire(site, db):
     assert r.status_code == 303 and r.headers["location"].startswith("/compte")
     assert c.get("/compte").status_code == 200
     # Sans abonnement : pas de traitement, et l'accueil propose de choisir une offre.
-    assert "Choisir un abonnement" in c.get("/").text
+    assert "Activer mon abonnement" in c.get("/").text
     r = c.post("/api/add", json={"url": "https://www.youtube.com/watch?v=abc"})
     assert r.status_code == 402
     # Réservé à l'administrateur.
@@ -76,7 +76,7 @@ def test_les_clients_ne_voient_que_leurs_videos(site, db, monkeypatch):
     assert b.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1"}).status_code == 200
     va = [v for v in db.videos() if v["user_id"] == ua["id"]][0]
     vb = [v for v in db.videos() if v["user_id"] == ub["id"]][0]
-    assert va["id"] != vb["id"] and va["format"] == "vertical"
+    assert va["id"] != vb["id"] and va["format"] == "vertical" and vb["format"] == "vertical"  # client : toujours vertical
     assert a.get(f"/video/{vb['id']}").status_code == 404
     assert a.post(f"/api/video/{vb['id']}/retry").status_code == 404
     assert list(a.get("/api/state").json()["videos"]) == [va["id"]]
@@ -91,9 +91,9 @@ def test_les_clients_ne_voient_que_leurs_videos(site, db, monkeypatch):
 def test_forfait_mensuel(site, db, cfg, monkeypatch):
     c = client(site)
     signup(c)
-    activate(db, "client@exemple.fr", plan="essentiel")  # 3 h
+    activate(db, "client@exemple.fr")  # 10 h
     monkeypatch.setattr(ingest, "expand", lambda cfg, url: ("video", [
-        {"id": url[-5:], "url": url, "title": "Longue", "duration": 2 * 3600}]))
+        {"id": url[-5:], "url": url, "title": "Longue", "duration": 6 * 3600}]))
     assert c.post("/api/add", json={"url": "https://youtu.be/aaaaa"}).status_code == 200
     r = c.post("/api/add", json={"url": "https://youtu.be/bbbbb"})
     assert r.status_code == 400 and "Forfait" in r.json()["error"]
@@ -129,7 +129,7 @@ class FakeStripe:
             return {"client_reference_id": self.user_id, "subscription": {
                 "id": "sub_9", "customer": "cus_9", "status": "active", "cancel_at_period_end": False,
                 "items": {"data": [{"current_period_end": int(time.time()) + 30 * 86400,
-                                    "price": {"lookup_key": "clipper_pro_year", "metadata": {"clipper_plan": "pro"},
+                                    "price": {"lookup_key": "clipper_clipper_year", "metadata": {"clipper_plan": "clipper"},
                                               "recurring": {"interval": "year"}}}]}}}
         if path == "/billing_portal/sessions":
             return {"url": "https://billing.stripe.com/p/session/1"}
@@ -145,16 +145,16 @@ def test_paiement_stripe(site, db, monkeypatch):
     signup(c)
     user = db.user_by_email("client@exemple.fr")
     fake.user_id = str(user["id"])
-    r = c.post("/api/checkout", json={"plan": "pro", "interval": "year"})
+    r = c.post("/api/checkout", json={"plan": "clipper", "interval": "year"})
     assert r.status_code == 200 and r.json()["url"].startswith("https://checkout.stripe.com")
-    session = [d for m, p, d in fake.calls if p == "/checkout/sessions"][0]
-    assert session["line_items"][0]["price"] == "price_clipper_pro_year" and session["mode"] == "subscription"
-    price = [d for m, p, d in fake.calls if p == "/prices" and m == "POST"][0]
-    assert price["unit_amount"] == 119000 and price["recurring"] == {"interval": "year"}
+    session = [d for m, p, d in fake.calls if p == "/checkout/sessions"][-1]
+    assert session["line_items"][0]["price"] == "price_clipper_clipper_year" and session["mode"] == "subscription"
+    price = [d for m, p, d in fake.calls if p == "/prices" and m == "POST"][-1]
+    assert price["unit_amount"] == 49000 and price["recurring"] == {"interval": "year"}
     # Retour de Stripe : l'abonnement est relu puis activé.
     assert "abonnement est actif" in c.get("/compte?session=cs_test_1").text
     user = db.user(user["id"])
-    assert accounts.is_active(user) and user["plan"] == "pro" and user["billing"] == "year"
+    assert accounts.is_active(user) and user["plan"] == "clipper" and user["billing"] == "year"
     assert c.post("/api/portal").json()["url"].startswith("https://billing.stripe.com")
 
 
@@ -218,6 +218,42 @@ def test_decoupe_verticale_sous_titree(cfg, tmp_path):
 def test_page_de_vente_et_cgv(site):
     c = client(site)
     page = c.get("/").text
-    assert all(x in page for x in ("19 €", "49 €", "119 €", "490 €", "TikTok"))
+    assert all(x in page for x in ("49 €", "490 €", "TikTok", "Commencer"))
     assert c.get("/cgv").status_code == 200
     assert c.get("/inscription?offre=pro").status_code == 200
+
+
+def test_inscription_mene_directement_au_paiement(site, db, monkeypatch):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    fake = FakeStripe()
+    monkeypatch.setattr(billing, "stripe_request", fake)
+    billing._prices.clear()
+    c = client(site)
+    r = c.post("/inscription", data={"email": "n@exemple.fr", "password": "motdepasse1", "cgv": "1",
+                                     "interval": "year"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("https://checkout.stripe.com")
+    session = [d for m, p, d in fake.calls if p == "/checkout/sessions"][0]
+    assert session["success_url"].endswith("/bienvenue?session={CHECKOUT_SESSION_ID}")
+    fake.user_id = str(db.user_by_email("n@exemple.fr")["id"])
+    r = c.get("/bienvenue?session=cs_1", follow_redirects=False)
+    assert r.headers["location"] == "/?bienvenue=1"
+    assert accounts.is_active(db.user_by_email("n@exemple.fr"))
+    home = c.get("/?bienvenue=1").text
+    assert "Bienvenue" in home and "Choisir ma vidéo" in home
+
+
+def test_galerie_de_clips_pour_le_client(site, db, cfg):
+    c = client(site)
+    signup(c)
+    user = activate(db, "client@exemple.fr")
+    db.add_video("u1-vid", "fichier:x.mp4", None, "Ma vidéo", 600, user_id=user["id"], fmt="vertical")
+    db.update_video("u1-vid", status="en_revue")
+    db.save_candidates("u1-vid", [{"start": 10, "end": 60, "topic": "Le secret", "score": 91}])
+    clip = db.clips("u1-vid")[0]
+    path = cfg.subdir("clips") / "u1-vid_1.mp4"
+    path.write_bytes(b"x")
+    db.update_clip(clip["id"], clip_path=str(path), title="Le secret de la réussite", tags=["réussite", "conseil"])
+    page = c.get("/video/u1-vid").text
+    assert "Publier" in page and "TikTok" in page and "Le secret de la réussite" in page
+    assert "#réussite #conseil" in page  # légende prête à coller
+    assert "Valider" not in page and "−1 s" not in page  # pas de réglages compliqués
