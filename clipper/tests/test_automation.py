@@ -123,24 +123,23 @@ def test_nouveau_client_annonce_a_l_admin(site, db, cfg, sent, monkeypatch):
     assert len(sent) == n
 
 
-def test_essai_gratuit(site, db, cfg, monkeypatch):
+def test_reglages_business_et_pas_d_essai_gratuit(site, db, cfg, monkeypatch):
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
     fake = FakeStripe()
     monkeypatch.setattr(billing, "stripe_request", fake)
     billing._prices.clear()
     admin = client(site)
-    assert admin.post("/login", data={"email": "admin", "password": "secret-test"}).status_code in (200, 303)
-    assert admin.post("/api/settings/business", json={"trial_days": 99}).status_code == 400
-    assert admin.post("/api/settings/business", json={"trial_days": 7, "hosting_eur": "5,5"}).status_code == 200
-    assert cfg.get("billing.trial_days") == 7 and business.settings(cfg)["hosting_eur"] == 5.5
-    assert "7 jours d'essai gratuit" in client(site).get("/").text
+    admin.post("/login", data={"email": "admin", "password": "secret-test"})
+    assert admin.post("/api/settings/business", json={"vat_pct": 99}).status_code == 400
+    assert admin.post("/api/settings/business", json={"hosting_eur": "5,5"}).status_code == 200
+    assert business.settings(cfg)["hosting_eur"] == 5.5
     c = client(site)
     signup(c)
     assert c.post("/api/checkout", json={"plan": "clipper", "interval": "month"}).status_code == 200
     session = [d for m, p, d in fake.calls if p == "/checkout/sessions"][-1]
-    assert session["subscription_data"]["trial_period_days"] == 7
-    # Un client simple ne touche pas aux réglages
-    assert c.post("/api/settings/business", json={"trial_days": 0}).status_code in (401, 403)
+    assert "trial_period_days" not in session["subscription_data"]
+    assert "essai gratuit" not in client(site).get("/").text
+    assert c.post("/api/settings/business", json={"vat_pct": 0}).status_code in (401, 403)
 
 
 def test_tableau_de_bord_business(site, db, cfg):
@@ -166,3 +165,30 @@ def test_tableau_de_bord_business(site, db, cfg):
     c = client(site)
     c.post("/login", data={"email": "a@exemple.fr", "password": "motdepasse1"})
     assert "Rentabilité par client" not in c.get("/resultats").text
+
+
+def test_video_en_pause_message_rassurant(site, db, cfg, sent, monkeypatch):
+    from clipper import pipeline
+    from clipper.config import ConfigError
+
+    admin_device(db)
+    c = client(site)
+    signup(c)
+    user = activate(db, "client@exemple.fr")
+    db.add_video("uc-pause", "fichier:x.mp4", None, "Ma vidéo", 600, user_id=user["id"], fmt="vertical")
+    db.update_video("uc-pause", status="telechargee")
+
+    def no_key(cfg_, d, v):
+        raise ConfigError("Clé absente : DEEPGRAM_API_KEY")
+    monkeypatch.setitem(pipeline.STEPS, "telechargee", ("transcription", no_key))
+    with pytest.raises(ConfigError):
+        pipeline.process_video(cfg, db, "uc-pause")
+    assert db.video("uc-pause")["paused"] and not db.video("uc-pause")["error"]
+    page = c.get("/").text
+    assert "En file d&#39;attente" in page or "En file d'attente" in page
+    assert "DEEPGRAM" not in page  # le client ne voit pas les détails techniques
+    assert sent[-1]["title"] == "⚠️ Clipper est en pause"
+    # La clé revient : la vidéo repart et le message disparaît
+    monkeypatch.setitem(pipeline.STEPS, "telechargee", ("transcription", lambda c_, d, v: d.update_video(v, status="en_revue")))
+    assert pipeline.process_video(cfg, db, "uc-pause")
+    assert db.video("uc-pause")["paused"] is None

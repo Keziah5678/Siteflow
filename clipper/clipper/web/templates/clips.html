@@ -15,7 +15,7 @@
 <ul class="clip-grid">
   {% for c in clips %}
   <li class="clip-tile card" data-clip="{{ c.id }}" data-url="{{ c.clip_url or '' }}" data-caption="{{ c.caption }}" data-name="clip-{{ loop.index }}.mp4">
-    <video controls playsinline preload="metadata" src="{{ c.clip_url or '' }}" class="{{ 'vertical' if vertical }}" aria-label="Clip {{ loop.index }}"></video>
+    <video controls playsinline preload="metadata" src="{{ (c.clip_url ~ '#t=0.1') if c.clip_url else '' }}" class="{{ 'vertical' if vertical }}" aria-label="Clip {{ loop.index }}"></video>
     <h2 class="clip-title">{{ c.title or c.topic }}</h2>
     <p class="clip-meta">{{ c.duration_label }} · {{ c.credits|credits }} crédits{% if c.score >= 85 %} · <span class="hot">🔥 Fort potentiel</span>{% endif %}</p>
     {% if yt.allowed %}

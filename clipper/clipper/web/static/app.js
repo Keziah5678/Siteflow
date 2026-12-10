@@ -452,7 +452,10 @@ const Clipper = (() => {
       return;
     }
     if (Notification.permission === "granted") show("✓ Notifications activées sur cet appareil.", true);
-    if (Notification.permission === "denied") show("Notifications bloquées : autorisez Clipper dans les réglages du téléphone.", false);
+    if (Notification.permission === "denied") {
+      btn.hidden = true;
+      show("Notifications bloquées : autorisez Clipper dans les réglages du téléphone, puis rouvrez cette page.", false);
+    }
     function b64ToBytes(b64) {
       const pad = "=".repeat((4 - (b64.length % 4)) % 4);
       const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));

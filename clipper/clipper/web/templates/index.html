@@ -108,7 +108,7 @@
     {% for v in videos %}
     <li class="video-card card {{ 'has-error' if v.error }}">
       <div class="video-thumb" aria-hidden="true">
-        {% if v.thumb %}<img src="{{ v.thumb }}" alt="" loading="lazy">{% else %}<span>▶</span>{% endif %}
+        {% if v.thumb %}<img src="{{ v.thumb }}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'), {textContent: '▶'}))">{% else %}<span>▶</span>{% endif %}
       </div>
       <div class="video-main">
         <h3 class="video-title">
@@ -118,11 +118,17 @@
           {% if user.is_admin %}<span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span>
           {% elif v.error %}<span class="pill pill-error">Problème</span>
           {% elif v.status == 'en_revue' %}<span class="pill pill-ok">✓ Clips prêts</span>
+          {% elif v.paused %}<span class="pill pill-en_revue">En file d'attente</span>
           {% else %}<span class="pill pill-en_revue">L'IA prépare vos clips…</span>{% endif %}
           <span>{{ v.duration|ts }}</span>
           {% if v.n_total %}<span>{{ v.n_total }} clip(s){% if v.n_valid %} · {{ v.n_valid }} validé(s){% endif %}</span>{% endif %}
           {% if user.is_admin %}<span>{{ "%.2f"|format(v.cost) }} $</span>{% endif %}
         </div>
+        {% if v.paused and not user.is_admin and v.status != 'en_revue' %}
+        <p class="new-video-note">Beaucoup de demandes en ce moment : votre vidéo est bien reçue et vos clips arrivent dès que possible. Vous serez prévenu, rien à faire de votre côté.</p>
+        {% elif v.paused and user.is_admin %}
+        <p class="new-video-note">⚠️ En pause : {{ v.paused }} → <a href="/settings">Réglages</a></p>
+        {% endif %}
         {% if v.status == 'attente_fichier' %}
         <p class="new-video-note">Nouvelle vidéo sur votre chaîne ! Envoyez son fichier et l'IA prépare les clips. <a href="/aide/recuperer-video">Comment le récupérer ?</a></p>
         {% elif v.status != 'en_revue' and not v.error %}

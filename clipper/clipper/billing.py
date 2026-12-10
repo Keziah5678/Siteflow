@@ -135,9 +135,6 @@ def checkout_url(cfg: Config, db: DB, user, plan: str, interval: str, base: str)
         "subscription_data": {"metadata": {"clipper_user": str(user["id"]), "clipper_plan": plan}},
         "metadata": {"clipper_user": str(user["id"])},
     }
-    trial = int(cfg.get("billing.trial_days", 0) or 0)
-    if trial > 0 and not user["stripe_sub"]:  # essai gratuit : seulement pour un premier abonnement
-        data["subscription_data"]["trial_period_days"] = trial
     if user["stripe_customer"]:
         data["customer"] = user["stripe_customer"]
     else:

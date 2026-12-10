@@ -43,8 +43,19 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
         vcfg = cfg.for_format(row["format"] if "format" in row.keys() else None)
         try:
             step(vcfg, db, video_id)
-        except ConfigError:
-            raise  # erreur de configuration : inutile de continuer avec les autres vidéos
+        except ConfigError as exc:
+            # Erreur de configuration (clé manquante ou épuisée) : inutile de continuer avec les autres
+            # vidéos. La vidéo est marquée « en pause » (le client voit un message rassurant) et
+            # l'administrateur est prévenu ; elle repartira toute seule au prochain passage.
+            db.update_video(video_id, paused=str(exc)[:300])
+            try:
+                from . import automation
+
+                automation.admin_alert(cfg, db, "pause", "⚠️ Clipper est en pause",
+                                       f"Les clips ne sont plus créés : {exc}", "/settings")
+            except Exception:  # noqa: BLE001
+                pass
+            raise
         except KeyboardInterrupt:
             raise
         except Exception as exc:  # noqa: BLE001 — on isole toute erreur sur la vidéo
@@ -56,7 +67,7 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
             # Garde-fou : une étape doit faire avancer le statut.
             db.set_error(video_id, f"{label} : statut inchangé")
             return False
-        db.update_video(video_id, attempts=0, error=None)  # étape réussie : compteur remis à zéro
+        db.update_video(video_id, attempts=0, error=None, paused=None)  # étape réussie : compteur remis à zéro
         advanced = True
 
 

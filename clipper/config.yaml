@@ -123,9 +123,6 @@ business:
   stripe_pct: 1.5        # frais Stripe : pourcentage…
   stripe_fixed_eur: 0.25 # …plus un fixe par paiement
 
-billing:
-  trial_days: 0          # jours d'essai gratuit à l'inscription (0 = aucun)
-
 legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
   contact: ""             # e-mail de contact affiché aux clients

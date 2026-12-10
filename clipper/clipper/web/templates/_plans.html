@@ -1,8 +1,6 @@
 {# Cartes d'abonnement. Variables : PLANS (config), usage (page Compte). #}
 {% set me = request.state.user %}
 {% set current_active = usage.active if usage is defined else false %}
-{% set trial = trial_days() %}
-{% if trial and not (me and me.stripe_sub) %}<p class="center-note trial-note">🎁 <strong>{{ trial }} jour{{ 's' if trial > 1 }} d'essai gratuit</strong> : vous ne payez rien avant la fin de l'essai, et vous pouvez arrêter à tout moment.</p>{% endif %}
 <ul class="plan-grid">
   {% for key, p in PLANS.items() %}
   <li class="plan card {{ 'popular' if p.popular }} {{ 'current' if me and me.plan == key and current_active }}">

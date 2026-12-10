@@ -292,8 +292,7 @@ def create_app(cfg: Config) -> FastAPI:
     plans_shown = {k: {**p, "credits": accounts.plan_credits(cfg, p)} for k, p in accounts.plans(cfg).items()}
     templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,
                                  PLANS=plans_shown, FORMATS=cfg.get("formats", {}) or {},
-                                 CREDIT_GRID=accounts.credit_grid(cfg), SITE_URL=notify.site_url(),
-                                 trial_days=lambda: int(cfg.get("billing.trial_days", 0) or 0))
+                                 CREDIT_GRID=accounts.credit_grid(cfg), SITE_URL=notify.site_url())
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
@@ -361,7 +360,7 @@ def create_app(cfg: Config) -> FastAPI:
             clips = d.clips(v["id"])
             videos.append({
                 "id": v["id"], "title": v["title"] or v["url"], "status": v["status"],
-                "error": v["error"], "duration": v["duration"] or 0, "cost": costs.get(v["id"], 0),
+                "error": v["error"], "paused": v["paused"], "duration": v["duration"] or 0, "cost": costs.get(v["id"], 0),
                 "n_candidates": sum(c["status"] == "candidat" for c in clips),
                 "n_valid": sum(c["status"] in ("valide", "upload_en_cours", "programme") for c in clips),
                 "n_total": sum(c["status"] != "hors_duree" for c in clips),
@@ -620,7 +619,7 @@ def create_app(cfg: Config) -> FastAPI:
             "proxy_set": bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")),
             "cookies_set": (cfg.data_dir / "cookies.txt").exists(),
             "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
-            "biz": business.settings(cfg), "trial_days": int(cfg.get("billing.trial_days", 0) or 0),
+            "biz": business.settings(cfg),
         })
 
     @app.post("/api/settings/key")
@@ -857,11 +856,6 @@ def create_app(cfg: Config) -> FastAPI:
                 if not lo <= value <= hi:
                     raise HTTPException(400, "Valeur hors limites")
                 cfg.save_override(f"business.{name}", value)
-        if "trial_days" in body:
-            days = int(body["trial_days"] or 0)
-            if not 0 <= days <= 30:
-                raise HTTPException(400, "Essai gratuit : entre 0 et 30 jours")
-            cfg.save_override("billing.trial_days", days)
         return {"ok": True}
 
     @app.post("/api/settings/cookies")

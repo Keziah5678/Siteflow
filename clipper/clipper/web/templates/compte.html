@@ -31,6 +31,21 @@
   {% endif %}
 </section>
 
+{% set offers_html %}
+{% if not user.is_admin %}
+<section class="section" aria-labelledby="t-plans" id="offres">
+  <h2 id="t-plans" class="center-title">{{ 'Changer d\'offre' if usage.active else 'Choisissez votre offre' }}</h2>
+  {% if not billing_on %}<p class="center-note">Les paiements ouvrent très bientôt.</p>{% endif %}
+  <div class="billing-toggle" role="group" aria-label="Période de facturation">
+    <button type="button" class="toggle-btn active" data-interval="month" aria-pressed="true">Mensuel</button>
+    <button type="button" class="toggle-btn" data-interval="year" aria-pressed="false">Annuel <span class="save">2 mois offerts</span></button>
+  </div>
+  {% include "_plans.html" %}
+</section>
+{% endif %}
+{% endset %}
+{% if not usage.active %}{{ offers_html }}{% endif %}
+
 <section class="card section-card" aria-labelledby="t-notif" id="notif-box">
   <h2 id="t-notif">Notifications</h2>
   <p class="hint">Recevez une alerte sur ce téléphone dès que vos clips sont prêts{{ ' (et à chaque nouvelle vidéo de votre chaîne)' if yt.allowed }}.</p>
@@ -64,20 +79,8 @@
 </section>
 {% endif %}
 
-{% if not user.is_admin %}
-<section class="section" aria-labelledby="t-plans" id="offres">
-  <h2 id="t-plans" class="center-title">{{ 'Changer d\'offre' if usage.active else 'Choisissez votre offre' }}</h2>
-  {% if not billing_on %}<p class="center-note">Les paiements ouvrent très bientôt.</p>{% endif %}
-  <div class="billing-toggle" role="group" aria-label="Période de facturation">
-    <button type="button" class="toggle-btn active" data-interval="month" aria-pressed="true">Mensuel</button>
-    <button type="button" class="toggle-btn" data-interval="year" aria-pressed="false">Annuel <span class="save">2 mois offerts</span></button>
-  </div>
-  {% include "_plans.html" %}
-</section>
-{% endif %}
 
-<p class="center-note"><a class="btn" href="/telecharger">📲 Installer Clipper sur mon téléphone</a></p>
-<p class="center-note"><a href="/logout">Se déconnecter</a></p>
+{% if usage.active %}{{ offers_html }}{% endif %}
 
 {% if not user.is_admin %}
 <section class="card section-card" aria-labelledby="t-secu" id="securite">
@@ -104,6 +107,9 @@
   </details>
 </section>
 {% endif %}
+
+<p class="center-note"><a class="btn" href="/telecharger">📲 Installer Clipper sur mon téléphone</a></p>
+<p class="center-note"><a href="/logout">Se déconnecter</a></p>
 
 {% endblock %}
 {% block scripts %}<script>Clipper.initPlans({{ wanted|tojson }}); Clipper.initNotifications();</script>{% endblock %}
