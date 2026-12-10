@@ -114,6 +114,18 @@ plans:
   pro:       {name: Pro, monthly: 99, yearly: 990, hours: 25, youtube: true,
               pitch: "Pour les pros : vos clips publiés sur votre chaîne YouTube en un bouton."}
 
+# Pilotage du business (page Résultats de l'administrateur) ; modifiable dans Réglages.
+business:
+  usd_eur: 0.92          # conversion des coûts IA (facturés en dollars)
+  vat_pct: 0             # TVA collectée (0 = franchise en base de TVA, micro-entreprise)
+  hosting_eur: 5         # hébergement Railway, par mois
+  proxy_eur: 0           # proxy résidentiel, par mois (0 si aucun)
+  stripe_pct: 1.5        # frais Stripe : pourcentage…
+  stripe_fixed_eur: 0.25 # …plus un fixe par paiement
+
+billing:
+  trial_days: 0          # jours d'essai gratuit à l'inscription (0 = aucun)
+
 legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
   contact: ""             # e-mail de contact affiché aux clients

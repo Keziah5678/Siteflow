@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, billing, cut, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
+from .. import (accounts, automation, billing, business, cut, ingest, maintenance, notify, pipeline, publish, quota, results, stats, thumbs,
                watch, websub, youtube)
 from ..bounds import fmt_duration
 from ..config import Config
@@ -213,13 +213,25 @@ def create_app(cfg: Config) -> FastAPI:
                 get_logger("web").error("Paiement à l'inscription : %s", exc)
         return set_session(RedirectResponse(target, status_code=303), uid)
 
+    def confirm_and_announce(d: DB, user, session_id: str) -> bool:
+        """Confirme le paiement ; si c'est un nouvel abonné, l'administrateur reçoit une notification."""
+        was_active = accounts.is_active(user)
+        ok = billing.confirm_checkout(d, user, session_id)
+        fresh = d.user(user["id"])
+        if ok and not was_active and accounts.is_active(fresh):
+            try:
+                automation.new_subscriber(cfg, d, fresh)
+            except Exception as exc:  # noqa: BLE001
+                get_logger("web").warning("Notification « nouveau client » : %s", exc)
+        return ok
+
     @app.get("/bienvenue")
     def welcome(request: Request):
         """Retour de Stripe après paiement : abonnement activé, puis accueil prêt à recevoir la vidéo."""
         user = request.state.user
         if user and request.query_params.get("session") and not user["is_admin"]:
             try:
-                billing.confirm_checkout(DB(cfg.db_path), user, request.query_params["session"])
+                confirm_and_announce(DB(cfg.db_path), user, request.query_params["session"])
             except billing.BillingError as exc:
                 from urllib.parse import quote
                 return RedirectResponse(f"/compte?erreur={quote(str(exc))}", status_code=303)
@@ -280,7 +292,8 @@ def create_app(cfg: Config) -> FastAPI:
     plans_shown = {k: {**p, "credits": accounts.plan_credits(cfg, p)} for k, p in accounts.plans(cfg).items()}
     templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,
                                  PLANS=plans_shown, FORMATS=cfg.get("formats", {}) or {},
-                                 CREDIT_GRID=accounts.credit_grid(cfg), SITE_URL=notify.site_url())
+                                 CREDIT_GRID=accounts.credit_grid(cfg), SITE_URL=notify.site_url(),
+                                 trial_days=lambda: int(cfg.get("billing.trial_days", 0) or 0))
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for sub in ("clips", "thumbs", "frames"):
@@ -607,6 +620,7 @@ def create_app(cfg: Config) -> FastAPI:
             "proxy_set": bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")),
             "cookies_set": (cfg.data_dir / "cookies.txt").exists(),
             "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
+            "biz": business.settings(cfg), "trial_days": int(cfg.get("billing.trial_days", 0) or 0),
         })
 
     @app.post("/api/settings/key")
@@ -694,6 +708,18 @@ def create_app(cfg: Config) -> FastAPI:
             websub.subscribe(cfg, d, d.user(owner), key, base)
         get_logger("web").info("Chaîne YouTube connectée%s", "" if owner is None else f" (client {owner})")
         return RedirectResponse(f"{back}?youtube=ok")
+
+    @app.post("/api/account/auto-publish")
+    async def api_auto_publish(request: Request):
+        """Offre Pro : publier tout seul les N meilleurs clips de chaque nouvelle vidéo (0 = non)."""
+        owner = youtube_owner(request)
+        if owner is None:
+            raise HTTPException(400, "Réservé aux clients Pro")
+        n = int((await request.json()).get("count", 0))
+        if not 0 <= n <= 5:
+            raise HTTPException(400, "Choisissez entre 0 et 5 clips")
+        db().update_user(owner, auto_pub=n)
+        return {"ok": True}
 
     @app.post("/api/youtube/disconnect")
     def api_youtube_disconnect(request: Request):
@@ -817,6 +843,27 @@ def create_app(cfg: Config) -> FastAPI:
             cfg.save_override("ingest.proxy", str(body["proxy"]).strip())
         return {"ok": True}
 
+    @app.post("/api/settings/business")
+    async def api_settings_business(request: Request):
+        need_admin(request)
+        body = await request.json()
+        limits = {"hosting_eur": (0, 1000), "proxy_eur": (0, 1000), "vat_pct": (0, 30)}
+        for name, (lo, hi) in limits.items():
+            if name in body:
+                try:
+                    value = float(str(body[name]).replace(",", "."))
+                except ValueError:
+                    raise HTTPException(400, "Nombre invalide")
+                if not lo <= value <= hi:
+                    raise HTTPException(400, "Valeur hors limites")
+                cfg.save_override(f"business.{name}", value)
+        if "trial_days" in body:
+            days = int(body["trial_days"] or 0)
+            if not 0 <= days <= 30:
+                raise HTTPException(400, "Essai gratuit : entre 0 et 30 jours")
+            cfg.save_override("billing.trial_days", days)
+        return {"ok": True}
+
     @app.post("/api/settings/cookies")
     async def api_settings_cookies(request: Request):
         need_admin(request)
@@ -903,6 +950,7 @@ def create_app(cfg: Config) -> FastAPI:
                 runner.busy_with(f"resultats:{owner}")
         r = results.summary(cfg, d, user)
         return templates.TemplateResponse(request, "resultats.html", {
+            "b": business.summary(cfg, d) if user["is_admin"] else None,
             "nav": "resultats", "user": user, "r": r,
             "yt": youtube_state(user), "admin_connected": bool(user["is_admin"]) and connected,
             "refreshing": refreshing, "stats_at": local_dt(r["stats_at"]) if r["stats_at"] else "",
@@ -921,7 +969,7 @@ def create_app(cfg: Config) -> FastAPI:
         message = None
         if request.query_params.get("session") and not user["is_admin"]:
             try:
-                if billing.confirm_checkout(d, user, request.query_params["session"]):
+                if confirm_and_announce(d, user, request.query_params["session"]):
                     message = "Merci ! Votre abonnement est actif : importez une vidéo depuis l'accueil pour créer vos clips."
             except billing.BillingError as exc:
                 message = str(exc)
@@ -935,6 +983,8 @@ def create_app(cfg: Config) -> FastAPI:
             "plan": accounts.plans(cfg).get(user["plan"] or "", {}), "billing_on": billing.enabled(),
             "wanted": request.query_params.get("offre", ""),
             "period_end": local_dt(user["period_end"]) if user["period_end"] else "",
+            "auto_min_score": int(cfg.get("publish.auto_min_score", 70)),
+            "auto_spacing": int(cfg.get("publish.customer_spacing_hours", 3)),
             "yt": youtube_state(user), "yt_msg": {
                 "ok": "Chaîne YouTube connectée ✓ Vos prochaines vidéos seront clippées automatiquement.",
                 "refuse": "Connexion YouTube annulée.",

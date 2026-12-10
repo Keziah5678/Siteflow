@@ -26,6 +26,7 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 
 # Colonnes ajoutées après la phase 1 (migration automatique d'une base existante).
 CLIP_COLUMNS = {
+    "auto_pub": "INTEGER NOT NULL DEFAULT 0",  # 1 = choisi par la publication automatique (envois espacés)
     "views": "INTEGER",         # vues YouTube (page Résultats), relevées par results.refresh
     "likes": "INTEGER",
     "comments": "INTEGER",
@@ -59,6 +60,8 @@ USER_COLUMNS = {
     "yt_since": "TEXT",                          # nouvelles vidéos clippées à partir de cette date (UTC)
     "yt_channel_id": "TEXT",                     # identifiant UC… (alertes YouTube en temps réel)
     "websub_until": "TEXT",                      # fin de l'abonnement aux alertes YouTube (UTC)
+    "auto_pub": "INTEGER NOT NULL DEFAULT 0",    # offre Pro : nombre de meilleurs clips publiés tout seuls (0 = non)
+    "credit_alert": "TEXT",                      # mois (AAAA-MM) de la dernière alerte « crédits bientôt épuisés »
 }
 
 SCHEMA = """

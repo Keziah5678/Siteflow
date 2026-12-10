@@ -17,6 +17,50 @@
 {% endblock %}
 
 {% block content %}
+{% if b %}
+<section class="card section-card" aria-labelledby="t-biz" id="business">
+  <h2 id="t-biz">Business</h2>
+  <ul class="kpi-grid">
+    <li class="kpi light"><span class="kpi-label">Abonnés actifs</span><strong class="kpi-value">{{ b.active|num }}</strong></li>
+    <li class="kpi light"><span class="kpi-label">Revenu mensuel (TTC)</span><strong class="kpi-value">{{ "%.0f"|format(b.mrr_ttc) }} €</strong></li>
+    <li class="kpi light"><span class="kpi-label">Coûts du mois</span><strong class="kpi-value">{{ "%.0f"|format(b.total_costs) }} €</strong></li>
+    <li class="kpi light"><span class="kpi-label">Marge du mois</span><strong class="kpi-value">{{ "%.0f"|format(b.margin) }} €{% if b.margin_pct is not none %} <small>({{ "%.0f"|format(b.margin_pct) }} %)</small>{% endif %}</strong></li>
+  </ul>
+  <p class="hint">Sur un an : <strong>{{ "%.0f"|format(b.arr_ttc) }} € TTC</strong>{% if b.settings.vat_pct %} ({{ "%.0f"|format(b.mrr_ht) }} € HT par mois){% endif %}. Nouveaux comptes ce mois-ci : {{ b.new_month }}.{% if b.cancelling %} Résiliations prévues en fin de période : {{ b.cancelling }}.{% endif %}
+  Rentable dès <strong>{{ b.break_even }} abonné{{ 's' if b.break_even > 1 }}</strong> pour couvrir les frais fixes.</p>
+
+  <h3 class="chart-title">Détail des coûts du mois</h3>
+  <div class="table-wrap"><table class="data biz-costs">
+    <tbody>
+      <tr><th scope="row">IA et transcription (clients)</th><td class="money">{{ "%.2f"|format(b.variable - b.admin_cost)|replace(".", ",") }} €</td></tr>
+      <tr><th scope="row">IA et transcription (votre chaîne)</th><td class="money">{{ "%.2f"|format(b.admin_cost)|replace(".", ",") }} €</td></tr>
+      <tr><th scope="row">Hébergement + proxy</th><td class="money">{{ "%.2f"|format(b.fixed)|replace(".", ",") }} €</td></tr>
+      <tr><th scope="row">Frais Stripe (estimés)</th><td class="money">{{ "%.2f"|format(b.stripe_fees)|replace(".", ",") }} €</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="chart-title">Abonnés par offre</h3>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">Offre</th><th scope="col">Abonnés</th><th scope="col">Revenu / mois</th></tr></thead>
+    <tbody>{% for key, p in b.by_plan.items() %}<tr><td>{{ p.name }}</td><td>{{ p.n }}</td><td class="money">{{ "%.0f"|format(p.mrr)|replace(".", ",") }} €</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  <h3 class="chart-title">Rentabilité par client (ce mois-ci)</h3>
+  {% if b.clients %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">Client</th><th scope="col">Offre</th><th scope="col">Rapporte</th><th scope="col">Coûte</th><th scope="col">Marge</th><th scope="col">Crédits</th></tr></thead>
+    <tbody>{% for c in b.clients %}
+      <tr><td>{{ c.email }}{% if c.cancel %} <span class="pill">résilie</span>{% endif %}</td>
+        <td>{{ c.plan if c.active else 'Sans abonnement' }} {{ c.billing if c.active }}</td>
+        <td class="money">{{ "%.2f"|format(c.revenue)|replace(".", ",") }} €</td><td class="money">{{ "%.2f"|format(c.cost)|replace(".", ",") }} €</td>
+        <td class="money {{ 'neg' if c.margin < 0 }}">{{ "%.2f"|format(c.margin)|replace(".", ",") }} €</td>
+        <td>{{ c.credits|credits }}{% if c.credits_limit %} / {{ c.credits_limit|credits }}{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucun client pour l'instant.</p>{% endif %}
+  <p class="hint small">Coûts IA en dollars convertis à {{ b.settings.usd_eur }} €. Frais fixes et TVA : <a href="/settings#t-biz">Réglages</a>.</p>
+</section>
+{% endif %}
 <section class="card section-card" aria-labelledby="t-prod">
   <h2 id="t-prod">Production</h2>
   <ul class="kpi-grid">

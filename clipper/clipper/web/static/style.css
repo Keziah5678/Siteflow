@@ -604,3 +604,13 @@ body { background: var(--bg); }
 .barlist-bar { display: block; height: 100%; background: var(--violet-2); border-radius: 0 4px 4px 0; transition: background .15s; }
 .barlist li:hover .barlist-bar, .barlist li:focus-visible .barlist-bar { background: var(--pink); }
 .barlist-sub { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+/* Tableau de bord business */
+td.neg{color:#c0264b;font-weight:700}
+.trial-note{font-size:1.05rem}
+.card input[type=number], .card select {
+  width: 100%; max-width: 420px; font: inherit; padding: 11px 13px; min-height: 46px; border: 1.5px solid var(--line);
+  border-radius: 12px; background: #fff; color: var(--ink); }
+.card input[type=number]:focus-visible, .card select:focus-visible { border-color: var(--violet-2); box-shadow: 0 0 0 4px rgba(123,47,247,.15); outline: none; }
+.biz-costs th[scope=row] { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.data td.money { white-space: nowrap; text-align: right; }

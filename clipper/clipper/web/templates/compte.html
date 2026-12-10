@@ -45,6 +45,15 @@
   {% if yt.connected %}
     <p class="sub-line"><span class="pill pill-ok">Connectée</span> <strong>{{ yt.channel }}</strong></p>
     <p class="hint">🤖 Le robot Clipper surveille votre chaîne : dès que vous publiez une vidéo, il l'importe, prépare les clips et vous envoie une notification. Dans vos clips, touchez « Publier sur YouTube » : le clip part sur votre chaîne avec son titre, sa description et ses hashtags.</p>
+    <div class="setting">
+      <div><div class="name">Publication automatique</div><div class="state {{ 'ok' if user.auto_pub else '' }}">{{ ('✓ ' ~ user.auto_pub ~ ' clip(s) par vidéo') if user.auto_pub else 'Désactivée : vous publiez vous-même' }}</div></div>
+      <div>
+        <select id="auto-pub" aria-label="Nombre de clips publiés automatiquement par vidéo">
+          {% for n in range(6) %}<option value="{{ n }}" {{ 'selected' if (user.auto_pub or 0) == n }}>{{ 'Non, je publie moi-même' if n == 0 else (n ~ ' meilleur' ~ ('s' if n > 1 else '') ~ ' clip' ~ ('s' if n > 1 else '') ~ ' par vidéo') }}</option>{% endfor %}
+        </select>
+        <p class="hint small">Clipper publie tout seul les meilleurs clips de chaque nouvelle vidéo (note ≥ {{ auto_min_score }}/100), espacés de {{ auto_spacing }} h pour ne pas inonder vos abonnés. Vous recevez une notification à chaque fois.</p>
+      </div>
+    </div>
     <button class="btn" type="button" data-yt-disconnect>Déconnecter la chaîne</button>
     <p class="hint small">Ce que Clipper fait avec votre chaîne : <a href="/confidentialite#youtube">confidentialité</a>.</p>
   {% else %}

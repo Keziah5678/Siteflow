@@ -58,6 +58,15 @@ def youtube_connected(cfg: Config) -> bool:
     return token_path(cfg).exists()
 
 
+def _alert(cfg: Config, db: DB, key: str, title: str, body: str, url: str) -> None:
+    try:
+        from . import automation
+
+        automation.admin_alert(cfg, db, key, title, body[:180], url)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Alerte non envoyée : %s", exc)
+
+
 def pro_channels(cfg: Config, db: DB) -> None:
     """Offre Pro : nouvelles vidéos des chaînes connectées, puis envoi des clips que le client a publiés."""
     from . import accounts, notify, watch, websub
@@ -99,6 +108,7 @@ def tick(cfg: Config, db: DB) -> None:
         pipeline.run(cfg, db)
     except ConfigError as exc:
         log.warning("Traitement en pause : %s", exc)
+        _alert(cfg, db, "pause", "⚠️ Clipper est en pause", f"Les clips ne sont plus créés : {exc}", "/settings")
     if youtube_connected(cfg):
         try:
             from . import watch
@@ -125,6 +135,12 @@ def tick(cfg: Config, db: DB) -> None:
         except Exception as exc:  # noqa: BLE001
             log.error("Relevé des statistiques : %s", exc)
     pro_channels(cfg, db)
+    try:
+        from . import automation
+
+        automation.daily_summary(cfg, db)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Résumé du jour : %s", exc)
     freed = cleanup(cfg, db)
     if freed:
         log.info("Ménage : %.1f Go libérés", freed / 1e9)

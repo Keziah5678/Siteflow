@@ -61,11 +61,11 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
 
 
 def _notify_ready(cfg: Config, db: DB, video_id: str) -> None:
-    """Notification « vos clips sont prêts » sur le téléphone (jamais bloquante)."""
+    """Vidéo prête : publication automatique (Pro), notification, alerte crédits (jamais bloquant)."""
     try:
-        from . import notify
+        from . import automation
 
-        notify.video_ready(cfg, db, video_id)
+        automation.on_video_ready(cfg, db, video_id)
     except Exception as exc:  # noqa: BLE001
         log.warning("[%s] Notification non envoyée : %s", video_id, exc)
 

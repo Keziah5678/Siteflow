@@ -82,6 +82,34 @@ def schedule_base(cfg: Config, db: DB, at: datetime) -> datetime:
     return lead
 
 
+def last_customer_slot(db: DB, user_id: int) -> datetime:
+    where, args = _owner(user_id)
+    row = db.conn.execute(
+        "SELECT MAX(c.publish_at) FROM clips c JOIN videos v ON v.id = c.video_id LEFT JOIN users u ON u.id = v.user_id"
+        f" WHERE c.status IN ('programme', 'upload_en_cours') AND {where}", args).fetchone()[0]
+    return datetime.fromisoformat(row) if row else datetime.min.replace(tzinfo=timezone.utc)
+
+
+def auto_queue(cfg: Config, db: DB, video_id: str) -> int:
+    """Offre Pro, publication automatique : met les N meilleurs clips de la vidéo dans la file du client."""
+    from . import accounts
+    from .youtube import token_path
+
+    v = db.video(video_id)
+    user = db.user(v["user_id"]) if v and v["user_id"] else None
+    if not user or user["is_admin"] or not user["auto_pub"] or not accounts.has_youtube(cfg, user) \
+            or not token_path(cfg, user["id"]).exists():
+        return 0
+    min_score = int(cfg.get("publish.auto_min_score", 70))
+    best = sorted((c for c in db.clips(video_id, ["candidat"]) if c["clip_path"] and c["score"] >= min_score),
+                  key=lambda c: c["score"], reverse=True)[:int(user["auto_pub"])]
+    for c in best:
+        db.update_clip(c["id"], status="valide", queued_at=now(), auto_pub=1)
+    if best:
+        log.info("[%s] %d clip(s) mis en publication automatique (client %s)", video_id, len(best), user["id"])
+    return len(best)
+
+
 # --- Corps de la requête -----------------------------------------------------------
 
 def _clean(text: str) -> str:
@@ -220,6 +248,9 @@ def publish(cfg: Config, db: DB, yt_factory: Callable[..., YouTube] = YouTube,
                 continue
             if customer:  # « Publier » : en ligne quelques minutes après l'envoi
                 slot = at + timedelta(minutes=float(cfg.get("publish.customer_lead_minutes", 15)))
+                if clip["auto_pub"]:  # publication automatique : clips espacés pour ne pas inonder la chaîne
+                    slot = max(slot, last_customer_slot(db, user_id) +
+                               timedelta(hours=float(cfg.get("publish.customer_spacing_hours", 3))))
             else:
                 slot = next_slot(cfg, schedule_base(cfg, db, at))
             body = build_body(cfg, clip, slot, shorts=customer)

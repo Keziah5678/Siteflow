@@ -313,6 +313,11 @@ const Clipper = (() => {
       if (await safe(() => api("/api/account/delete", { password: del.querySelector("#del-pw").value })))
         location.href = "/?compte=supprime";
     };
+    const autoPub = document.getElementById("auto-pub");
+    if (autoPub) autoPub.onchange = async () => {
+      if (await safe(() => api("/api/account/auto-publish", { count: Number(autoPub.value) })))
+        toast(autoPub.value === "0" ? "Publication automatique désactivée" : "Publication automatique activée ✓");
+    };
     document.querySelectorAll("[data-yt-disconnect]").forEach((b) => (b.onclick = async () => {
       if (!confirm("Déconnecter votre chaîne YouTube ? Les nouvelles vidéos ne seront plus clippées automatiquement.")) return;
       if (await safe(() => api("/api/youtube/disconnect", {}))) location.reload();
