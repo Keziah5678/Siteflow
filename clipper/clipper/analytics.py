@@ -28,7 +28,7 @@ log = get_logger("analytics")
 
 BOTS = ("bot", "crawl", "spider", "slurp", "facebookexternalhit", "preview", "monitor", "curl", "python-", "headless")
 # Pages HTML mesurées (le reste : API, fichiers, vidéos, service worker… n'est pas compté).
-SKIP_PREFIXES = ("/api/", "/static/", "/exemples/", "/scene/", "/sw.js", "/healthz", "/websub/", "/oauth/",
+SKIP_PREFIXES = ("/api/", "/static/", "/exemples/", "/export/", "/scene/", "/sw.js", "/healthz", "/websub/", "/oauth/",
                  "/robots.txt", "/sitemap.xml", "/favicon", "/manifest", "/media/", "/clips/", "/thumbs/", "/files/")
 
 

@@ -1,4 +1,5 @@
-"""E-mails aux clients, envoyés par Resend (https://resend.com).
+"""E-mails aux clients : depuis le Gmail de l'administrateur (Composio, voir `composio.py`) s'il est
+relié, sinon par Resend (https://resend.com).
 
 Clé `RESEND_API_KEY` (Réglages → « E-mails »). Expéditeur dans `email.from` : tant que le nom de domaine
 n'est pas vérifié chez Resend, seule l'adresse de test `onboarding@resend.dev` est acceptée, et elle n'écrit
@@ -14,6 +15,7 @@ import time
 
 import httpx
 
+from . import composio
 from .config import Config
 from .log import get_logger
 
@@ -28,8 +30,15 @@ def key() -> str | None:
     return os.environ.get("RESEND_API_KEY", "").strip() or None
 
 
-def enabled() -> bool:
-    return key() is not None
+def via(cfg: Config | None = None) -> str | None:
+    """Moyen d'envoi : « gmail » (Composio) en priorité, sinon « resend », sinon None."""
+    if composio.enabled() and (cfg is None or cfg.get("email.via", "") != "resend"):
+        return "gmail"
+    return "resend" if key() else None
+
+
+def enabled(cfg: Config | None = None) -> bool:
+    return via(cfg) is not None
 
 
 def sender(cfg: Config) -> str:
@@ -46,9 +55,13 @@ def site_url() -> str:
 
 def send(cfg: Config, to: str, subject: str, body_html: str, text: str, raise_errors: bool = False) -> bool:
     """Envoie un e-mail. Renvoie True s'il est parti ; sinon journalise (ou lève si `raise_errors`)."""
-    if not enabled() or not to or "@" not in to:
+    how = via(cfg)
+    if how is None or not to or "@" not in to:
         return False
     try:
+        if how == "gmail":
+            composio.send_email(cfg, to, subject, body_html)
+            return True
         r = httpx.post(API, headers={"Authorization": f"Bearer {key()}"}, timeout=20, json={
             "from": sender(cfg), "to": [to], "subject": subject, "html": body_html, "text": text,
         })
@@ -112,6 +125,56 @@ def clips_ready(cfg: Config, user, video_title: str, n: int, video_id: str) -> b
     ], (f"Voir mes clip{s}", url))
     text = f"{n} clip{s} prêt{s} pour « {title} ».\n\nVoir les clips : {url}"
     return send(cfg, user["email"], f"✅ {n} clip{s} prêt{s} : « {title[:50]} »", body, text)
+
+
+def _table(title: str, rows: dict) -> str:
+    cells = "".join(
+        f'<tr><td style="padding:7px 0;color:#5b5170;font-size:15px">{html.escape(str(k))}</td>'
+        f'<td style="padding:7px 0;text-align:right;font-weight:700;color:#12052B;font-size:15px">'
+        f'{html.escape(str(v).replace(".", ","))}</td></tr>' for k, v in rows.items())
+    return (f'<h2 style="margin:22px 0 6px;font-size:17px;color:#7B2FF7">{html.escape(title)}</h2>'
+            f'<table style="width:100%;border-collapse:collapse">{cells}</table>')
+
+
+def admin_recap(cfg: Config, to: str, day_label: str, day: dict, money: dict, todo: dict) -> bool:
+    """Récap du soir envoyé à l'administrateur."""
+    waiting = {k: v for k, v in todo.items() if v}
+    todo_html = _table("À faire", waiting) if waiting else (
+        '<h2 style="margin:22px 0 6px;font-size:17px;color:#7B2FF7">À faire</h2>'
+        '<p style="margin:0;font-size:15px;color:#2b2140">Rien ne vous attend : tout est à jour ✓</p>')
+    url = site_url() + "/resultats"
+    body = layout(f"Votre journée Clipper · {day_label}", [
+        "Voici ce qui s'est passé aujourd'hui sur Clipper."
+    ], ("Ouvrir les résultats", url)).replace(
+        '<p style="margin:24px 0"><a', _table("Aujourd'hui", day) + _table("Votre business", money) + todo_html
+        + '<p style="margin:24px 0"><a', 1)
+    lines = [f"Votre journée Clipper · {day_label}", ""]
+    for title, rows in (("Aujourd'hui", day), ("Votre business", money), ("À faire", waiting)):
+        lines += [title] + [f"- {k} : {v}" for k, v in rows.items()] + [""]
+    lines.append(url)
+    n = sum(waiting.values()) if waiting else 0
+    subject = f"📊 Clipper · {day_label}" + (f" · {n} chose{'s' if n > 1 else ''} à faire" if n else "")
+    return send(cfg, to, subject, body, "\n".join(lines))
+
+
+def ambassador_welcome(cfg: Config, user, platform: str, pct: float, duration: str, ref_url: str) -> bool:
+    """Bienvenue d'un ambassadeur accepté : son lien, comment gagner, comment retirer."""
+    espace = f"{site_url()}/ambassadeurs/espace"
+    body = layout("Bienvenue chez les ambassadeurs Clipper 🤝", [
+        f"Votre compte {html.escape(platform)} est vérifié : vous êtes ambassadeur. Vous touchez "
+        f"<strong>{pct:g} %</strong> de chaque paiement d'un créateur abonné grâce à vous, {html.escape(duration)}.",
+        f'Votre lien personnel : <a href="{html.escape(ref_url)}" style="color:#7B2FF7;font-weight:700">'
+        f"{html.escape(ref_url)}</a>",
+        "<strong>Pour vos premiers gains :</strong><br>1. Mettez ce lien dans votre bio.<br>"
+        "2. Montrez un vrai avant / après : votre vidéo longue, puis les clips que Clipper en a tirés.<br>"
+        "3. Répondez aux commentaires qui demandent « c'est quoi l'appli ? » en renvoyant vers votre bio.",
+        "Vos filleuls, vos gains et le bouton « Retirer » sont dans votre espace ambassadeur. Pensez à y "
+        "renseigner vos coordonnées bancaires : sans elles, l'argent reste en attente.",
+        "Vous pouvez retirer le code de vérification de votre bio.",
+    ], ("Mon espace ambassadeur", espace))
+    text = (f"Bienvenue chez les ambassadeurs Clipper !\n\nVous touchez {pct:g} % de chaque paiement d'un créateur "
+            f"abonné grâce à vous, {duration}.\nVotre lien : {ref_url}\n\nVos gains et vos retraits : {espace}")
+    return send(cfg, user["email"], "Vous êtes ambassadeur Clipper 🤝", body, text)
 
 
 def password_reset(cfg: Config, user, link: str) -> bool:

@@ -62,6 +62,20 @@
   <h2 id="t-emails">E-mails aux clients</h2>
   <div class="setting">
     <div>
+      <div class="name">Gmail (par Composio)</div>
+      <div class="state {{ 'ok' if keys.COMPOSIO_API_KEY else 'missing' }}">{{ '✓ Les e-mails partent de votre Gmail' if keys.COMPOSIO_API_KEY else '✗ Gmail non relié' }}</div>
+    </div>
+    <div>
+      <p class="hint">Les e-mails de Clipper (bienvenue, clips prêts, ambassadeurs, mot de passe oublié, récap du soir) partent alors de votre vraie boîte Gmail, et les réponses des clients y arrivent. Prioritaire sur Resend.</p>
+      <ol>
+        <li>Sur <a href="https://dashboard.composio.dev" target="_blank" rel="noopener">dashboard.composio.dev</a> → votre projet → <em>Settings</em> → <em>API Keys</em> : copiez la clé (<code>ak_…</code>).</li>
+        <li>Collez-la ici. Gmail est déjà relié à ce projet (utilisateur Composio « clipper »).</li>
+      </ol>
+      <form data-key="COMPOSIO_API_KEY"><input type="password" placeholder="Collez la clé Composio ici" autocomplete="off" aria-label="Clé Composio"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+  <div class="setting">
+    <div>
       <div class="name">Resend</div>
       <div class="state {{ 'ok' if keys.RESEND_API_KEY else 'missing' }}">{{ '✓ Clé enregistrée : Clipper envoie les e-mails' if keys.RESEND_API_KEY else '✗ Clé manquante : aucun e-mail n\'est envoyé' }}</div>
     </div>
@@ -78,10 +92,36 @@
         <p class="hint small">Tant que votre nom de domaine n'est pas vérifié chez Resend (<em>Domains</em> → <em>Add Domain</em>), seule l'adresse de test <code>onboarding@resend.dev</code> marche, et elle n'écrit qu'à l'adresse de votre compte Resend. Une fois le domaine vérifié, mettez par exemple <code>Clipper &lt;bonjour@votre-domaine.fr&gt;</code>.</p>
         <label class="field-label" for="mail-test">Envoyer un e-mail de test à</label>
         <input id="mail-test" name="test_to" type="email" placeholder="votre@adresse.fr" autocomplete="email" inputmode="email">
-        <div class="row-actions"><button class="btn primary">Enregistrer{% if keys.RESEND_API_KEY %} et tester{% endif %}</button></div>
+        <div class="row-actions"><button class="btn primary">Enregistrer{% if mail_via %} et tester{% endif %}</button></div>
       </form>
     </div>
   </div>
+  <div class="setting">
+    <div>
+      <div class="name">Récap du soir</div>
+      <div class="state {{ 'ok' if mail_via and daily_recap and (admin_to or mail_via == 'gmail') else 'missing' }}">{{ '✓ Envoyé chaque soir à 21 h' if mail_via and daily_recap and (admin_to or mail_via == 'gmail') else '✗ Pas de récap par e-mail' }}</div>
+    </div>
+    <form id="recap-form" class="stack">
+      <p class="hint">Chaque soir : inscriptions, nouveaux abonnés, vidéos, clips, revenu du mois, et ce qui attend votre action (ambassadeurs, retraits, questions de clients).</p>
+      <label class="check"><input type="checkbox" name="daily_recap" {{ 'checked' if daily_recap }}> Recevoir le récap par e-mail</label>
+      <label class="field-label" for="recap-to">Adresse qui reçoit le récap</label>
+      <input id="recap-to" name="admin_to" type="email" value="{{ admin_to }}" placeholder="{{ 'Votre boîte Gmail reliée' if mail_via == 'gmail' else 'votre@adresse.fr' }}" autocomplete="email" inputmode="email">
+      <div class="row-actions"><button class="btn primary">Enregistrer</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="card section-card" id="sheets" aria-labelledby="t-sheets">
+  <h2 id="t-sheets">Tableau Google Sheets</h2>
+  <p class="hint">Vos chiffres se mettent à jour tout seuls dans Google Sheets (environ toutes les heures). Dans une cellule A1, collez la formule de l'onglet voulu. Ces adresses sont secrètes : ne les partagez pas.</p>
+  {% for t in sheets %}
+  <div class="setting">
+    <div><div class="name">{{ t.label }}</div></div>
+    <div class="stack">
+      <input type="text" readonly value='=IMPORTDATA("{{ t.url }}")' aria-label="Formule pour {{ t.label }}" onclick="this.select()">
+    </div>
+  </div>
+  {% endfor %}
 </section>
 
 <section class="card section-card">
@@ -369,6 +409,12 @@ document.getElementById("email-form").addEventListener("submit", async (e) => {
     await post("/api/settings/email", { from: f.from.value, test_to: f.test_to.value });
     done(f.test_to.value.trim() ? "E-mail de test envoyé : regardez votre boîte" : "Expéditeur enregistré");
   } catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("recap-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await post("/api/settings/email", { admin_to: f.admin_to.value, daily_recap: f.daily_recap.checked }); done("Récap enregistré"); }
+  catch (err) { Clipper.toast(err.message, true); }
 });
 document.getElementById("proxy-form").addEventListener("submit", async (e) => {
   e.preventDefault();

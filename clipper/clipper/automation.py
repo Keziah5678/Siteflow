@@ -125,5 +125,51 @@ def daily_summary(cfg: Config, db: DB, at: datetime | None = None) -> bool:
     b = summary(cfg, db, at)
     body = (f"{videos} vidéo(s), {clips} clip(s), {signups} inscription(s) · "
             f"{b['active']} abonné(s), {b['mrr_ttc']:.0f} €/mois, marge {b['margin']:.0f} €").replace(".", ",")
-    return admin_alert(cfg, db, "resume:" + local.date().isoformat(), "📊 Votre journée Clipper", body,
+    sent = admin_alert(cfg, db, "resume:" + local.date().isoformat(), "📊 Votre journée Clipper", body,
                        "/resultats", every_hours=24 * 365)
+    if sent:
+        try:
+            recap_email(cfg, db, local, since, videos, clips, signups, b)
+        except Exception as exc:  # noqa: BLE001 — le récap par e-mail ne bloque jamais le reste
+            log.warning("Récap du soir par e-mail : %s", exc)
+    return sent
+
+
+def admin_email(cfg: Config) -> str | None:
+    """Adresse où l'administrateur reçoit ses récaps : `email.admin_to`, sinon sa boîte Gmail reliée."""
+    from . import composio
+
+    to = str(cfg.get("email.admin_to", "") or "").strip()
+    if to:
+        return to
+    return composio.gmail_address(cfg) if mailer.via(cfg) == "gmail" else None
+
+
+def recap_email(cfg: Config, db: DB, local: datetime, since: str, videos: int, clips: int, signups: int,
+                b: dict) -> bool:
+    """Le récap du soir par e-mail : la journée, l'argent, et ce qui attend une action de l'administrateur."""
+    if not cfg.get("email.daily_recap", True) or not mailer.enabled(cfg):
+        return False
+    to = admin_email(cfg)
+    if not to:
+        return False
+    q = lambda sql, *a: db.conn.execute(sql, a).fetchone()[0]  # noqa: E731
+    new_subs = q("SELECT COUNT(*) FROM users WHERE is_admin=0 AND activated_at >= ?", since)
+    commissions = q("SELECT COALESCE(SUM(amount_eur),0) FROM commission_lines WHERE status='ok' AND created_at >= ?", since)
+    todo = {
+        "Candidatures d'ambassadeur à vérifier": q("SELECT COUNT(*) FROM ambassador_apps WHERE status='verif'"),
+        "Retraits à virer": q("SELECT COUNT(*) FROM withdrawals WHERE status='demande'"),
+        "Coordonnées bancaires à valider": q("SELECT COUNT(*) FROM users WHERE payout_iban IS NOT NULL "
+                                             "AND payout_iban != '' AND payout_ok=0"),
+        "Questions de clients sans réponse": q("SELECT COUNT(*) FROM (SELECT 1 FROM support GROUP BY user_id, guest "
+                                               "HAVING SUM(escalated) > 0)"),
+    }
+    day = {
+        "Inscriptions": signups, "Nouveaux abonnés": new_subs, "Vidéos importées": videos, "Clips créés": clips,
+        "Commissions d'ambassadeurs": f"{commissions:.2f} €",
+    }
+    money = {
+        "Abonnés actifs": b["active"], "Revenu mensuel (TTC)": f"{b['mrr_ttc']:.0f} €",
+        "Marge du mois estimée": f"{b['margin']:.0f} €", "Résiliations prévues": b["cancelling"],
+    }
+    return mailer.admin_recap(cfg, to, local.strftime("%d/%m/%Y"), day, money, todo)

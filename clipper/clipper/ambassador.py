@@ -313,21 +313,15 @@ def accept(cfg: Config, db: DB, app_id: int) -> dict:
     user = db.user(app["user_id"])
     r = rules(cfg)
     db.update_user(user["id"], affiliate_pct=r["pct"], affiliate_since=user["affiliate_since"] or now())
-    growth.ref_code(db, db.user(user["id"]))
     _set(db, app_id, status="acceptee", reason="")
     notify.notify(cfg, db, user["id"], "🤝 Bienvenue chez les ambassadeurs !",
                   "Votre lien personnel est prêt dans votre espace ambassadeur.", "/ambassadeurs/espace")
     notify.notify(cfg, db, None, "🤝 Nouvel ambassadeur",
                   f"{user['email']} ({PLATFORMS[app['platform']]} {app['handle']}, {app['followers']} abonnés)",
                   "/resultats#ambassadeurs")
-    mailer.send(cfg, user["email"], "Vous êtes ambassadeur Clipper", mailer.layout("Bienvenue chez les ambassadeurs !", [
-        f"Votre compte {PLATFORMS[app['platform']]} est vérifié : vous touchez désormais {r['pct']:g} % de chaque "
-        f"paiement d'un créateur abonné grâce à votre lien, {duration_text(cfg)}.",
-        "Votre lien personnel et vos gains sont dans votre espace ambassadeur. Pensez à renseigner vos coordonnées "
-        "bancaires pour pouvoir retirer vos gains.",
-        "Vous pouvez maintenant retirer le code de vérification de votre bio."],
-        ("Mon espace ambassadeur", f"{mailer.site_url()}/ambassadeurs/espace")),
-        "Bienvenue chez les ambassadeurs Clipper : votre lien est dans votre espace ambassadeur.")
+    code = growth.ref_code(db, db.user(user["id"]))
+    mailer.ambassador_welcome(cfg, user, PLATFORMS[app["platform"]], r["pct"], duration_text(cfg),
+                              f"{mailer.site_url()}/r/{code}")
     return {"status": "acceptee", "message": "Compte vérifié : vous êtes ambassadeur Clipper !"}
 
 

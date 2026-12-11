@@ -28,7 +28,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import (accounts, ambassador, analytics, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
-from .. import scenes
+from .. import scenes, sheets
 from ..bounds import fmt_duration
 from ..config import Config, ConfigError
 from ..db import DB, now
@@ -473,6 +473,14 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(404, "Exemple introuvable")
         return FileResponse(row["clip_path"], media_type="video/mp4")
 
+    @app.get("/export/{name}.csv")
+    def export_csv(name: str, k: str = ""):
+        """Tableaux lus par Google Sheets (=IMPORTDATA) : adresse secrète, jamais d'IBAN."""
+        if name not in sheets.TABLES or not sheets.check(key, k):
+            raise HTTPException(404, "Introuvable")
+        return Response(sheets.csv_text(cfg, db(), name), media_type="text/csv; charset=utf-8",
+                        headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
     @app.post("/api/clip/{clip_id}/featured")
     async def api_clip_featured(request: Request, clip_id: int):
         need_admin(request)
@@ -741,7 +749,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.get("/robots.txt", response_class=PlainTextResponse)
     def robots(request: Request):
-        return (f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /settings\nDisallow: /messages\n"
+        return (f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /export/\nDisallow: /settings\nDisallow: /messages\n"
                 f"Sitemap: {public_base(request)}/sitemap.xml\n")
 
     @app.get("/sitemap.xml")
@@ -1172,7 +1180,8 @@ def create_app(cfg: Config) -> FastAPI:
         return clip_dict(d.clip(clip_id))
 
     # --- Réglages : clés et connexion YouTube (écrits dans .env, jamais affichés) ---
-    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "YOUTUBE_API_KEY", "RESEND_API_KEY"]
+    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "YOUTUBE_API_KEY", "RESEND_API_KEY",
+                    "COMPOSIO_API_KEY"]
 
     def public_base(request: Request) -> str:
         """Adresse publique du site (derrière le proxy de l'hébergeur, la requête arrive en http)."""
@@ -1314,7 +1323,11 @@ def create_app(cfg: Config) -> FastAPI:
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
             "nav": "settings", "links_ok": watch.links_ok(cfg), "watch_channel": cfg.get("watch.channel") or "",
-            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "mail_from": mailer.sender(cfg), "legal": cfg.get("legal", {}) or {}, "youtube_secret": youtube.client_secret_path(cfg).exists(),
+            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "mail_from": mailer.sender(cfg), "mail_via": mailer.via(cfg),
+            "admin_to": cfg.get("email.admin_to", "") or "", "daily_recap": bool(cfg.get("email.daily_recap", True)),
+            "sheets": [{"name": n, "label": lbl, "url": f"{public_base(request)}/export/{n}.csv?k={sheets.token(key)}"}
+                       for n, lbl in sheets.TABLES.items()],
+            "legal": cfg.get("legal", {}) or {}, "youtube_secret": youtube.client_secret_path(cfg).exists(),
             "youtube_connected": youtube.token_path(cfg).exists(),
             "ant_login": shutil.which("ant") is not None, "server": cfg.server_mode,
             "redirect_uri": public_base(request) + "/oauth/callback",
@@ -1379,10 +1392,17 @@ def create_app(cfg: Config) -> FastAPI:
             if "@" not in sender or len(sender) > 200:
                 raise HTTPException(400, "Adresse d'expéditeur invalide (exemple : Clipper <bonjour@votre-domaine.fr>)")
             cfg.save_override("email.from", sender)
+        if "admin_to" in body:
+            admin_to = str(body.get("admin_to", "")).strip()
+            if admin_to and ("@" not in admin_to or len(admin_to) > 200):
+                raise HTTPException(400, "Adresse du récap invalide")
+            cfg.save_override("email.admin_to", admin_to)
+        if "daily_recap" in body:
+            cfg.save_override("email.daily_recap", bool(body.get("daily_recap")))
         to = str(body.get("test_to", "")).strip()
         if to:
-            if not mailer.enabled():
-                raise HTTPException(400, "Enregistrez d'abord la clé Resend")
+            if not mailer.enabled(cfg):
+                raise HTTPException(400, "Enregistrez d'abord la clé Composio (Gmail) ou la clé Resend")
             try:
                 mailer.test_email(cfg, to)
             except Exception as exc:  # noqa: BLE001
