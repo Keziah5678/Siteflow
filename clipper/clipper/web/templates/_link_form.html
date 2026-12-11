@@ -1,4 +1,9 @@
   <form id="link-form" class="link-form" aria-label="Créer des clips à partir d'un lien" {% if not links_ok or not usage.active %}aria-disabled="true"{% endif %}>
+    <ol class="steps-bar" aria-label="Étapes">
+      <li class="on" data-step="1"><span class="n">1</span><span class="t">Lien</span></li>
+      <li data-step="2"><span class="n">2</span><span class="t">Format</span></li>
+      <li data-step="3"><span class="n">3</span><span class="t">Clips</span></li>
+    </ol>
     <label for="link-url" class="field-label">Lien de la vidéo</label>
     <input id="link-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off"
            {% if not links_ok or not usage.active %}disabled{% endif %}>
@@ -19,6 +24,27 @@
     [/facebook\.com|fb\.watch/, "Facebook"], [/(twitter|x)\.com/, "X"], [/vimeo\.com/, "Vimeo"], [/twitch\.tv/, "Twitch"],
     [/dailymotion\.com|dai\.ly/, "Dailymotion"], [/drive\.google\.com/, "Google Drive"], [/dropbox\.com/, "Dropbox"],
     [/spotify\.com/, "spotify"]];
+  // Étapes : 1 lien reconnu → 2 format choisi → 3 case cochée, prêt à créer les clips.
+  const steps = [...form.querySelectorAll(".steps-bar li")];
+  const rights = document.getElementById("link-rights");
+  const paint = () => {
+    const okLink = /^https?:\/\/\S+\.\S+/.test(input.value.trim());
+    const okFormat = okLink && !!form.querySelector("input[name=format]:checked");
+    const ready = okFormat && rights && rights.checked;
+    const state = [okLink, okFormat, ready];
+    const current = state.indexOf(false);
+    steps.forEach((li, i) => { li.classList.toggle("done", state[i]); li.classList.toggle("on", i === current); });
+  };
+  // Aperçu du format (ordinateur) : 16:9 ou 9:16 selon le choix.
+  const preview = document.querySelector(".format-preview");
+  const showFormat = () => {
+    if (!preview) return;
+    const f = (form.querySelector("input[name=format]:checked") || {}).value || "paysage";
+    preview.dataset.format = f;
+    preview.querySelector(".fp-dim").textContent = f === "vertical" ? "9:16 · 1080 × 1920" : "16:9 · 1920 × 1080";
+  };
+  form.addEventListener("change", showFormat); showFormat();
+  form.addEventListener("input", paint); form.addEventListener("change", paint); paint();
   input.addEventListener("input", () => {
     const hit = platforms.find(([re]) => re.test(input.value));
     if (!input.value.trim()) { label.textContent = ""; label.className = "link-platform"; return; }

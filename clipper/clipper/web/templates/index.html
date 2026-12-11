@@ -4,15 +4,19 @@
   {% if not user.is_admin %}
   {% if welcome %}<p class="welcome-note" role="status">🎉 Bienvenue ! Votre abonnement est actif.</p>{% endif %}
   {% if usage.active and links_ok %}
-  <h1>Collez votre vidéo,<br><span class="grad-text">récupérez vos clips.</span></h1>
-  <p class="hero-sub">L'IA trouve les meilleurs moments, ajoute les sous-titres et vous rend des clips prêts à publier, en 16:9 ou en vertical.</p>
+  <h1>Un lien.<br><span class="grad-text">Vos meilleurs clips.</span></h1>
+  <p class="hero-sub">Collez votre vidéo. Clipper repère les passages qui accrochent, les sous-titre et les recadre en 16:9 ou en vertical. Vous n'avez plus qu'à publier.</p>
   {% else %}
   <h1>Importez une vidéo,<br><span class="grad-text">récupérez vos clips.</span></h1>
   <p class="hero-sub">Choisissez une vidéo : l'IA trouve les meilleurs moments, ajoute les sous-titres et vous rend des clips prêts à publier sur TikTok, YouTube et Instagram.</p>
   {% endif %}
   {% if usage.active and links_ok %}
+  <div class="format-preview" data-format="paysage" aria-hidden="true">
+    <div class="fp-meta"><span>APERÇU</span><span class="fp-dim">16:9 · 1920 × 1080</span></div>
+    <div class="fp-frame"><div class="fp-screen"><span class="fp-play"></span><span class="fp-cap">LES MEILLEURS <em>MOMENTS</em></span></div></div>
+    <ul class="fp-specs"><li>Sous-titres mot à mot</li><li>Son normalisé</li><li>Titre + hashtags</li></ul>
+  </div>
   <div class="upload-hero paste-hero">
-    <h2 class="paste-title">Collez le lien de votre vidéo</h2>
     {% include "_link_form.html" %}
     <p class="or-line"><span>ou</span></p>
     <label class="btn big upload-big" for="upload-file">
