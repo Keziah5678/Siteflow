@@ -50,6 +50,7 @@
       <ol>
         <li>Sur <a href="https://dashboard.stripe.com/apikeys" target="_blank">dashboard.stripe.com</a> → <em>Développeurs</em> → <em>Clés API</em>.</li>
         <li>Copiez la <em>clé secrète</em> (<code>sk_live_…</code> pour de vrais paiements, <code>sk_test_…</code> pour essayer).</li>
+        <li>Une clé restreinte (<code>rk_live_…</code>) marche aussi si elle a le droit <em>Écriture</em> sur : Products, Prices, Checkout Sessions, Customers, Subscriptions, Coupons et Customer portal.</li>
       </ol>
       <p class="hint small">Les offres (prix mensuels et annuels) se créent toutes seules dans Stripe au premier paiement.</p>
       <form data-key="STRIPE_SECRET_KEY"><input type="password" placeholder="Collez la clé secrète Stripe ici" autocomplete="off" aria-label="Clé Stripe"><button class="btn primary">Enregistrer</button></form>
