@@ -78,7 +78,7 @@
       <li><strong>{{ "%.2f"|format(bal.waiting + bal.locked)|replace('.', ',') }} €</strong><span>en attente</span></li>
       <li><strong>{{ "%.2f"|format(bal.paid)|replace('.', ',') }} €</strong><span>déjà reçus</span></li>
     </ul>
-    <p class="hint small">Une commission s'ajoute toute seule à chaque paiement de vos filleuls. Elle devient disponible {{ bal.hold_days }} jours après ce paiement (s'il est remboursé ou contesté entre-temps, elle est annulée), et seulement une fois vos coordonnées bancaires validées par l'équipe. Retrait à partir de {{ bal.min|round|int }} €, validé par l'équipe puis viré sous 1 à 2 jours ouvrés.</p>
+    <p class="hint small">Une commission s'ajoute toute seule à chaque paiement de vos filleuls. Elle est disponible {% if bal.hold_days %}{{ bal.hold_days }} jours après ce paiement{% else %}tout de suite{% endif %}, dès que vos coordonnées bancaires sont validées par l'équipe. Si un paiement est remboursé ou contesté, sa commission est annulée (et déduite de vos gains suivants si elle était déjà versée). Retrait à partir de {{ bal.min|round|int }} €, validé par l'équipe puis viré sous 1 à 2 jours ouvrés.</p>
     {% if bal.pending %}
       <p class="hint" role="status">Retrait de {{ "%.2f"|format(bal.pending)|replace('.', ',') }} € en cours de validation.</p>
     {% elif not iban %}

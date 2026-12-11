@@ -22,7 +22,9 @@ Parcours (page `/ambassadeurs/espace`) :
    paiements faits après la nomination de l'ambassadeur, pendant `growth.ambassador_months` mois
    (0 = tant que le filleul reste abonné). Pas de commission sur un filleul qui a déjà valu un mois
    offert de parrainage. Paiement remboursé ou contesté pendant le délai → commission annulée.
-6. Une commission devient retirable `payout_hold_days` jours après le paiement. « Retirer » (dès
+6. Une commission est retirable tout de suite (ou `payout_hold_days` jours après le paiement si réglé).
+   Remboursement ou contestation dans les `REFUND_WATCH_DAYS` jours → commission annulée ; si elle a déjà
+   été versée, le montant est déduit des gains suivants (le solde disponible ne descend jamais sous 0). « Retirer » (dès
    `payout_min_eur` €) crée une demande (une seule à la fois, garantie par la base) ; l'administrateur
    voit l'IBAN et les filleuls concernés, fait le virement depuis sa banque puis touche « Virement fait »
    (ou refuse avec un motif). L'ambassadeur est prévenu dans les deux cas.
@@ -50,6 +52,7 @@ log = get_logger("ambassadeurs")
 PLATFORMS = {"tiktok": "TikTok", "youtube": "YouTube"}
 CHECKS_PER_DAY = 10
 RETRY_DAYS = 30  # après un refus, nouvelle candidature possible au bout de 30 jours
+REFUND_WATCH_DAYS = 60  # un remboursement ou une contestation dans ce délai annule la commission
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
@@ -72,7 +75,7 @@ def rules(cfg: Config) -> dict:
         "min_followers": int(g("ambassador_min_followers", 1000) or 0),
         "min_videos": int(g("ambassador_min_videos", 5) or 0),
         "payout_min": float(g("payout_min_eur", 20) or 0),
-        "hold_days": int(g("payout_hold_days", 30) or 0),
+        "hold_days": int(g("payout_hold_days", 0) or 0),  # 0 = retirable tout de suite
         "change_hold_hours": int(g("payout_change_hold_hours", 72) or 0),
     }
 
@@ -516,11 +519,12 @@ def accrue(cfg: Config, db: DB, at: datetime | None = None) -> int:
 
 
 def cancel_refunded(cfg: Config, db: DB, at: datetime | None = None) -> int:
-    """Pendant le délai de sécurité, un paiement remboursé ou contesté annule la commission."""
+    """Un paiement remboursé ou contesté (dans les REFUND_WATCH_DAYS jours) annule sa commission ; déjà versée,
+    elle est déduite des gains suivants (gagné − versé)."""
     from . import automation, billing
 
     at = at or datetime.now(timezone.utc)
-    limit = (at - timedelta(days=rules(cfg)["hold_days"])).isoformat()
+    limit = (at - timedelta(days=max(REFUND_WATCH_DAYS, rules(cfg)["hold_days"]))).isoformat()
     refs = db.conn.execute("SELECT DISTINCT l.referee_id, u.stripe_customer FROM commission_lines l"
                            " JOIN users u ON u.id = l.referee_id WHERE l.status='ok' AND l.paid_at > ?"
                            " AND u.stripe_customer IS NOT NULL", (limit,)).fetchall()
@@ -544,7 +548,8 @@ def cancel_refunded(cfg: Config, db: DB, at: datetime | None = None) -> int:
         if cur.rowcount:
             cancelled += cur.rowcount
             automation.admin_alert(cfg, db, f"commission-annulee:{ref['referee_id']}", "↩️ Commission annulée",
-                                   "Un paiement de filleul a été remboursé ou contesté : sa commission est retirée.",
+                                   "Un paiement de filleul a été remboursé ou contesté : sa commission est retirée"
+                                   " (déduite des prochains gains si elle était déjà versée).",
                                    "/resultats#ambassadeurs", every_hours=24)
     return cancelled
 
@@ -563,7 +568,7 @@ def balance(cfg: Config, db: DB, user_id: int, at: datetime | None = None) -> di
     pending = one("SELECT SUM(amount_eur) FROM withdrawals WHERE user_id=? AND status='demande'", user_id)
     user = db.user(user_id)
     account_ok = bool(user and user["payout_ok"] and user["payout_iban"])
-    ready = round(max(0.0, matured - paid - pending), 2)
+    ready = round(max(0.0, matured - paid - pending), 2)  # commission remboursée déjà versée : déduite ici
     available = ready if account_ok else 0.0
     return {"earned": round(earned, 2), "paid": round(paid, 2), "pending": round(pending, 2),
             "waiting": round(max(0.0, earned - matured), 2), "available": available,

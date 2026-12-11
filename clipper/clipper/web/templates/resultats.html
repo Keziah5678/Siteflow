@@ -147,7 +147,7 @@
       <label class="field-label" for="r-min">Retrait minimum (€)</label>
       <input id="r-min" name="payout_min_eur" type="number" min="0" step="1" value="{{ g.rules.payout_min|round|int }}">
       <button class="btn primary" type="submit">Enregistrer</button>
-      <p class="hint small">Preuve du compte : le candidat colle un code dans sa bio TikTok ou la description de sa chaîne YouTube. Une commission par paiement réel du filleul ({{ g.duration }}), retirable {{ g.rules.hold_days }} jours après ce paiement, annulée s'il est remboursé ou contesté. Coordonnées bancaires et retraits toujours validés par vous.</p>
+      <p class="hint small">Preuve du compte : le candidat colle un code dans sa bio TikTok ou la description de sa chaîne YouTube. Une commission par paiement réel du filleul ({{ g.duration }}), retirable {% if g.rules.hold_days %}{{ g.rules.hold_days }} jours après ce paiement{% else %}tout de suite{% endif %}, annulée s'il est remboursé ou contesté (déduite des gains suivants si déjà versée). Coordonnées bancaires et retraits toujours validés par vous.</p>
     </form>
   </details>
 

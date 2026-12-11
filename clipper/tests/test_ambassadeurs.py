@@ -234,3 +234,28 @@ def test_regles_admin_et_page_publique(site, cfg, db):
     page = device(site).get("/ambassadeurs").text
     assert "/inscription?ambassadeur=1" in page and "5 000 abonnés" in page
     assert "Compte gratuit pour devenir ambassadeur" in device(site).get("/inscription?ambassadeur=1").text
+
+
+def test_retrait_immediat_et_remboursement_deduit(cfg, db, stripe):
+    """Sans délai : une commission se retire dès le paiement ; remboursée après versement, elle est déduite."""
+    amb = db.user(accounts.create_user(db, "amb@exemple.fr", "motdepasse1"))
+    fan = db.user(accounts.create_user(db, "fan@exemple.fr", "motdepasse1"))
+    db.update_user(amb["id"], affiliate_pct=25, affiliate_since="2026-01-01T00:00:00+00:00", payout_ok=1,
+                   payout_name="Léa Martin", payout_iban=ambassador.encrypt(cfg, IBAN))
+    db.update_user(fan["id"], referred_by=amb["id"], stripe_customer="cus_f", activated_at="2026-01-02T00:00:00+00:00")
+    paid = int(datetime.now(timezone.utc).timestamp()) - 3600
+    stripe.invoices["cus_f"] = [{"id": "in_1", "customer": "cus_f", "amount_paid": 9900, "currency": "eur",
+                                 "status_transitions": {"paid_at": paid}}]
+    assert growth.accrue_commissions(cfg, db) == 1
+    assert ambassador.balance(cfg, db, amb["id"])["available"] == 24.75  # payé il y a 1 h : retirable tout de suite
+    assert ambassador.request_withdrawal(cfg, db, db.user(amb["id"])) == 24.75
+    ambassador.settle(cfg, db, ambassador.withdrawals(db, amb["id"])[0]["id"], True)
+    # Le filleul se fait rembourser : la commission est annulée et déduite du paiement suivant.
+    stripe.charges["cus_f"] = [{"created": paid, "amount_refunded": 9900}]
+    growth.accrue_commissions(cfg, db)
+    stripe.charges["cus_f"] = []
+    stripe.invoices["cus_f"].append({"id": "in_2", "customer": "cus_f", "amount_paid": 1900, "currency": "eur",
+                                     "status_transitions": {"paid_at": paid + 60}})
+    growth.accrue_commissions(cfg, db)
+    b = ambassador.balance(cfg, db, amb["id"])
+    assert b["earned"] == 4.75 and b["paid"] == 24.75 and b["available"] == 0  # 4,75 € absorbés par la dette

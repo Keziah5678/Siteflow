@@ -142,7 +142,7 @@ growth:
   ambassador_min_followers: 1000 # abonnés TikTok / YouTube minimum, sinon refus (admin prévenu)
   ambassador_min_videos: 5       # vidéos publiées minimum
   payout_min_eur: 20             # retrait possible à partir de ce solde disponible
-  payout_hold_days: 30           # une commission devient retirable après N jours (remboursements)
+  payout_hold_days: 0            # délai avant qu'une commission soit retirable (0 = tout de suite)
   payout_change_hold_hours: 72   # retraits suspendus N heures après un changement d'IBAN
 
 contest:                   # concours de la semaine (top 3 des clips aux vues YouTube)
