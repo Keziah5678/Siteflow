@@ -1,0 +1,13 @@
+{
+  "name": "clipper-audit-ui",
+  "private": true,
+  "description": "Audit de l'interface Clipper : accessibilité (axe-core, WCAG 2.2 AA), cibles tactiles, débordement, défauts de design (Impeccable).",
+  "scripts": {
+    "audit": "node audit.js",
+    "design": "impeccable detect --no-advisory ../../clipper/web/templates ../../clipper/web/static/style.css"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "impeccable": "4.13.8"
+  }
+}

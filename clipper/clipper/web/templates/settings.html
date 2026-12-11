@@ -93,7 +93,7 @@
   <h2 id="t-clients">Clients</h2>
   {% if clients %}
   <p class="hint">{% set na = clients|selectattr('active')|list|length %}{{ na }} abonné{{ 's' if na > 1 }} actif{{ 's' if na > 1 }} sur {{ clients|length }} compte{{ 's' if clients|length > 1 }}.</p>
-  <div class="table-wrap"><table class="data">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
     <thead><tr><th scope="col">E-mail</th><th scope="col">Offre</th><th scope="col">Statut</th><th scope="col">Ce mois-ci</th><th scope="col">Inscrit le</th></tr></thead>
     <tbody>{% for c in clients %}
       <tr><td>{{ c.email }}</td><td>{{ c.plan }} {{ c.billing }}</td><td>{{ '✓ Actif' if c.active else 'Sans abonnement' }}</td>

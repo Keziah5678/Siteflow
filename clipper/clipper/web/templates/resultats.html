@@ -30,7 +30,7 @@
   Rentable dès <strong>{{ b.break_even }} abonné{{ 's' if b.break_even > 1 }}</strong> pour couvrir les frais fixes.</p>
 
   <h3 class="chart-title">Détail des coûts du mois</h3>
-  <div class="table-wrap"><table class="data biz-costs">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data biz-costs">
     <tbody>
       <tr><th scope="row">IA et transcription (clients)</th><td class="money">{{ "%.2f"|format(b.variable - b.admin_cost)|replace(".", ",") }} €</td></tr>
       <tr><th scope="row">IA et transcription (votre chaîne)</th><td class="money">{{ "%.2f"|format(b.admin_cost)|replace(".", ",") }} €</td></tr>
@@ -40,14 +40,14 @@
   </table></div>
 
   <h3 class="chart-title">Abonnés par offre</h3>
-  <div class="table-wrap"><table class="data">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
     <thead><tr><th scope="col">Offre</th><th scope="col">Abonnés</th><th scope="col">Revenu / mois</th></tr></thead>
     <tbody>{% for key, p in b.by_plan.items() %}<tr><td>{{ p.name }}</td><td>{{ p.n }}</td><td class="money">{{ "%.0f"|format(p.mrr)|replace(".", ",") }} €</td></tr>{% endfor %}</tbody>
   </table></div>
 
   <h3 class="chart-title">Rentabilité par client (ce mois-ci)</h3>
   {% if b.clients %}
-  <div class="table-wrap"><table class="data">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
     <thead><tr><th scope="col">Client</th><th scope="col">Offre</th><th scope="col">Rapporte</th><th scope="col">Coûte</th><th scope="col">Marge</th><th scope="col">Crédits</th></tr></thead>
     <tbody>{% for c in b.clients %}
       <tr><td>{{ c.email }}{% if c.cancel %} <span class="pill">résilie</span>{% endif %}</td>
@@ -71,7 +71,7 @@
   </ul>
   <h3 class="chart-title">Ambassadeurs</h3>
   {% if g.ambassadors %}
-  <div class="table-wrap"><table class="data">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
     <thead><tr><th scope="col">Ambassadeur</th><th scope="col">Commission</th><th scope="col">Abonnés amenés</th><th scope="col">Gagné</th><th scope="col">À verser</th><th scope="col"></th></tr></thead>
     <tbody>{% for a in g.ambassadors %}
       <tr><td>{{ a.email }}</td><td>{{ a.pct|round|int }} %</td><td>{{ a.referees }}</td>
