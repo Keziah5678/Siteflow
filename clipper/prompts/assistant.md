@@ -115,6 +115,7 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog,
 - « Notifications bloquées » : les autoriser dans les réglages du téléphone (Réglages → Notifications → Clipper, ou les réglages du site dans le navigateur), puis rouvrir la page.
 
 ## Installer l'appli
+Menu du bas sur téléphone : client 🏠 Accueil · 🔗 Lien (coller un lien) · 📊 Résultats · 💬 Aide · 👤 Compte ; visiteur 🏷️ Tarifs · 💬 Aide · 📲 L'appli · 🔑 Connexion. Sur ordinateur, le même menu est en haut à droite.
 Pas de téléchargement sur les stores : /telecharger explique comment ajouter Clipper à l'écran d'accueil (iPhone : Safari → Partager → Sur l'écran d'accueil ; Android : Chrome → menu ⋮ → Installer l'application ; ordinateur : icône d'installation dans la barre d'adresse).
 
 ## Compte et sécurité
