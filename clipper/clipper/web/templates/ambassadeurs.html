@@ -18,7 +18,7 @@
     <li><span><strong>Créez votre compte</strong> Clipper (gratuit) et donnez votre compte <strong>TikTok ou YouTube</strong>.</span></li>
     <li><span>Collez le <strong>code de vérification</strong> dans votre bio : le robot Clipper vérifie en une minute que le compte est bien à vous (au moins {{ "{:,}".format(rules.min_followers).replace(",", " ") }} abonnés et {{ rules.min_videos }} vidéos).</span></li>
     <li><span>Partagez votre <strong>lien personnel</strong>. Chaque créateur qui s'abonne avec lui a son <strong>2ᵉ mois offert</strong>, et vous touchez <strong>{{ pct }} %</strong> de chacun de ses paiements, {{ duration }} (exemple : abonnement à 19 € → 4,75 € pour vous).</span></li>
-    <li><span>Vos gains s'ajoutent tout seuls. Retirez-les <strong>quand vous voulez</strong> (dès {{ rules.payout_min|round|int }} €) : virement sur votre IBAN après validation par l'équipe.</span></li>
+    <li><span>Vos gains s'ajoutent tout seuls. Retirez-les <strong>quand vous voulez</strong>{% if rules.payout_min %} (dès {{ rules.payout_min|round|int }} €){% else %}, sans minimum{% endif %} : virement sur votre IBAN après validation par l'équipe.</span></li>
   </ol>
 </section>
 
@@ -39,7 +39,7 @@
   <details class="card"><summary>Faut-il être abonné pour être ambassadeur ?</summary><p>Non : un compte gratuit suffit pour avoir votre lien et suivre vos gains.</p></details>
   <details class="card"><summary>Combien d'abonnés faut-il ?</summary><p>Au moins {{ "{:,}".format(rules.min_followers).replace(",", " ") }} abonnés et {{ rules.min_videos }} vidéos publiées sur TikTok ou YouTube. Idéal pour une communauté qui crée des vidéos (créateurs, podcasteurs, coachs, formateurs, monteurs…).</p></details>
   <details class="card"><summary>Pourquoi un code dans ma bio ?</summary><p>C'est la preuve que le compte est bien à vous : vous seul pouvez modifier votre bio. Vous pouvez le retirer dès que votre compte est vérifié.</p></details>
-  <details class="card"><summary>Quand suis-je payé ?</summary><p>Quand vous voulez : touchez « Retirer » dans votre espace ambassadeur dès {{ rules.payout_min|round|int }} € disponibles. {% if rules.hold_days %}Une commission devient disponible {{ rules.hold_days }} jours après le paiement de votre filleul{% else %}Chaque commission est disponible dès le paiement de votre filleul{% endif %}, une fois vos coordonnées bancaires validées par l'équipe. L'équipe valide chaque retrait puis vire la somme sur votre IBAN (1 à 2 jours ouvrés).</p></details>
-  <details class="card"><summary>Et si mon filleul résilie ?</summary><p>Plus de paiement, plus de commission. Elle reprend s'il se réabonne. Un paiement remboursé ou contesté annule sa commission (déduite de vos gains suivants si elle était déjà versée).</p></details>
+  <details class="card"><summary>Quand suis-je payé ?</summary><p>Quand vous voulez : touchez « Retirer » dans votre espace ambassadeur{% if rules.payout_min %} dès {{ rules.payout_min|round|int }} € disponibles{% else %}, sans minimum{% endif %}. {% if rules.hold_days %}Une commission devient disponible {{ rules.hold_days }} jours après le paiement de votre filleul{% else %}Chaque commission est disponible dès le paiement de votre filleul{% endif %}, une fois vos coordonnées bancaires validées par l'équipe. L'équipe valide chaque retrait puis vire la somme sur votre IBAN (1 à 2 jours ouvrés).</p></details>
+  <details class="card"><summary>Et si mon filleul résilie ?</summary><p>Plus de paiement, plus de commission. Elle reprend s'il se réabonne. Un paiement remboursé ou contesté, même plus tard, annule sa commission (déduite de vos gains suivants si elle était déjà versée).</p></details>
 </section>
 {% endblock %}

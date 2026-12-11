@@ -179,8 +179,9 @@ def test_iban_retrait_et_validation(site, cfg, db, stripe, profile, alerts):
     assert rows == {"in_a": "ok", "in_b": "ok", "in_c": "annulee"}
     b = ambassador.balance(cfg, db, user["id"])
     assert b["available"] == 9.5 and b["waiting"] == 0
-    assert c.post("/api/ambassador/withdraw").status_code == 400  # sous les 20 € minimum
-    cfg.save_override("growth.payout_min_eur", 5)
+    cfg.save_override("growth.payout_min_eur", 20)  # un minimum reste réglable…
+    assert c.post("/api/ambassador/withdraw").status_code == 400
+    cfg.save_override("growth.payout_min_eur", 0)   # …par défaut aucun : il retire ce qu'il veut
     assert c.post("/api/ambassador/withdraw").json()["amount"] == 9.5
     assert alerts[-1][1] == "💸 Demande de retrait"
     assert c.post("/api/ambassador/withdraw").status_code == 400  # déjà une demande en cours
@@ -237,25 +238,28 @@ def test_regles_admin_et_page_publique(site, cfg, db):
 
 
 def test_retrait_immediat_et_remboursement_deduit(cfg, db, stripe):
-    """Sans délai : une commission se retire dès le paiement ; remboursée après versement, elle est déduite."""
+    """Sans délai ni minimum : une commission se retire dès le paiement ; remboursée (même des mois après
+    le versement), elle est annulée et déduite des gains suivants."""
     amb = db.user(accounts.create_user(db, "amb@exemple.fr", "motdepasse1"))
     fan = db.user(accounts.create_user(db, "fan@exemple.fr", "motdepasse1"))
     db.update_user(amb["id"], affiliate_pct=25, affiliate_since="2026-01-01T00:00:00+00:00", payout_ok=1,
                    payout_name="Léa Martin", payout_iban=ambassador.encrypt(cfg, IBAN))
     db.update_user(fan["id"], referred_by=amb["id"], stripe_customer="cus_f", activated_at="2026-01-02T00:00:00+00:00")
-    paid = int(datetime.now(timezone.utc).timestamp()) - 3600
+    paid = int(datetime.now(timezone.utc).timestamp()) - 200 * 86400  # payé il y a 200 jours
     stripe.invoices["cus_f"] = [{"id": "in_1", "customer": "cus_f", "amount_paid": 9900, "currency": "eur",
                                  "status_transitions": {"paid_at": paid}}]
     assert growth.accrue_commissions(cfg, db) == 1
-    assert ambassador.balance(cfg, db, amb["id"])["available"] == 24.75  # payé il y a 1 h : retirable tout de suite
+    assert ambassador.balance(cfg, db, amb["id"])["available"] == 24.75
     assert ambassador.request_withdrawal(cfg, db, db.user(amb["id"])) == 24.75
     ambassador.settle(cfg, db, ambassador.withdrawals(db, amb["id"])[0]["id"], True)
     # Le filleul se fait rembourser : la commission est annulée et déduite du paiement suivant.
-    stripe.charges["cus_f"] = [{"created": paid, "amount_refunded": 9900}]
+    stripe.charges["cus_f"] = [{"created": paid + 30, "amount_refunded": 1000}]  # remboursement partiel, 200 j après
     growth.accrue_commissions(cfg, db)
+    assert db.conn.execute("SELECT status FROM commission_lines WHERE invoice_id='in_1'").fetchone()[0] == "annulee"
     stripe.charges["cus_f"] = []
+    now_ts = int(datetime.now(timezone.utc).timestamp()) - 60
     stripe.invoices["cus_f"].append({"id": "in_2", "customer": "cus_f", "amount_paid": 1900, "currency": "eur",
-                                     "status_transitions": {"paid_at": paid + 60}})
+                                     "status_transitions": {"paid_at": now_ts}})
     growth.accrue_commissions(cfg, db)
     b = ambassador.balance(cfg, db, amb["id"])
     assert b["earned"] == 4.75 and b["paid"] == 24.75 and b["available"] == 0  # 4,75 € absorbés par la dette

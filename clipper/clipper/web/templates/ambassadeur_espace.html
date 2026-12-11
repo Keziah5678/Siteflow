@@ -78,7 +78,7 @@
       <li><strong>{{ "%.2f"|format(bal.waiting + bal.locked)|replace('.', ',') }} €</strong><span>en attente</span></li>
       <li><strong>{{ "%.2f"|format(bal.paid)|replace('.', ',') }} €</strong><span>déjà reçus</span></li>
     </ul>
-    <p class="hint small">Une commission s'ajoute toute seule à chaque paiement de vos filleuls. Elle est disponible {% if bal.hold_days %}{{ bal.hold_days }} jours après ce paiement{% else %}tout de suite{% endif %}, dès que vos coordonnées bancaires sont validées par l'équipe. Si un paiement est remboursé ou contesté, sa commission est annulée (et déduite de vos gains suivants si elle était déjà versée). Retrait à partir de {{ bal.min|round|int }} €, validé par l'équipe puis viré sous 1 à 2 jours ouvrés.</p>
+    <p class="hint small">Une commission s'ajoute toute seule à chaque paiement de vos filleuls. Elle est disponible {% if bal.hold_days %}{{ bal.hold_days }} jours après ce paiement{% else %}tout de suite{% endif %}, dès que vos coordonnées bancaires sont validées par l'équipe. Si un paiement est remboursé ou contesté, même plus tard, sa commission est annulée (et déduite de vos gains suivants si elle était déjà versée). Retrait {% if bal.min %}à partir de {{ bal.min|round|int }} €{% else %}sans minimum{% endif %}, validé par l'équipe puis viré sous 1 à 2 jours ouvrés.</p>
     {% if bal.pending %}
       <p class="hint" role="status">Retrait de {{ "%.2f"|format(bal.pending)|replace('.', ',') }} € en cours de validation.</p>
     {% elif not iban %}
@@ -86,7 +86,7 @@
     {% elif not bal.account_ok %}
       <p class="hint" role="status">Coordonnées bancaires en cours de validation par l'équipe : vos gains restent en attente jusque-là.</p>
     {% elif not bal.can_withdraw %}
-      <p class="hint">Bouton « Retirer » disponible dès {{ bal.min|round|int }} € de gains disponibles.</p>
+      <p class="hint">{% if bal.min %}Bouton « Retirer » disponible dès {{ bal.min|round|int }} € de gains disponibles.{% else %}Pas encore de gain à retirer : le bouton « Retirer » apparaît au premier paiement d'un filleul.{% endif %}</p>
     {% else %}
       <button class="btn gold big" type="button" id="amb-withdraw">Retirer {{ "%.2f"|format(bal.available)|replace('.', ',') }} €</button>
     {% endif %}

@@ -141,7 +141,7 @@ growth:
   ambassador_auto: true          # false = chaque candidature vérifiée attend la décision de l'admin
   ambassador_min_followers: 1000 # abonnés TikTok / YouTube minimum, sinon refus (admin prévenu)
   ambassador_min_videos: 5       # vidéos publiées minimum
-  payout_min_eur: 20             # retrait possible à partir de ce solde disponible
+  payout_min_eur: 0              # retrait minimum (0 = aucun : il retire ce qu'il veut, quand il veut)
   payout_hold_days: 0            # délai avant qu'une commission soit retirable (0 = tout de suite)
   payout_change_hold_hours: 72   # retraits suspendus N heures après un changement d'IBAN
 

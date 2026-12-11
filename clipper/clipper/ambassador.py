@@ -21,9 +21,9 @@ Parcours (page `/ambassadeurs/espace`) :
    réellement payé × pourcentage. Un mois offert (facture à 0 €) ne rapporte rien. Seulement les
    paiements faits après la nomination de l'ambassadeur, pendant `growth.ambassador_months` mois
    (0 = tant que le filleul reste abonné). Pas de commission sur un filleul qui a déjà valu un mois
-   offert de parrainage. Paiement remboursé ou contesté pendant le délai → commission annulée.
+   offert de parrainage.
 6. Une commission est retirable tout de suite (ou `payout_hold_days` jours après le paiement si réglé).
-   Remboursement ou contestation dans les `REFUND_WATCH_DAYS` jours → commission annulée ; si elle a déjà
+   Remboursement (même partiel) ou contestation, à n'importe quel moment → commission annulée ; si elle a déjà
    été versée, le montant est déduit des gains suivants (le solde disponible ne descend jamais sous 0). « Retirer » (dès
    `payout_min_eur` €) crée une demande (une seule à la fois, garantie par la base) ; l'administrateur
    voit l'IBAN et les filleuls concernés, fait le virement depuis sa banque puis touche « Virement fait »
@@ -52,7 +52,6 @@ log = get_logger("ambassadeurs")
 PLATFORMS = {"tiktok": "TikTok", "youtube": "YouTube"}
 CHECKS_PER_DAY = 10
 RETRY_DAYS = 30  # après un refus, nouvelle candidature possible au bout de 30 jours
-REFUND_WATCH_DAYS = 60  # un remboursement ou une contestation dans ce délai annule la commission
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
@@ -74,7 +73,7 @@ def rules(cfg: Config) -> dict:
         "months": int(g("ambassador_months", 0) or 0),  # 0 = tant que le filleul reste abonné
         "min_followers": int(g("ambassador_min_followers", 1000) or 0),
         "min_videos": int(g("ambassador_min_videos", 5) or 0),
-        "payout_min": float(g("payout_min_eur", 20) or 0),
+        "payout_min": float(g("payout_min_eur", 0) or 0),  # 0 = pas de minimum
         "hold_days": int(g("payout_hold_days", 0) or 0),  # 0 = retirable tout de suite
         "change_hold_hours": int(g("payout_change_hold_hours", 72) or 0),
     }
@@ -519,38 +518,40 @@ def accrue(cfg: Config, db: DB, at: datetime | None = None) -> int:
 
 
 def cancel_refunded(cfg: Config, db: DB, at: datetime | None = None) -> int:
-    """Un paiement remboursé ou contesté (dans les REFUND_WATCH_DAYS jours) annule sa commission ; déjà versée,
-    elle est déduite des gains suivants (gagné − versé)."""
-    from . import automation, billing
+    """Un paiement remboursé (même en partie) ou contesté annule sa commission, quelle que soit sa date :
+    se faire rembourser par un second compte ne rapporte jamais rien. Déjà versée, elle est déduite des
+    gains suivants (disponible = gagné − versé, jamais sous 0)."""
+    from . import automation, billing, notify
 
-    at = at or datetime.now(timezone.utc)
-    limit = (at - timedelta(days=max(REFUND_WATCH_DAYS, rules(cfg)["hold_days"]))).isoformat()
-    refs = db.conn.execute("SELECT DISTINCT l.referee_id, u.stripe_customer FROM commission_lines l"
-                           " JOIN users u ON u.id = l.referee_id WHERE l.status='ok' AND l.paid_at > ?"
-                           " AND u.stripe_customer IS NOT NULL", (limit,)).fetchall()
+    refs = db.conn.execute("SELECT DISTINCT l.referee_id, l.ambassador_id, u.stripe_customer, u.email"
+                           " FROM commission_lines l JOIN users u ON u.id = l.referee_id"
+                           " WHERE l.status='ok' AND u.stripe_customer IS NOT NULL").fetchall()
     cancelled = 0
     for ref in refs:
         try:
-            charges = billing.stripe_request("GET", "/charges", {"customer": ref["stripe_customer"], "limit": 30})
-        except Exception as exc:  # noqa: BLE001
+            charges = billing.stripe_request("GET", "/charges", {"customer": ref["stripe_customer"], "limit": 100})
+        except Exception as exc:  # noqa: BLE001 — Stripe indisponible : on réessaiera au prochain passage
             log.warning("Remboursements du filleul %s : %s", ref["referee_id"], exc)
             continue
         bad = [_ts(c.get("created")) for c in charges.get("data", [])
                if (c.get("amount_refunded") or 0) > 0 or c.get("disputed") or c.get("refunded")]
-        bad = [b for b in bad if b]
-        if not bad:
-            continue
-        from_ = (min(bad) - timedelta(days=3)).isoformat()
-        with db.tx() as c:
-            cur = c.execute("UPDATE commission_lines SET status='annulee', reason='Paiement remboursé ou contesté'"
-                            " WHERE referee_id=? AND status='ok' AND paid_at > ? AND paid_at >= ?",
-                            (ref["referee_id"], limit, from_))
-        if cur.rowcount:
-            cancelled += cur.rowcount
+        n = 0
+        for when in filter(None, bad):  # la facture est payée par ce paiement : même moment, à 3 jours près
+            with db.tx() as c:
+                cur = c.execute(
+                    "UPDATE commission_lines SET status='annulee', reason='Paiement remboursé ou contesté'"
+                    " WHERE referee_id=? AND status='ok' AND paid_at BETWEEN ? AND ?",
+                    (ref["referee_id"], (when - timedelta(days=3)).isoformat(), (when + timedelta(days=3)).isoformat()))
+                n += cur.rowcount
+        if n:
+            cancelled += n
             automation.admin_alert(cfg, db, f"commission-annulee:{ref['referee_id']}", "↩️ Commission annulée",
-                                   "Un paiement de filleul a été remboursé ou contesté : sa commission est retirée"
-                                   " (déduite des prochains gains si elle était déjà versée).",
+                                   f"Paiement de {ref['email']} remboursé ou contesté : la commission de son "
+                                   "ambassadeur est retirée (déduite de ses prochains gains si déjà versée).",
                                    "/resultats#ambassadeurs", every_hours=24)
+            notify.notify(cfg, db, ref["ambassador_id"], "Commission annulée",
+                          "Un de vos filleuls a été remboursé : la commission de ce paiement est retirée.",
+                          "/ambassadeurs/espace")
     return cancelled
 
 
@@ -610,7 +611,8 @@ def request_withdrawal(cfg: Config, db: DB, user) -> float:
         raise AmbassadorError("Un retrait est déjà en cours de validation")
     b = balance(cfg, db, user["id"])
     if not b["can_withdraw"]:
-        raise AmbassadorError(f"Retrait possible à partir de {r['payout_min']:g} € disponibles")
+        raise AmbassadorError(f"Retrait possible à partir de {r['payout_min']:g} € disponibles" if r["payout_min"]
+                              else "Aucun gain disponible pour l'instant")
     try:
         with db.tx() as c:
             c.execute("INSERT INTO withdrawals(user_id, amount_eur, holder, iban, status, created_at)"
