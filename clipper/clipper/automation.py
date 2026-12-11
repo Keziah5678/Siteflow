@@ -13,7 +13,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import accounts, notify
+from . import accounts, mailer, notify
 from .config import Config
 from .db import DB
 from .log import get_logger
@@ -41,8 +41,13 @@ def on_video_ready(cfg: Config, db: DB, video_id: str) -> None:
         title = (v["title"] or "votre vidéo")[:60]
         body = f"« {title} » : touchez pour voir et publier vos clips."
         if auto:
-            body = f"« {title} » : {auto} meilleur(s) clip(s) part(ent) sur votre chaîne, espacés dans la journée."
-        notify.notify(cfg, db, v["user_id"], f"✅ {n} clip(s) prêt(s) !", body, f"/video/{video_id}")
+            body = (f"« {title} » : {auto} meilleurs clips partent sur votre chaîne, espacés dans la journée." if auto > 1
+                    else f"« {title} » : le meilleur clip part sur votre chaîne.")
+        s = "s" if n > 1 else ""
+        notify.notify(cfg, db, v["user_id"], f"✅ {n} clip{s} prêt{s} !", body, f"/video/{video_id}")
+        owner = db.user(v["user_id"]) if v["user_id"] else None
+        if owner is not None and not owner["is_admin"]:
+            mailer.clips_ready(cfg, owner, v["title"] or "", n, video_id)
     if v["user_id"]:
         credits_check(cfg, db, db.user(v["user_id"]))
 
@@ -96,6 +101,7 @@ def new_subscriber(cfg: Config, db: DB, user) -> None:
     notify.notify(cfg, db, None, "💶 Nouveau client !",
                   f"{user['email']} · {plan} {period} (+{monthly_price(cfg, user):.0f} €/mois)".replace(".", ","),
                   "/resultats")
+    mailer.welcome(cfg, user, plan)
 
 
 def daily_summary(cfg: Config, db: DB, at: datetime | None = None) -> bool:

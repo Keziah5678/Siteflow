@@ -148,6 +148,9 @@ legal:
   editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
   contact: ""             # e-mail de contact affiché aux clients
 
+email:                    # e-mails aux clients (Resend, clé RESEND_API_KEY dans Réglages)
+  from: "Clipper <onboarding@resend.dev>"   # à changer une fois le domaine vérifié chez Resend
+
 assistant:                # assistant Clipper (questions des clients)
   model: claude-opus-5-5
   effort: low             # conversation simple : effort bas, réponses rapides

@@ -69,7 +69,7 @@ def test_video_prete_publie_et_previent(site, db, cfg, sent, monkeypatch):
     monkeypatch.setattr(publish, "publish", lambda cfg_, db_, user_id=None: calls.append(user_id) or 1)
     automation.on_video_ready(cfg, db, vid)
     assert calls == [user["id"]]
-    assert sent[-1]["title"] == "✅ 3 clip(s) prêt(s) !" and "part(ent) sur votre chaîne" in sent[-1]["body"]
+    assert sent[-1]["title"] == "✅ 3 clips prêts !" and "sur votre chaîne" in sent[-1]["body"]
 
 
 def test_alerte_credits_une_fois_par_mois(site, db, cfg, sent):

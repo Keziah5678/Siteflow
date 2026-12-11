@@ -514,7 +514,7 @@ def test_robot_alerte_youtube_puis_notification(site, db, cfg, monkeypatch):
     db.update_video(vid, status="decoupee")
     monkeypatch.setitem(pipeline.STEPS, "decoupee", ("miniatures", lambda c_, d, v: d.update_video(v, status="en_revue")))
     assert pipeline.process_video(cfg, db, vid)
-    assert sent[-1]["title"] == "✅ 1 clip(s) prêt(s) !" and sent[-1]["url"] == f"/video/{vid}"
+    assert sent[-1]["title"] == "✅ 1 clip prêt !" and sent[-1]["url"] == f"/video/{vid}"
     # Appli désinstallée : l'abonnement est supprimé
     monkeypatch.setattr(notify, "sender", lambda cfg_, sub, payload: 410)
     notify.notify(cfg, db, user["id"], "t", "b")

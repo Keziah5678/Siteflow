@@ -11,6 +11,7 @@ import json
 import os
 import threading
 import time
+from urllib.parse import quote_plus
 import re
 import shutil
 from datetime import datetime, timezone
@@ -24,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, assistant, automation, billing, business, contest, cut, devices, growth, ingest, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
+from .. import (accounts, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import scenes
@@ -212,7 +213,9 @@ def create_app(cfg: Config) -> FastAPI:
                                        "2": "Trop d'essais : réessayez dans 15 minutes.",
                                        "3": "Votre compte est maintenant utilisé sur un autre appareil. "
                                             "Reconnectez-vous pour l'utiliser ici."}.get(
-                                           request.query_params.get("e", ""))})
+                                           request.query_params.get("e", "")),
+            "notice": "Mot de passe changé : connectez-vous avec le nouveau." if request.query_params.get("ok") == "mdp" else None,
+            "mail_on": mailer.enabled()})
 
     failures: dict[str, list[float]] = {}  # essais ratés récents, par adresse IP et par e-mail
 
@@ -243,6 +246,64 @@ def create_app(cfg: Config) -> FastAPI:
             return device_page(request, d, user, token)
         resp = set_session(RedirectResponse("/", status_code=303), user["id"])
         return resp if user["is_admin"] else set_device(resp, token)
+
+    # --- Mot de passe oublié : lien par e-mail (si Resend est branché), sinon l'assistant ---
+    reset_asks: dict[str, list[float]] = {}  # demandes récentes, par adresse IP et par e-mail
+
+    @app.get("/mot-de-passe-oublie", response_class=HTMLResponse)
+    def forgot_page(request: Request):
+        if not mailer.enabled():
+            return RedirectResponse("/assistant?sujet=" + quote_plus("J'ai oublié mon mot de passe"), status_code=303)
+        return templates.TemplateResponse(request, "login.html", {"mode": "forgot", "error": None, "sent": False})
+
+    @app.post("/mot-de-passe-oublie", response_class=HTMLResponse)
+    async def forgot(request: Request):
+        form = await form_data(request)
+        email = (form.get("email", "") or "").strip().lower()
+        ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+        cutoff = time.time() - 3600
+        limited = False
+        for k in (f"ip:{ip}", f"mail:{email}"):
+            reset_asks[k] = [t for t in reset_asks.get(k, []) if t > cutoff]
+            limited = limited or len(reset_asks[k]) >= 3
+        if not limited and email:
+            for k in (f"ip:{ip}", f"mail:{email}"):
+                reset_asks[k].append(time.time())
+            d = DB(cfg.db_path)
+            user = d.user_by_email(email)
+            if user is not None and not user["is_admin"]:
+                link = f"{public_base(request)}/reinitialiser?t={mailer.reset_token(key, user)}"
+                mailer.password_reset(cfg, user, link)
+        # Même réponse que le compte existe ou non (on ne révèle pas qui est client).
+        return templates.TemplateResponse(request, "login.html", {"mode": "forgot", "error": None, "sent": True, "email": email})
+
+    @app.get("/reinitialiser", response_class=HTMLResponse)
+    def reset_page(request: Request):
+        token = request.query_params.get("t", "")
+        ok = mailer.check_reset_token(key, DB(cfg.db_path), token) is not None
+        return templates.TemplateResponse(request, "login.html", {
+            "mode": "reset", "token": token,
+            "error": None if ok else "Ce lien n'est plus valable (plus d'une heure, ou déjà utilisé). Demandez-en un nouveau.",
+            "expired": not ok})
+
+    @app.post("/reinitialiser", response_class=HTMLResponse)
+    async def reset(request: Request):
+        form = await form_data(request)
+        token = form.get("t", "")
+        d = DB(cfg.db_path)
+        user = mailer.check_reset_token(key, d, token)
+        if user is None:
+            return templates.TemplateResponse(request, "login.html", {
+                "mode": "reset", "token": token, "expired": True,
+                "error": "Ce lien n'est plus valable (plus d'une heure, ou déjà utilisé). Demandez-en un nouveau."}, status_code=400)
+        pw = form.get("password", "")
+        if len(pw) < 8:
+            return templates.TemplateResponse(request, "login.html", {
+                "mode": "reset", "token": token, "expired": False,
+                "error": "Mot de passe trop court : 8 caractères minimum."}, status_code=400)
+        d.update_user(user["id"], pw_hash=accounts.hash_password(pw))
+        get_logger("web").info("Compte %s : mot de passe changé par le lien e-mail", user["email"])
+        return RedirectResponse("/login?ok=mdp", status_code=303)
 
     @app.post("/appareil")
     async def device_swap(request: Request):
@@ -894,7 +955,7 @@ def create_app(cfg: Config) -> FastAPI:
         return clip_dict(d.clip(clip_id))
 
     # --- Réglages : clés et connexion YouTube (écrits dans .env, jamais affichés) ---
-    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "YOUTUBE_API_KEY"]
+    secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "YOUTUBE_API_KEY", "RESEND_API_KEY"]
 
     def public_base(request: Request) -> str:
         """Adresse publique du site (derrière le proxy de l'hébergeur, la requête arrive en http)."""
@@ -1034,7 +1095,7 @@ def create_app(cfg: Config) -> FastAPI:
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
             "nav": "settings", "links_ok": watch.links_ok(cfg), "watch_channel": cfg.get("watch.channel") or "",
-            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "youtube_secret": youtube.client_secret_path(cfg).exists(),
+            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "mail_from": mailer.sender(cfg), "youtube_secret": youtube.client_secret_path(cfg).exists(),
             "youtube_connected": youtube.token_path(cfg).exists(),
             "ant_login": shutil.which("ant") is not None, "server": cfg.server_mode,
             "redirect_uri": public_base(request) + "/oauth/callback",
@@ -1088,6 +1149,26 @@ def create_app(cfg: Config) -> FastAPI:
         set_env_value(cfg.env_path, name, value)
         os.environ[name] = value
         return {"ok": True}
+
+    @app.post("/api/settings/email")
+    async def api_settings_email(request: Request):
+        """Adresse d'expéditeur des e-mails, et envoi d'un e-mail de test."""
+        need_admin(request)
+        body = await request.json()
+        sender = str(body.get("from", "")).strip()
+        if sender:
+            if "@" not in sender or len(sender) > 200:
+                raise HTTPException(400, "Adresse d'expéditeur invalide (exemple : Clipper <bonjour@votre-domaine.fr>)")
+            cfg.save_override("email.from", sender)
+        to = str(body.get("test_to", "")).strip()
+        if to:
+            if not mailer.enabled():
+                raise HTTPException(400, "Enregistrez d'abord la clé Resend")
+            try:
+                mailer.test_email(cfg, to)
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(400, str(exc))
+        return {"ok": True, "from": mailer.sender(cfg)}
 
     @app.post("/api/settings/youtube-secret")
     async def api_youtube_secret(request: Request):

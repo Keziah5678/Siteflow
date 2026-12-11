@@ -15,7 +15,7 @@ from pathlib import Path
 
 COOKIE = "clipper_session"
 DURATION = 30 * 24 * 3600
-PUBLIC_PATHS = ("/", "/login", "/appareil", "/inscription", "/cgv", "/confidentialite", "/pro", "/telecharger", "/assistant", "/api/assistant", "/aide/recuperer-video", "/sw.js", "/healthz", "/r/", "/exemples/", "/scene/", "/ambassadeurs", "/concours", "/concours/reglement", "/robots.txt", "/sitemap.xml", "/static/", "/websub/")
+PUBLIC_PATHS = ("/", "/login", "/appareil", "/mot-de-passe-oublie", "/reinitialiser", "/inscription", "/cgv", "/confidentialite", "/pro", "/telecharger", "/assistant", "/api/assistant", "/aide/recuperer-video", "/sw.js", "/healthz", "/r/", "/exemples/", "/scene/", "/ambassadeurs", "/concours", "/concours/reglement", "/robots.txt", "/sitemap.xml", "/static/", "/websub/")
 
 
 def password() -> str | None:

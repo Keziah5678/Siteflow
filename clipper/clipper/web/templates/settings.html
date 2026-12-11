@@ -58,6 +58,32 @@
   </div>
 </section>
 
+<section class="card section-card" id="emails" aria-labelledby="t-emails">
+  <h2 id="t-emails">E-mails aux clients</h2>
+  <div class="setting">
+    <div>
+      <div class="name">Resend</div>
+      <div class="state {{ 'ok' if keys.RESEND_API_KEY else 'missing' }}">{{ '✓ Clé enregistrée : Clipper envoie les e-mails' if keys.RESEND_API_KEY else '✗ Clé manquante : aucun e-mail n\'est envoyé' }}</div>
+    </div>
+    <div>
+      <p class="hint">Avec Resend, Clipper envoie tout seul : la bienvenue après le paiement, « vos clips sont prêts », et le lien « mot de passe oublié » (sans passer par vous).</p>
+      <ol>
+        <li>Sur <a href="https://resend.com/api-keys" target="_blank">resend.com</a> → <em>API Keys</em> → <em>Create API Key</em> (droit « Sending access »).</li>
+        <li>Copiez la clé (<code>re_…</code>) et collez-la ici.</li>
+      </ol>
+      <form data-key="RESEND_API_KEY"><input type="password" placeholder="Collez la clé Resend ici" autocomplete="off" aria-label="Clé Resend"><button class="btn primary">Enregistrer</button></form>
+      <form id="email-form" class="stack">
+        <label class="field-label" for="mail-from">Expéditeur</label>
+        <input id="mail-from" name="from" type="text" value="{{ mail_from }}" autocomplete="off">
+        <p class="hint small">Tant que votre nom de domaine n'est pas vérifié chez Resend (<em>Domains</em> → <em>Add Domain</em>), seule l'adresse de test <code>onboarding@resend.dev</code> marche, et elle n'écrit qu'à l'adresse de votre compte Resend. Une fois le domaine vérifié, mettez par exemple <code>Clipper &lt;bonjour@votre-domaine.fr&gt;</code>.</p>
+        <label class="field-label" for="mail-test">Envoyer un e-mail de test à</label>
+        <input id="mail-test" name="test_to" type="email" placeholder="votre@adresse.fr" autocomplete="email" inputmode="email">
+        <div class="row-actions"><button class="btn primary">Enregistrer{% if keys.RESEND_API_KEY %} et tester{% endif %}</button></div>
+      </form>
+    </div>
+  </div>
+</section>
+
 <section class="card section-card">
   <h2>Notifications</h2>
   <p class="hint">Recevez une alerte sur votre téléphone quand des clips sont prêts. <a href="/compte#notif-box">Activer les notifications →</a></p>
@@ -305,6 +331,14 @@ document.getElementById("watch-form").addEventListener("submit", async (e) => {
   const f = e.target;
   try { await post("/api/settings/watch", { channel: f.channel.value, enabled: f.enabled.checked }); done("Surveillance enregistrée"); }
   catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("email-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await post("/api/settings/email", { from: f.from.value, test_to: f.test_to.value });
+    done(f.test_to.value.trim() ? "E-mail de test envoyé : regardez votre boîte" : "Expéditeur enregistré");
+  } catch (err) { Clipper.toast(err.message, true); }
 });
 document.getElementById("proxy-form").addEventListener("submit", async (e) => {
   e.preventDefault();

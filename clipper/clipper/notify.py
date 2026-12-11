@@ -104,7 +104,8 @@ def video_ready(cfg: Config, db: DB, video_id: str) -> None:
     if not v or not n:
         return
     title = (v["title"] or "votre vidéo")[:60]
-    notify(cfg, db, v["user_id"], f"✅ {n} clip(s) prêt(s) !",
+    s = "s" if n > 1 else ""
+    notify(cfg, db, v["user_id"], f"✅ {n} clip{s} prêt{s} !",
            f"« {title} » : touchez pour voir et publier vos clips.", f"/video/{video_id}")
 
 
