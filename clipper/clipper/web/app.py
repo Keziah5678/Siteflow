@@ -679,10 +679,12 @@ def create_app(cfg: Config) -> FastAPI:
             "clip_url": media(c["clip_path"], "clips"), "thumb_url": media(c["thumb_path"], "thumbs"),
             "frames": [{"url": media(f["path"], "frames"), "face": f["face"] > 0} for f in frames],
             "thumb_frame": c["thumb_frame"],
-            "recut_pending": bool(c["clip_path"]) and c["cut_sig"] != cut.signature(c["start"], c["end"]),
+            "recut_pending": bool(c["clip_path"]) and c["cut_sig"] != cut.clip_signature(c),
             "busy": runner.busy_with(f"recut:{c['id']}"),
             "youtube_id": c["youtube_id"], "publish_at": local_dt(c["publish_at"]),
             "featured": bool(c["featured"]),
+            "sub_pos": cut.text_settings(c)[0], "title_pos": cut.text_settings(c)[1],
+            "overlay_title": c["overlay_title"] or "",
         }
 
     # --- Pages --------------------------------------------------------------------
@@ -877,7 +879,7 @@ def create_app(cfg: Config) -> FastAPI:
         if c["status"] in ("programme", "upload_en_cours"):
             raise HTTPException(409, "Ce clip est déjà envoyé sur YouTube")
         if decision == "valide":
-            if c["cut_sig"] != cut.signature(c["start"], c["end"]):
+            if c["cut_sig"] != cut.clip_signature(c):
                 raise HTTPException(409, "Attendez la fin de la re-découpe avant de valider")
             if not (c["title"] or "").strip():
                 raise HTTPException(400, "Le clip n'a pas de titre")
@@ -957,6 +959,35 @@ def create_app(cfg: Config) -> FastAPI:
             cut.cut_one(cf, dd, clip_id)
             thumbs.render_thumb(cf, dd, clip_id)
         runner.submit(f"recut:{clip_id}", f"Re-découpe du clip {clip_id}", job)
+        return clip_dict(d.clip(clip_id))
+
+    @app.post("/api/clip/{clip_id}/text")
+    async def api_clip_text(clip_id: int, request: Request):
+        """Texte sur la vidéo : où mettre les sous-titres et le titre, ou rien (montage fait ailleurs)."""
+        d = db()
+        c = get_clip(d, clip_id, request)
+        if c["status"] in ("programme", "upload_en_cours"):
+            raise HTTPException(409, "Ce clip est déjà envoyé sur YouTube : il ne peut plus être modifié")
+        body = await request.json()
+        sub_pos, title_pos = body.get("sub_pos"), body.get("title_pos")
+        if sub_pos not in cut.TEXT_POSITIONS or title_pos not in cut.TEXT_POSITIONS:
+            raise HTTPException(400, "Position inconnue")
+        title = " ".join(str(body.get("title") or "").split())[:80]
+        if title_pos != "aucun" and not title:
+            raise HTTPException(400, "Écrivez le titre à afficher sur la vidéo")
+        if runner.busy_with(f"recut:{clip_id}"):
+            raise HTTPException(409, "Le clip est déjà en cours de modification : patientez quelques secondes")
+        src = d.video(c["video_id"])["file_path"]
+        if not src or not Path(src).exists():
+            raise HTTPException(409, "La vidéo d'origine n'est plus sur nos serveurs : ce clip ne peut plus être modifié")
+        d.update_clip(clip_id, sub_pos=sub_pos, title_pos=title_pos, overlay_title=title or None)
+        c = d.clip(clip_id)
+        if c["clip_path"] and Path(c["clip_path"]).exists() and c["cut_sig"] == cut.clip_signature(c):
+            return clip_dict(c)  # rien n'a changé
+
+        def job(cf: Config, dd: DB) -> None:
+            cut.cut_one(cf, dd, clip_id)
+        runner.submit(f"recut:{clip_id}", f"Texte du clip {clip_id}", job)
         return clip_dict(d.clip(clip_id))
 
     # --- Réglages : clés et connexion YouTube (écrits dans .env, jamais affichés) ---

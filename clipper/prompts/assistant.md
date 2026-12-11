@@ -97,6 +97,7 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog,
 - Boutons TikTok / YouTube / Instagram : téléchargent le clip, copient le texte et ouvrent la page d'envoi de la plateforme.
 - « Télécharger » : enregistre le clip (sur iPhone : dans Fichiers, ou « Enregistrer la vidéo » depuis le partage pour l'avoir dans Photos).
 - « Modifier le titre » : changer le titre avant de publier.
+- « ✏️ Texte sur la vidéo » (sous chaque clip) : choisir où sont les sous-titres (En haut, Au milieu, En bas, ou Aucun) et ajouter ou non un titre écrit sur la vidéo (Aucun par défaut, ou En haut, Au milieu, En bas, texte modifiable jusqu'à 80 caractères, affiché dans un bandeau sombre pendant tout le clip). Si titre et sous-titres sont au même endroit, le titre se met juste au-dessus. « Appliquer au clip » refait le fichier en quelques secondes à une minute, la vidéo se recharge toute seule. Gratuit, ne consomme pas de crédits, modifiable autant de fois qu'on veut. Pour tout éditer soi-même dans TikTok, CapCut ou YouTube : mettre Sous-titres « Aucun » et Titre « Aucun », on obtient le clip sans aucun texte. Impossible si le clip est déjà envoyé sur YouTube par Clipper, ou si la vidéo d'origine a été effacée de nos serveurs (ménage automatique) : dans ce cas, réimporter la vidéo.
 - Les fichiers sources sont effacés du serveur après traitement ; les clips restent disponibles dans la galerie. Conseil : télécharger les clips importants.
 
 ## Offre Pro : chaîne YouTube connectée

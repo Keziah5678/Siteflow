@@ -22,7 +22,7 @@ log = get_logger("maintenance")
 def source_needed(db: DB, video_id: str) -> bool:
     """La vidéo source sert encore tant qu'un clip est à décider ou attend une re-découpe."""
     for c in db.clips(video_id, ["candidat", "valide"]):
-        if c["status"] == "candidat" or c["cut_sig"] != cut.signature(c["start"], c["end"]):
+        if c["status"] == "candidat" or c["cut_sig"] != cut.clip_signature(c):
             return True
     return False
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import hashlib
 import subprocess
 from pathlib import Path
 
@@ -24,6 +25,64 @@ log = get_logger("decoupe")
 
 def signature(start: float, end: float) -> str:
     return f"{start:.3f}-{end:.3f}"
+
+
+# Texte posé sur le clip, réglable par l'utilisateur (galerie → « Texte sur la vidéo »).
+TEXT_POSITIONS = ("haut", "milieu", "bas", "aucun")
+DEFAULT_SUB_POS, DEFAULT_TITLE_POS = "bas", "aucun"
+
+
+def text_settings(clip) -> tuple[str, str, str]:
+    """(position des sous-titres, position du titre, texte du titre) d'un clip."""
+    keys = clip.keys() if hasattr(clip, "keys") else ()
+    sub = clip["sub_pos"] if "sub_pos" in keys and clip["sub_pos"] in TEXT_POSITIONS else DEFAULT_SUB_POS
+    tpos = clip["title_pos"] if "title_pos" in keys and clip["title_pos"] in TEXT_POSITIONS else DEFAULT_TITLE_POS
+    text = (clip["overlay_title"] if "overlay_title" in keys else None) or ""
+    if tpos == "aucun" or not text.strip():
+        tpos, text = "aucun", ""
+    return sub, tpos, text.strip()
+
+
+def clip_signature(clip) -> str:
+    """Signature de la découpe : les bornes, plus le texte s'il n'est pas réglé par défaut."""
+    sig = signature(clip["start"], clip["end"])
+    sub, tpos, text = text_settings(clip)
+    if (sub, tpos) != (DEFAULT_SUB_POS, DEFAULT_TITLE_POS):
+        sig += "|" + hashlib.sha1(f"{sub}|{tpos}|{text}".encode()).hexdigest()[:10]
+    return sig
+
+
+def text_layout(landscape: bool, sub_pos: str, title_pos: str) -> dict:
+    """Place sous-titres et titre : {"sub": (alignement, marge), "title": (…)} au format ASS.
+
+    On n'utilise que l'ancrage en bas (2) ou en haut (8) avec une marge calculée, pour pouvoir
+    empiler le titre et les sous-titres quand ils sont mis au même endroit.
+    En vertical, les marges évitent les boutons de TikTok / Shorts (haut et bas de l'écran)."""
+    h = 1080 if landscape else 1920
+    sub_size, title_size = (72, 60) if landscape else (86, 68)
+    top, bottom = (70, 70) if landscape else (300, 560)
+    sub_h, title_h, gap = round(sub_size * 1.5), round(title_size * 2.7), 24
+    out: dict = {}
+    if sub_pos == title_pos and sub_pos != "aucun":
+        if sub_pos == "haut":
+            out["title"] = (8, top)
+            out["sub"] = (8, top + title_h + gap)
+        elif sub_pos == "bas":
+            out["sub"] = (2, bottom)
+            out["title"] = (2, bottom + sub_h + gap)
+        else:
+            y = h // 2 - (title_h + gap + sub_h) // 2
+            out["title"] = (8, y)
+            out["sub"] = (8, y + title_h + gap)
+        return out
+    for key, pos, block in (("sub", sub_pos, sub_h), ("title", title_pos, title_h)):
+        if pos == "haut":
+            out[key] = (8, top)
+        elif pos == "bas":
+            out[key] = (2, bottom)
+        elif pos == "milieu":
+            out[key] = (8, h // 2 - block // 2)
+    return out
 
 
 def measure_loudness(src: Path, start: float, duration: float, target: float) -> dict | None:
@@ -177,18 +236,33 @@ def _clean(text: str) -> str:
 CAPTIONED_FORMATS = ("vertical", "paysage")  # formats aux sous-titres incrustés
 
 
-def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE, landscape: bool = False) -> Path:
+def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE, landscape: bool = False,
+              sub_pos: str = DEFAULT_SUB_POS, title: str = "", title_pos: str = "aucun",
+              duration: float = 0.0) -> Path:
     _, primary, outline, back, border, thick, shadow, active = CAPTION_STYLES[caption_style(style)]
     # Vertical : 1080 × 1920, texte au tiers bas. Paysage : 1920 × 1080, texte en bas.
     w, h, size, margin_h, margin_v = (1920, 1080, 72, 160, 70) if landscape else (1080, 1920, 86, 80, 560)
+    if not title.strip():
+        title_pos = "aucun"
+    place = text_layout(landscape, sub_pos, title_pos)
+    align, margin_v = place.get("sub", (2, margin_v))
+    t_align, t_margin = place.get("title", (8, 0))
+    t_size = 60 if landscape else 68
     head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\n\n"
             "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
             "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, "
             "Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
             f"Style: Clip,Inter Display Black,{size},{primary},{primary},{outline},{back},1,0,0,0,"
-            f"100,100,0,0,{border},{thick},{shadow},2,{margin_h},{margin_h},{margin_v},1\n\n"
+            f"100,100,0,0,{border},{thick},{shadow},{align},{margin_h},{margin_h},{margin_v},1\n"
+            f"Style: Titre,Inter Display Black,{t_size},&H00FFFFFF,&H00FFFFFF,&H59000000,&H59000000,1,0,0,0,"
+            f"100,100,0,0,3,14,0,{t_align},{margin_h},{margin_h},{t_margin},1\n\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     lines = []
+    if title_pos != "aucun":
+        # Titre affiché pendant tout le clip, dans un bandeau sombre.
+        lines.append(f"Dialogue: 1,{_ass_time(0)},{_ass_time(max(duration, 0.1))},Titre,,0,0,0,,"
+                     f"{title.strip().replace(chr(92), '').replace('{', '(').replace('}', ')')}")
+    groups = groups if sub_pos != "aucun" else []
     for g in groups:
         a, b, text = g[0], g[1], g[2]
         timed = g[3] if len(g) > 3 else None
@@ -239,17 +313,22 @@ def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str
 
 
 def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
-             words: list | None = None, style: str | None = None) -> None:
+             words: list | None = None, style: str | None = None,
+             text: tuple[str, str, str] = (DEFAULT_SUB_POS, DEFAULT_TITLE_POS, "")) -> None:
     duration = end - start
     fade = float(cfg.get("clips.fade_s", 0.3))
     target = float(cfg.get("clips.loudness_lufs", -14))
     measured = measure_loudness(src, start, duration, target)
     fmt = cfg.get("format") or "horizontal"
     ass = None
-    if fmt in CAPTIONED_FORMATS and cfg.get("captions") and words:
+    sub_pos, title_pos, title = text
+    with_subs = fmt in CAPTIONED_FORMATS and cfg.get("captions") and words and sub_pos != "aucun"
+    if with_subs or (title_pos != "aucun" and title):
         style = caption_style(style or cfg.get("caption_style"))
-        ass = write_ass(caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None),
-                        out.with_suffix(".ass"), style, landscape=fmt != "vertical")
+        groups = (caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None)
+                  if with_subs else [])
+        ass = write_ass(groups, out.with_suffix(".ass"), style, landscape=fmt != "vertical",
+                        sub_pos=sub_pos, title=title, title_pos=title_pos, duration=duration)
     layout, cx = vertical_layout(src, start, end) if fmt == "vertical" else ("visage", 0.5)
     vf = video_filter(fmt, cx, ass, layout)
     tmp = out.with_suffix(".tmp.mp4")
@@ -276,7 +355,7 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
     video = db.video(clip["video_id"])
     cfg = cfg.for_format(video["format"])  # appelée aussi depuis l'interface (re-découpe)
     out = cfg.subdir("clips") / f"{clip['video_id']}_{clip_id}.mp4"
-    sig = signature(clip["start"], clip["end"])
+    sig = clip_signature(clip)
     if clip["clip_path"] and Path(clip["clip_path"]).exists() and clip["cut_sig"] == sig:
         return Path(clip["clip_path"])
     log.info("[%s] Découpe du clip %d (%.0f s)…", clip["video_id"], clip_id, clip["end"] - clip["start"])
@@ -289,7 +368,7 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
             words = None
     owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
     style = owner["caption_style"] if owner else None
-    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style)
+    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style, text_settings(clip))
     db.update_clip(clip_id, clip_path=str(out), cut_sig=sig)
     return out
 

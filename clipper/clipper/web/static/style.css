@@ -1298,3 +1298,36 @@ body:not(.cine) .topbar::before, body:not(.cine) .topbar::after { display: none;
   .fp-specs li { font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em; color: var(--muted); padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); }
 }
 @media (min-width: 1100px) and (prefers-reduced-motion: reduce) { .fp-screen { transition: none; } }
+
+/* ==========================================================================
+   PASSE « IMPECCABLE » (11/12/2026) : corrections signalées par le détecteur
+   `npx impeccable detect` (texte en dégradé, halos colorés, grille de fond).
+   Le sombre reste, les effets « IA générique » partent.
+   ========================================================================== */
+body:not(.cine) .grad-text, .login-body .grad-text { background: none !important; -webkit-background-clip: border-box; background-clip: border-box;
+  color: var(--cyan) !important; -webkit-text-fill-color: currentColor; }
+body:not(.cine)::before { background: linear-gradient(180deg, #0c0918 0%, #07050f 55%) !important; }
+.login-body { background: linear-gradient(180deg, #0c0918 0%, #07050f 55%) !important; }
+body:not(.cine) .brand img { box-shadow: 0 4px 12px rgba(0,0,0,.45); }
+body:not(.cine) .nav a[aria-current="page"], body:not(.cine) .btn.primary:hover { box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+body:not(.cine) .format-preview, body:not(.cine) .steps-bar li.on { box-shadow: inset 0 0 0 1px rgba(80,220,255,.45), 0 20px 50px rgba(0,0,0,.35); }
+body:not(.cine) .fp-frame { box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 30px 60px rgba(0,0,0,.5) !important; }
+body:not(.cine) .fp-screen::after { display: none; }
+body:not(.cine) .fp-play::after { border: 0; width: 16px; height: 22px; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+@media (max-width: 700px) {
+  body:not(.cine) .tabbar a[aria-current="page"] { box-shadow: inset 0 0 0 1px rgba(80,220,255,.35); }
+  body:not(.cine) .tabbar a[aria-current="page"]::before { box-shadow: none; background: var(--cyan); }
+}
+
+/* Texte sur la vidéo (partiel _text_edit.html) : choix de position en pastilles */
+.text-edit .pos-pick { border: 0; padding: 0; margin: 10px 0 4px; display: flex; flex-wrap: wrap; gap: 6px; }
+.text-edit .pos-pick legend { width: 100%; margin-bottom: 6px; }
+.text-edit .pos-opt { position: relative; }
+.text-edit .pos-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.text-edit .pos-opt span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line, rgba(255,255,255,.14)); font-size: 14px; }
+.text-edit .pos-opt input:checked + span { border-color: var(--cyan, #50dcff); background: rgba(80,220,255,.12); color: #fff; }
+.text-edit .pos-opt input:focus-visible + span { box-shadow: var(--focus); }
+.text-edit [data-overlay-title] { width: 100%; margin: 4px 0 10px; }
+.text-edit [data-overlay-title]:disabled { opacity: .45; }
+.text-edit .text-status { margin-top: 8px; }

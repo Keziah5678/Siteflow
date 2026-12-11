@@ -358,6 +358,7 @@ const Clipper = (() => {
 
   // --- Page de revue ----------------------------------------------------------------
   function initVideo(limits) {
+    initTextEdit();
     const cards = [...document.querySelectorAll("article.clip")];
     let current = 0;
 
@@ -632,6 +633,46 @@ const Clipper = (() => {
   // Sur téléphone, le partage natif (Web Share) ouvre directement TikTok, YouTube, Instagram…
   // avec le fichier joint. iOS exige que le partage parte d'un toucher : on prépare donc le
   // fichier au premier toucher, puis « Publier maintenant » ouvre le partage.
+  // Texte sur la vidéo (galerie client et revue admin) : sous-titres / titre placés ou retirés,
+  // puis re-découpe en tâche de fond ; la vidéo se recharge quand le nouveau fichier est prêt.
+  function initTextEdit(onDone) {
+    document.querySelectorAll("[data-text-edit]").forEach((box) => {
+      const id = box.dataset.textEdit;
+      const btn = box.querySelector("[data-text-apply]");
+      const status = box.querySelector(".text-status");
+      const titleInput = box.querySelector("[data-overlay-title]");
+      const say = (t) => { status.hidden = !t; status.textContent = t || ""; };
+      const val = (name) => (box.querySelector(`input[name="${name}-${id}"]:checked`) || {}).value;
+      const sync = () => { titleInput.disabled = val("tpos") === "aucun"; };
+      box.querySelectorAll(`input[name="tpos-${id}"]`).forEach((r) => r.addEventListener("change", sync));
+      sync();
+      async function wait() {
+        for (let i = 0; i < 120; i++) {
+          await new Promise((r) => setTimeout(r, 3000));
+          const c = await api(`/api/clip/${id}`).catch(() => null);
+          if (c && !c.recut_pending && !c.busy) return c;
+        }
+        return null;
+      }
+      btn.onclick = async () => {
+        btn.disabled = true;
+        say("⏳ Modification du clip… (quelques secondes à une minute)");
+        const c = await safe(() => api(`/api/clip/${id}/text`, {
+          sub_pos: val("sub"), title_pos: val("tpos"), title: titleInput.value }));
+        if (!c) { btn.disabled = false; say(""); return; }
+        const done = (c.recut_pending || c.busy) ? await wait() : c;
+        btn.disabled = false;
+        if (!done) { say("La modification prend plus de temps que prévu : rechargez la page dans une minute."); return; }
+        const card = box.closest("[data-clip]");
+        const video = card && card.querySelector("video");
+        if (video && done.clip_url) { video.src = done.clip_url + "?v=" + Date.now() + "#t=0.1"; video.load(); }
+        say("✅ Clip mis à jour.");
+        toast("Clip mis à jour");
+        if (onDone) onDone(card, done);
+      };
+    });
+  }
+
   function initClips() {
     // Offre Pro : « Publier sur YouTube » envoie le clip sur la chaîne du client.
     document.querySelectorAll("[data-yt-publish]").forEach((b) => (b.onclick = async () => {
@@ -646,6 +687,7 @@ const Clipper = (() => {
       b.replaceWith(note);
     }));
     const files = new Map();
+    initTextEdit((tile, c) => { if (tile) { files.delete(tile); tile.dataset.url = c.clip_url + "?v=" + Date.now(); const b = tile.querySelector("[data-share] span"); if (b) b.textContent = "Publier"; } });
     async function getFile(tile) {
       if (files.has(tile)) return files.get(tile);
       const res = await fetch(tile.dataset.url);

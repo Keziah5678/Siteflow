@@ -54,6 +54,7 @@
       <div class="title-options">{% for t in c.titles %}<button type="button" class="title-option" data-pick="{{ t }}">{{ t }}</button>{% endfor %}</div>
       {% endif %}
     </details>
+    {% include "_text_edit.html" %}
   </li>
   {% endfor %}
 </ul>

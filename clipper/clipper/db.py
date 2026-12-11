@@ -28,6 +28,9 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 CLIP_COLUMNS = {
     "auto_pub": "INTEGER NOT NULL DEFAULT 0",  # 1 = choisi par la publication automatique (envois espacés)
     "featured": "INTEGER NOT NULL DEFAULT 0",  # 1 = montré en exemple sur la page de vente
+    "sub_pos": "TEXT",          # sous-titres : haut / milieu / bas (défaut) / aucun (cut.TEXT_POSITIONS)
+    "title_pos": "TEXT",        # titre incrusté : haut / milieu / bas / aucun (défaut)
+    "overlay_title": "TEXT",    # texte du titre incrusté
     "views": "INTEGER",         # vues YouTube (page Résultats), relevées par results.refresh
     "likes": "INTEGER",
     "comments": "INTEGER",
