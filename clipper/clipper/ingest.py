@@ -201,8 +201,15 @@ def add_url(cfg: Config, db: DB, url: str, user=None, fmt: str = "horizontal") -
         if customer:
             accounts.check_room(cfg, db, user, v["duration"] or 0)
         vid = prefix + re.sub(r"[^\w-]", "_", str(v["id"]))[:40]
-        if db.add_video(vid, v["url"], url, v["title"], v["duration"],
-                        user_id=user["id"] if user is not None else None, fmt=fmt):
+        uid = user["id"] if user is not None else None
+        ok = db.add_video(vid, v["url"], url, v["title"], v["duration"], user_id=uid, fmt=fmt)
+        # Lien d'une seule vidéo déjà importée : on la refait (autre format, nouveau cadrage…)
+        # sous un nouvel identifiant. Les playlists et les chaînes, elles, ignorent les doublons.
+        n = 2
+        while not ok and len(videos) == 1 and n <= 30:
+            ok = db.add_video(f"{vid}-{n}", v["url"], url, v["title"], v["duration"], user_id=uid, fmt=fmt)
+            n += 1
+        if ok:
             added += 1
             log.info("Ajoutée : %s — %s", v["id"], v["title"] or "?")
         else:

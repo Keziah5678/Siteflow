@@ -32,3 +32,15 @@ def test_rendu_vertical_flou_en_1080x1920(tmp_path):
     dims = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height",
                            "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
     assert dims == "1080,1920"
+
+
+def test_recoller_le_meme_lien_refait_la_video(cfg, db, monkeypatch):
+    from clipper import ingest
+    monkeypatch.setattr(ingest, "expand", lambda c, url: ("video", [
+        {"id": "abc123", "url": url, "title": "Ma partie", "duration": 900}]))
+    url = "https://www.youtube.com/watch?v=abc123"
+    assert ingest.add_url(cfg, db, url, None, "vertical") == (1, 0, 0)
+    assert ingest.add_url(cfg, db, url, None, "paysage") == (1, 0, 0)
+    ids = sorted(v["id"] for v in db.videos())
+    assert ids == ["abc123", "abc123-2"]
+    assert db.video("abc123-2")["format"] == "paysage"
