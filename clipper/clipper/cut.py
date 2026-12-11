@@ -153,14 +153,19 @@ def _clean(text: str) -> str:
     return text.replace("\\", "").replace("{", "(").replace("}", ")").upper()
 
 
-def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE) -> Path:
+CAPTIONED_FORMATS = ("vertical", "paysage")  # formats aux sous-titres incrustés
+
+
+def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE, landscape: bool = False) -> Path:
     _, primary, outline, back, border, thick, shadow, active = CAPTION_STYLES[caption_style(style)]
-    head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n"
+    # Vertical : 1080 × 1920, texte au tiers bas. Paysage : 1920 × 1080, texte en bas.
+    w, h, size, margin_h, margin_v = (1920, 1080, 72, 160, 70) if landscape else (1080, 1920, 86, 80, 560)
+    head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\n\n"
             "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
             "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, "
             "Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-            f"Style: Clip,Inter Display Black,86,{primary},{primary},{outline},{back},1,0,0,0,"
-            f"100,100,0,0,{border},{thick},{shadow},2,80,80,560,1\n\n"
+            f"Style: Clip,Inter Display Black,{size},{primary},{primary},{outline},{back},1,0,0,0,"
+            f"100,100,0,0,{border},{thick},{shadow},2,{margin_h},{margin_h},{margin_v},1\n\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     lines = []
     for g in groups:
@@ -188,8 +193,11 @@ def _filter_path(path: Path) -> str:
 
 def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None) -> str:
     if fmt != "vertical":
-        return ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
-                "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p")
+        vf = ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
+              "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
+        if ass:
+            vf += f",subtitles=filename='{_filter_path(ass)}':fontsdir='{_filter_path(FONTS_DIR)}'"
+        return vf + ",format=yuv420p"
     vf = (f"crop=w='min(iw,trunc(ih*9/32)*2)':h=ih:x='min(max(0,{cx:.4f}*iw-ow/2),iw-ow)':y=0,"
           "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,"
           "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
@@ -206,10 +214,10 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
     measured = measure_loudness(src, start, duration, target)
     fmt = cfg.get("format") or "horizontal"
     ass = None
-    if fmt == "vertical" and cfg.get("captions") and words:
+    if fmt in CAPTIONED_FORMATS and cfg.get("captions") and words:
         style = caption_style(style or cfg.get("caption_style"))
         ass = write_ass(caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None),
-                        out.with_suffix(".ass"), style)
+                        out.with_suffix(".ass"), style, landscape=fmt != "vertical")
     vf = video_filter(fmt, face_center(src, start, end) if fmt == "vertical" else 0.5, ass)
     tmp = out.with_suffix(".tmp.mp4")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -240,7 +248,7 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
         return Path(clip["clip_path"])
     log.info("[%s] Découpe du clip %d (%.0f s)…", clip["video_id"], clip_id, clip["end"] - clip["start"])
     words = None
-    if cfg.get("format") == "vertical" and cfg.get("captions"):
+    if cfg.get("format") in CAPTIONED_FORMATS and cfg.get("captions"):
         from .transcript import load_words
         try:
             words = load_words(db, clip["video_id"])

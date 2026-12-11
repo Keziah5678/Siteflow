@@ -148,6 +148,9 @@ def merge_candidates(cands: list[dict], max_overlap: float, max_clips: int) -> l
 
 FORMAT_DESC = {
     "horizontal": "des extraits horizontaux publiés comme des vidéos YouTube autonomes",
+    "paysage": ("des clips courts en 16:9 (plein écran) pour YouTube, TikTok, Instagram et Facebook : "
+                "il faut une accroche dans les 3 premières secondes (phrase choc, question, "
+                "promesse), du rythme, et une chute nette"),
     "vertical": ("des clips verticaux courts pour TikTok, Instagram Reels et YouTube Shorts : "
                  "il faut une accroche dans les 3 premières secondes (phrase choc, question, "
                  "promesse), du rythme, et une chute nette"),

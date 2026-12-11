@@ -94,10 +94,10 @@ def test_les_clients_ne_voient_que_leurs_videos(site, db, monkeypatch):
         {"id": "dQw4w9WgXcQ", "url": url, "title": "Ma vidéo", "duration": 1200}]))
     assert a.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1", "rights": True, "format": "vertical"}).status_code == 200
     # La même vidéo peut être clippée par un autre client : identifiants distincts.
-    assert b.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1", "rights": True}).status_code == 200
+    assert b.post("/api/add", json={"url": "https://www.tiktok.com/@moi/video/1", "rights": True, "format": "horizontal"}).status_code == 200
     va = [v for v in db.videos() if v["user_id"] == ua["id"]][0]
     vb = [v for v in db.videos() if v["user_id"] == ub["id"]][0]
-    assert va["id"] != vb["id"] and va["format"] == "vertical" and vb["format"] == "vertical"  # client : toujours vertical
+    assert va["id"] != vb["id"] and va["format"] == "vertical" and vb["format"] == "paysage"  # client : 16:9 court par défaut, jamais le 16:9 long
     assert a.get(f"/video/{vb['id']}").status_code == 404
     assert a.post(f"/api/video/{vb['id']}/retry").status_code == 404
     assert list(a.get("/api/state").json()["videos"]) == [va["id"]]

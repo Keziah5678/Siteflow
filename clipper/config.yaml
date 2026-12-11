@@ -85,13 +85,18 @@ pricing:
 
 # Formats de clips proposés au client. Chaque format remplace les réglages ci-dessus pour la vidéo.
 formats:
+  paysage:                # 16:9 plein cadre, clips courts : YouTube, TikTok, Instagram, Facebook
+    label: "16:9 · Paysage, plein écran"
+    clips: {min_duration_s: 30, max_duration_s: 90, crf: 21}
+    ingest: {min_duration_s: 60}
+    captions: true
   vertical:               # TikTok, Reels, Shorts : 9:16, cadré sur le visage, sous-titres incrustés
-    label: "Vertical · TikTok, Reels, Shorts"
+    label: "9:16 · Vertical TikTok, Reels, Shorts"
     clips: {min_duration_s: 30, max_duration_s: 90, crf: 21}
     ingest: {min_duration_s: 60}
     captions: true
   horizontal:             # YouTube : 16:9, 2 à 5 min
-    label: "Horizontal · YouTube"
+    label: "16:9 long · YouTube (2 à 5 min)"
     clips: {min_duration_s: 120, max_duration_s: 300}
     captions: false
 

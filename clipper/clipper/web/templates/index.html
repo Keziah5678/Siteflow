@@ -3,9 +3,26 @@
 <div class="hero">
   {% if not user.is_admin %}
   {% if welcome %}<p class="welcome-note" role="status">🎉 Bienvenue ! Votre abonnement est actif.</p>{% endif %}
+  {% if usage.active and links_ok %}
+  <h1>Collez votre vidéo,<br><span class="grad-text">récupérez vos clips.</span></h1>
+  <p class="hero-sub">L'IA trouve les meilleurs moments, ajoute les sous-titres et vous rend des clips prêts à publier, en 16:9 ou en vertical.</p>
+  {% else %}
   <h1>Importez une vidéo,<br><span class="grad-text">récupérez vos clips.</span></h1>
   <p class="hero-sub">Choisissez une vidéo : l'IA trouve les meilleurs moments, ajoute les sous-titres et vous rend des clips prêts à publier sur TikTok, YouTube et Instagram.</p>
-  {% if usage.active %}
+  {% endif %}
+  {% if usage.active and links_ok %}
+  <div class="upload-hero paste-hero">
+    <h2 class="paste-title">Collez le lien de votre vidéo</h2>
+    {% include "_link_form.html" %}
+    <p class="or-line"><span>ou</span></p>
+    <label class="btn big upload-big" for="upload-file">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
+      Importer un fichier vidéo
+    </label>
+    <input id="upload-file" type="file" accept="video/*" class="sr-only">
+    <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédit{{ "s" if usage.credits_left > 1 }}</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
+  </div>
+  {% elif usage.active %}
   <div class="upload-hero">
     <label class="btn gold big upload-big" for="upload-file">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M11 16V7.8l-3.6 3.6L6 10l6-6 6 6-1.4 1.4L13 7.8V16h-2Zm-6 4v-5h2v3h10v-3h2v5H5Z"/></svg>
@@ -13,6 +30,7 @@
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only">
     <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
+    {% include "_format_choice.html" %}
     <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédit{{ "s" if usage.credits_left > 1 }}</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
     <a class="link-option-btn" href="/lien">🔗 Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
   </div>
@@ -34,12 +52,7 @@
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only">
   </div>
-  <fieldset class="format-choice">
-    <legend class="sr-only">Format des clips</legend>
-    {% for key, f in FORMATS.items() %}
-    <label class="format-opt"><input type="radio" name="format" value="{{ key }}" {{ 'checked' if key == 'vertical' }}><span>{{ f.label }}</span></label>
-    {% endfor %}
-  </fieldset>
+  {% include "_format_choice.html" %}
   <a class="link-option-btn" href="/lien">🔗 Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
   {% else %}
   <div class="upload-hero">

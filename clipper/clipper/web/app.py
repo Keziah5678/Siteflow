@@ -769,11 +769,12 @@ def create_app(cfg: Config) -> FastAPI:
     def run_pipeline(c: Config, d: DB) -> None:
         pipeline.run(c, d)
 
+    CLIENT_FORMATS = ("paysage", "vertical")  # clips courts ; le 16:9 long (2 à 5 min) reste réservé à l'admin
+
     def pick_format(value, user=None) -> str:
-        """Les clients reçoivent toujours des clips verticaux (TikTok, Reels, Shorts) : rien à choisir."""
-        if user is not None and not user["is_admin"]:
-            return "vertical"
-        return value if value in (cfg.get("formats") or {}) else "vertical"
+        """Format des clips : 16:9 paysage par défaut, 9:16 vertical au choix."""
+        allowed = CLIENT_FORMATS if user is not None and not user["is_admin"] else tuple(cfg.get("formats") or {})
+        return value if value in allowed else "paysage"
 
     def need_active(user) -> None:
         if not accounts.is_active(user):
@@ -1489,7 +1490,7 @@ def create_app(cfg: Config) -> FastAPI:
     # --- Envoi direct d'un fichier vidéo (sans passer par YouTube) ----------------
     @app.put("/api/upload")
     async def api_upload(request: Request, name: str = "video.mp4", attach: str | None = None,
-                         format: str = "vertical"):
+                         format: str = "paysage"):
         user = request.state.user
         need_active(user)
         if attach:

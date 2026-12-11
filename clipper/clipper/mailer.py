@@ -95,7 +95,7 @@ def welcome(cfg: Config, user, plan_name: str = "") -> bool:
     body = layout("Bienvenue sur Clipper 🎬", [
         f"Merci pour votre abonnement{offer} : il est actif.",
         "Importez une vidéo depuis votre téléphone ou votre ordinateur : l'IA repère les meilleurs moments, "
-        "les découpe au format vertical avec sous-titres, et vous n'avez plus qu'à publier.",
+        "les découpe en 16:9 ou en vertical avec sous-titres, et vous n'avez plus qu'à publier.",
     ], ("Importer ma première vidéo", url))
     text = (f"Bienvenue sur Clipper !\n\nVotre abonnement est actif. Importez une vidéo : l'IA repère les meilleurs "
             f"moments et prépare vos clips.\n\n{url}")

@@ -1130,3 +1130,16 @@ body.cine .card { background: rgba(20,12,34,.72); -webkit-backdrop-filter: blur(
   html.cine-on .cine-stage-bg { inset: calc(70px + env(safe-area-inset-top)) auto auto clamp(20px, 5vw, 56px); width: 38vw; height: 30vh; }
 }
 @media (prefers-reduced-motion: reduce) { .cine-chain { transition: none; } }
+
+/* --- Accueil client : « Collez le lien de votre vidéo » en premier (11/12/2026) --- */
+.paste-hero { text-align: left; }
+.paste-hero .paste-title { margin: 0 0 14px; font-size: 22px; color: #fff; text-align: center; }
+.paste-hero .link-form .field-label, .paste-hero .format-choice legend { color: rgba(255,255,255,.75); }
+.paste-hero .link-form .check.rights { color: rgba(255,255,255,.9); text-align: left; }
+.paste-hero .link-form .check.rights span { flex: 1; }
+.paste-hero .link-platform { color: rgba(255,255,255,.8); }
+.format-choice legend.field-label { width: 100%; margin-bottom: 4px; text-align: left; }
+.or-line { display: flex; align-items: center; gap: 12px; margin: 18px 0 12px; color: rgba(255,255,255,.6); font-size: 14px; }
+.or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.2); }
+.paste-hero .upload-big { width: 100%; justify-content: center; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+.paste-hero .credit-cost { text-align: center; }

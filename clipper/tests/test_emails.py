@@ -125,3 +125,13 @@ def test_mentions_legales(site):  # noqa: F811
     page = c.get("/mentions-legales").text
     assert "Jean Dupont" in page and "123 456 789 00012" in page and "Directeur de la publication : Jean Dupont" in page
     assert "✓ Informations complètes" in c.get("/settings").text
+
+
+def test_clips_16_9_avec_sous_titres(tmp_path):
+    from clipper import cut
+    ass = cut.write_ass([(0.0, 1.0, "bonjour à tous")], tmp_path / "s.ass", landscape=True)
+    text = ass.read_text()
+    assert "PlayResX: 1920" in text and "PlayResY: 1080" in text and "BONJOUR À TOUS" in text
+    vf = cut.video_filter("paysage", ass=ass)
+    assert vf.startswith("scale=1920:1080") and "subtitles=" in vf
+    assert "subtitles=" not in cut.video_filter("horizontal")

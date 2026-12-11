@@ -62,7 +62,7 @@ const Clipper = (() => {
   function initIndex() {
     showAlert();
     const form = document.getElementById("add-form");
-    const chosenFormat = () => (document.querySelector("input[name=format]:checked") || {}).value || "vertical";
+    const chosenFormat = () => (document.querySelector("input[name=format]:checked") || {}).value || "paysage";
     if (form) form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = document.getElementById("add-url");
