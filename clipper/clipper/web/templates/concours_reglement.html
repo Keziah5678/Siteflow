@@ -7,7 +7,7 @@
 {% block content %}
 <article class="card section-card legal">
   <h2>1. Organisateur</h2>
-  <p>Le concours est organisé par {{ legal.editor or 'Clipper' }}{% if legal.contact %} (contact : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>){% endif %}, éditeur de Clipper. Il récompense chaque semaine les clips créés avec Clipper qui ont gagné le plus de vues sur YouTube. C'est un concours fondé sur les performances des clips : il n'y a pas de tirage au sort.</p>
+  <p>Le concours est organisé par {% if legal.editor %}{{ legal.editor }}, éditeur de Clipper{% else %}l'éditeur de Clipper{% endif %}{% if legal.contact %} (contact : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>){% endif %}. Il récompense chaque semaine les clips créés avec Clipper qui ont gagné le plus de vues sur YouTube. C'est un concours fondé sur les performances des clips : il n'y a pas de tirage au sort.</p>
   <h2>2. Qui peut participer</h2>
   <p>Toute personne majeure titulaire d'un abonnement Clipper en cours, au moment de l'inscription et à la clôture de la semaine. L'éditeur de Clipper et son équipe ne peuvent pas gagner. Un seul compte par personne : un participant ne peut gagner qu'un lot par semaine (son meilleur clip compte).</p>
   <h2>3. Comment participer</h2>

@@ -28,9 +28,9 @@
     {% set crea = PLANS.get('clipper') %}
     {% if crea %}
     <p>Exemple : <strong>20 créateurs</strong> abonnés à l'offre {{ crea.name }} ({{ crea.monthly }} €/mois) grâce à vous =
-      <strong>{{ "%.0f"|format(20 * crea.monthly * pct / 100) }} € par mois</strong> pour vous, soit {{ "%.0f"|format(20 * crea.monthly * pct / 100 * months) }} € sur {{ months }} mois.</p>
+      <strong>{{ (20 * crea.monthly * pct / 100)|round|int|num }} € par mois</strong> pour vous, soit {{ (20 * crea.monthly * pct / 100 * months)|round|int|num }} € sur {{ months }} mois.</p>
     {% endif %}
-    <p class="hint">Le tarif fondateur est déduit : la commission porte sur le prix de l'abonnement de votre filleul.</p>
+    <p class="hint">La commission porte sur le prix que votre filleul paie réellement (remise du tarif fondateur déduite).</p>
   </div>
 </section>
 

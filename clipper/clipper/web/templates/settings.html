@@ -65,12 +65,12 @@
 <section class="card section-card" aria-labelledby="t-clients">
   <h2 id="t-clients">Clients</h2>
   {% if clients %}
-  <p class="hint">{{ clients|selectattr('active')|list|length }} abonné(s) actif(s) sur {{ clients|length }} compte(s).</p>
+  <p class="hint">{% set na = clients|selectattr('active')|list|length %}{{ na }} abonné{{ 's' if na > 1 }} actif{{ 's' if na > 1 }} sur {{ clients|length }} compte{{ 's' if clients|length > 1 }}.</p>
   <div class="table-wrap"><table class="data">
     <thead><tr><th scope="col">E-mail</th><th scope="col">Offre</th><th scope="col">Statut</th><th scope="col">Ce mois-ci</th><th scope="col">Inscrit le</th></tr></thead>
     <tbody>{% for c in clients %}
       <tr><td>{{ c.email }}</td><td>{{ c.plan }} {{ c.billing }}</td><td>{{ '✓ Actif' if c.active else 'Sans abonnement' }}</td>
-        <td>{{ "%.1f"|format(c.used_h) }} h · {{ c.credits|credits }} crédits</td><td>{{ c.created }}</td></tr>
+        <td>{{ "%.1f"|format(c.used_h)|replace(".", ",") }} h · {{ c.credits|credits }} crédit{{ "s" if c.credits > 1 }}</td><td>{{ c.created }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
   {% else %}<p class="hint">Aucun client pour l'instant. Partagez l'adresse du site : chacun crée son compte et choisit son offre.</p>{% endif %}
@@ -230,7 +230,7 @@
 
 <section class="card section-card">
   <h2>Espace disque</h2>
-  <p class="hint">Clipper utilise {{ "%.1f"|format(disk_used_gb) }} Go · {{ "%.1f"|format(disk_free_gb) }} Go libres. Les vidéos sources sont supprimées une fois tous leurs clips décidés, et les clips une fois envoyés sur YouTube.</p>
+  <p class="hint">Clipper utilise {{ "%.1f"|format(disk_used_gb)|replace(".", ",") }} Go · {{ "%.1f"|format(disk_free_gb)|replace(".", ",") }} Go libres. Les vidéos sources sont supprimées une fois tous leurs clips décidés, et les clips une fois envoyés sur YouTube.</p>
 </section>
 {% endblock %}
 

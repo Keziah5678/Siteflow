@@ -170,7 +170,7 @@ const Clipper = (() => {
         try { await navigator.share({ title: "Clipper", text, url }); return; }
         catch (e) { if (e.name === "AbortError") return; }
       }
-      try { await navigator.clipboard.writeText(`${text} ${url}`.trim()); toast("Lien copié : collez-le à vos amis"); }
+      try { await navigator.clipboard.writeText(`${text} ${url}`.trim()); toast("Lien copié : envoyez-le à vos amis"); }
       catch (_) { toast("Copiez le lien affiché", true); }
     }));
 

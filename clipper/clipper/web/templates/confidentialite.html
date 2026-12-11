@@ -7,7 +7,7 @@
 {% block content %}
 <article class="card section-card legal">
   <h2>Qui est responsable</h2>
-  <p>Clipper, édité par {{ legal.editor or 'Clipper' }}{% if legal.contact %}. Pour toute question : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>{% endif %}.</p>
+  <p>{% if legal.editor %}{{ legal.editor }}, éditeur de Clipper{% else %}L'éditeur de Clipper{% endif %}{% if legal.contact %}. Pour toute question : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>{% endif %}.</p>
 
   <h2>Les données que nous gardons</h2>
   <ul>

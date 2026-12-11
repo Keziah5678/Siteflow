@@ -52,7 +52,7 @@
     <li><a href="/messages?{{ ('u=' ~ t.user_id) if t.user_id else ('g=' ~ t.guest) }}">
       <span class="thread-head"><strong>{{ t.email or 'Visiteur sans compte' }}</strong>{% if t.pending %}<span class="pill pill-error">À traiter</span>{% endif %}</span>
       <span class="thread-last">{{ t.last[:140] }}</span>
-      <span class="thread-meta">{{ t.n }} message(s) · {{ t.last_at[:16]|replace('T', ' ') }}</span>
+      <span class="thread-meta">{{ t.n }} message{{ 's' if t.n > 1 }} · {{ t.last_at[8:10] }}/{{ t.last_at[5:7] }}/{{ t.last_at[:4] }} {{ t.last_at[11:16] }}</span>
     </a></li>
     {% endfor %}
   </ul>

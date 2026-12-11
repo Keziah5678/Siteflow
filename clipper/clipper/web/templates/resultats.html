@@ -26,7 +26,7 @@
     <li class="kpi light"><span class="kpi-label">Coûts du mois</span><strong class="kpi-value">{{ "%.0f"|format(b.total_costs) }} €</strong></li>
     <li class="kpi light"><span class="kpi-label">Marge du mois</span><strong class="kpi-value">{{ "%.0f"|format(b.margin) }} €{% if b.margin_pct is not none %} <small>({{ "%.0f"|format(b.margin_pct) }} %)</small>{% endif %}</strong></li>
   </ul>
-  <p class="hint">Sur un an : <strong>{{ "%.0f"|format(b.arr_ttc) }} € TTC</strong>{% if b.settings.vat_pct %} ({{ "%.0f"|format(b.mrr_ht) }} € HT par mois){% endif %}. Nouveaux comptes ce mois-ci : {{ b.new_month }}.{% if b.cancelling %} Résiliations prévues en fin de période : {{ b.cancelling }}.{% endif %}
+  <p class="hint">Sur un an : <strong>{{ b.arr_ttc|round|int|num }} € TTC</strong>{% if b.settings.vat_pct %} ({{ b.mrr_ht|round|int|num }} € HT par mois){% endif %}. Nouveaux comptes ce mois-ci : {{ b.new_month }}.{% if b.cancelling %} Résiliations prévues en fin de période : {{ b.cancelling }}.{% endif %}
   Rentable dès <strong>{{ b.break_even }} abonné{{ 's' if b.break_even > 1 }}</strong> pour couvrir les frais fixes.</p>
 
   <h3 class="chart-title">Détail des coûts du mois</h3>
@@ -58,7 +58,7 @@
     {% endfor %}</tbody>
   </table></div>
   {% else %}<p class="hint">Aucun client pour l'instant.</p>{% endif %}
-  <p class="hint small">Coûts IA en dollars convertis à {{ b.settings.usd_eur }} €. Frais fixes et TVA : <a href="/settings#t-biz">Réglages</a>.</p>
+  <p class="hint small">Coûts IA en dollars convertis à {{ b.settings.usd_eur|string|replace(".", ",") }} €. Frais fixes et TVA : <a href="/settings#t-biz">Réglages</a>.</p>
 </section>
 
 <section class="card section-card" aria-labelledby="t-growth" id="croissance">

@@ -19,7 +19,7 @@
       {% if user.cancel_at_end %}Se termine le {{ period_end }}.{% else %}Prochain renouvellement le {{ period_end }}.{% endif %}</p>
     <div class="usage">
       <div class="usage-bar" role="progressbar" aria-label="Crédits utilisés ce mois-ci" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ usage.credits_pct }}"><div style="width: {{ usage.credits_pct }}%"></div></div>
-      <span><strong>{{ usage.credits_used|credits }} crédits</strong> utilisés sur {{ usage.credits_limit|credits }} · il en reste {{ usage.credits_left|credits }}</span>
+      <span><strong>{{ usage.credits_used|credits }} crédit{{ "s" if usage.credits_used > 1 }}</strong> utilisé{{ "s" if usage.credits_used > 1 }} sur {{ usage.credits_limit|credits }} · il en reste {{ usage.credits_left|credits }}</span>
     </div>
     <div class="usage">
       <div class="usage-bar" role="progressbar" aria-label="Heures de vidéo utilisées ce mois-ci" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ usage.pct }}"><div style="width: {{ usage.pct }}%"></div></div>

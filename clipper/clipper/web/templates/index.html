@@ -13,7 +13,7 @@
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only">
     <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
-    <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédits</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
+    <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédit{{ "s" if usage.credits_left > 1 }}</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
     <a class="link-option-btn" href="/lien">🔗 Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
   </div>
   {% else %}
@@ -56,7 +56,7 @@
     <li><strong>{{ uploads_left }}</strong> publication(s) possible(s) aujourd'hui</li>
     <li><strong>{{ "%.2f"|format(total_cost) }} $</strong> dépensés</li>
     {% elif usage.active %}
-    <li><strong>{{ usage.credits_left|credits }}</strong> crédits restants sur {{ usage.credits_limit|credits }}</li>
+    <li><strong>{{ usage.credits_left|credits }}</strong> crédit{{ "s" if usage.credits_left > 1 }} restant{{ "s" if usage.credits_left > 1 }} sur {{ usage.credits_limit|credits }}</li>
     <li><strong>{{ "%.1f"|format(usage.used_h)|replace('.', ',') }} h</strong> sur {{ usage.limit_h|int }} h utilisées ce mois-ci</li>
     {% endif %}
   </ul>
