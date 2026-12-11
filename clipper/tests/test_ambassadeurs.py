@@ -90,6 +90,7 @@ def test_robot_accepte_apres_preuve(site, cfg, db, profile, alerts):
 
 
 def test_robot_refuse_et_previent_admin(site, cfg, db, profile, alerts):
+    cfg.data["growth"]["ambassador_min_followers"] = 1000  # seuil réglé par l'admin (0 par défaut)
     c, user = candidate(site, db)
     code = c.post("/api/ambassador/apply", json={"platform": "youtube", "profile": "youtube.com/@petite"}).json()["code"]
     profile.update(bio=code, followers=150)

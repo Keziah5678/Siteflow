@@ -139,7 +139,7 @@ growth:
   ambassador_months: 0     # commission sur chaque paiement du filleul pendant N mois (0 = tant qu'il reste abonné)
   # Robot des ambassadeurs (ambassador.py) : preuve du compte par un code en bio, décision automatique.
   ambassador_auto: true          # false = chaque candidature vérifiée attend la décision de l'admin
-  ambassador_min_followers: 1000 # abonnés TikTok / YouTube minimum, sinon refus (admin prévenu)
+  ambassador_min_followers: 0    # abonnés TikTok / YouTube minimum, sinon refus (0 = aucun minimum, choix du 11/12/2026)
   ambassador_min_videos: 5       # vidéos publiées minimum
   payout_min_eur: 0              # retrait minimum (0 = aucun : il retire ce qu'il veut, quand il veut)
   payout_hold_days: 0            # délai avant qu'une commission soit retirable (0 = tout de suite)

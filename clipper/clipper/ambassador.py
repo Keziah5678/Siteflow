@@ -65,18 +65,28 @@ class ProfileUnavailable(Exception):
 
 # --- Réglages ----------------------------------------------------------------------------
 
+def conditions_text(min_followers: int, min_videos: int) -> str:
+    """Conditions affichées aux candidats (« sans nombre d'abonnés requis » quand le seuil vaut 0)."""
+    fol = (f"au moins {min_followers:,} abonnés".replace(",", " ") if min_followers
+           else "sans nombre d'abonnés requis")
+    vid = f"au moins {min_videos} vidéo{'s' if min_videos > 1 else ''} publiée{'s' if min_videos > 1 else ''}" if min_videos else ""
+    return f"{fol}, {vid}" if vid else fol
+
+
 def rules(cfg: Config) -> dict:
     g = lambda k, d: cfg.get(f"growth.{k}", d)  # noqa: E731
-    return {
+    r = {
         "auto": bool(g("ambassador_auto", True)),
         "pct": float(g("ambassador_pct", 25) or 0),
         "months": int(g("ambassador_months", 0) or 0),  # 0 = tant que le filleul reste abonné
-        "min_followers": int(g("ambassador_min_followers", 1000) or 0),
+        "min_followers": int(g("ambassador_min_followers", 0) or 0),  # 0 = aucun minimum
         "min_videos": int(g("ambassador_min_videos", 5) or 0),
         "payout_min": float(g("payout_min_eur", 0) or 0),  # 0 = pas de minimum
         "hold_days": int(g("payout_hold_days", 0) or 0),  # 0 = retirable tout de suite
         "change_hold_hours": int(g("payout_change_hold_hours", 72) or 0),
     }
+    r["conditions"] = conditions_text(r["min_followers"], r["min_videos"])
+    return r
 
 
 def duration_text(cfg: Config) -> str:

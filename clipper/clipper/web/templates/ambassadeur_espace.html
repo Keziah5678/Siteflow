@@ -32,7 +32,7 @@
       <li><span>Collez-le dans {% if app.platform == 'tiktok' %}la <strong>bio de votre profil TikTok</strong> (Modifier le profil → Bio){% else %}la <strong>description de votre chaîne YouTube</strong> (YouTube Studio → Personnalisation → Informations de base){% endif %}, puis enregistrez.</span></li>
       <li><span>Revenez ici et touchez « Vérifier mon compte ». Vous pourrez retirer le code ensuite.</span></li>
     </ol>
-    <p class="hint">Compte : <a href="{{ profile_url }}" target="_blank" rel="noopener">{{ platforms[app.platform] }} {{ app.handle }}</a> · conditions : au moins {{ "{:,}".format(rules.min_followers).replace(",", " ") }} abonnés et {{ rules.min_videos }} vidéos publiées.</p>
+    <p class="hint">Compte : <a href="{{ profile_url }}" target="_blank" rel="noopener">{{ platforms[app.platform] }} {{ app.handle }}</a> · conditions : {{ rules.conditions }}.</p>
     <button class="btn gold big" type="button" id="amb-check">Vérifier mon compte</button>
     <p class="hint" id="amb-check-msg" role="status" aria-live="polite"></p>
   </section>

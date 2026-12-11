@@ -2,8 +2,8 @@
 
 Vidéo pour TikTok / Reels / Shorts, au tutoiement, pour un public jeune qui veut lancer un business :
 accroche, problème, logo, les 3 étapes (importer, l'IA choisit, clips prêts + publier), atouts, puis le
-programme ambassadeurs (preuve du compte, lien, 25 % de chaque paiement, retrait sans minimum ni délai,
-commission annulée si remboursement), le parrainage pour les moins de 1 000 abonnés et l'appel à l'action.
+programme ambassadeurs (preuve du compte sans nombre d'abonnés requis, lien, 25 % de chaque paiement, retrait sans minimum ni délai,
+commission annulée si remboursement), le parrainage pour les abonnés et l'appel à l'action.
 Aucun prix ni montant de gains (pas de promesse de revenus).
 Style « typographie animée » choisi avec UI UX Pro Max, dans l'identité de l'appli (nuit, or, violet-magenta).
 
