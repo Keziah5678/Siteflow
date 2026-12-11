@@ -1381,3 +1381,67 @@ body:not(.cine) details:not(.advanced):not(.faq-item)[open] > summary::after { t
 .faq summary, .clip-edit summary, .link-option summary { min-height: 44px; }
 .founder-price strong, body.cine .founder-price strong { color: #ffc23d; }
 .login-body a[aria-label="Clipper, accueil"] { display: inline-flex; min-height: 44px; align-items: center; }
+
+/* ==========================================================================
+   PAGE DE VENTE · PASSE « UI UX PRO MAX » (11/12/2026)
+   Produit visible dès l'arrivée (vidéo longue → 3 clips), garanties sous le bouton,
+   rythme resserré sur téléphone, mot vertical qui ne chevauche plus les atouts.
+   ========================================================================== */
+.cine-trust { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 18px 0 0; padding: 0; font-size: 14px; color: var(--c-dim); }
+.cine-trust li { display: inline-flex; align-items: center; gap: 7px; }
+.cine-trust .ico { width: 16px; height: 16px; color: var(--c-gold); }
+.cine-links .ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 6px; }
+.cine-final .cine-fine { margin-top: 16px; }
+
+/* Aperçu « vidéo → clips » */
+.cine-hero-visual { margin-top: 34px; text-shadow: none; }
+.hv-source { display: none; }
+.hv-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid rgba(244,241,236,.18); background: #120a20; }
+.hv-frame .cine-img, .hv-clip .cine-img { position: absolute; inset: 0; }
+.hv-frame img, .hv-clip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hv-tag { position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(11,6,20,.78); color: var(--c-ink);
+  font-size: 12px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.hv-track { position: relative; height: 8px; margin-top: 10px; border-radius: 99px; background: rgba(244,241,236,.14); }
+.hv-track i { position: absolute; top: 0; bottom: 0; left: var(--a); width: var(--w); border-radius: 99px; background: var(--c-gold); }
+.hv-step { display: none; align-items: center; gap: 8px; margin: 16px 0; font-size: 12px; letter-spacing: .28em; text-transform: uppercase; color: var(--c-gold); }
+.hv-step .ico { width: 18px; height: 18px; }
+.hv-clips { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; max-width: 360px; }
+.hv-clips li { display: grid; gap: 6px; justify-items: center; }
+.hv-clip { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; border: 1px solid rgba(244,241,236,.2); background: #120a20; }
+.hv-clip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,6,20,.1) 40%, rgba(11,6,20,.75)); }
+.hv-cap { position: absolute; z-index: 1; left: 6px; right: 6px; bottom: 22%; text-align: center; font-family: var(--display, inherit); font-weight: 900;
+  font-size: 11px; line-height: 1.1; color: #fff; letter-spacing: .01em; }
+body.cine .hv-cap em { font-family: inherit; font-style: normal; font-weight: 900; color: var(--c-gold); }
+.hv-score { position: absolute; z-index: 1; top: 6px; right: 6px; padding: 2px 6px; border-radius: 6px; background: rgba(11,6,20,.75); color: #fff; font-size: 10px; }
+.hv-len { font-size: 12px; color: var(--c-dim); font-variant-numeric: tabular-nums; }
+
+@media (min-width: 1100px) {
+  .cine-hero-inner { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); column-gap: 64px; align-items: start; }
+  .cine-hero-inner > :not(.cine-hero-visual) { grid-column: 1; justify-self: start; }
+  .cine-hero-visual { grid-column: 2; grid-row: 1 / span 12; align-self: center; margin-top: 0; }
+  .cine-hero .cine-title { font-size: clamp(56px, 6.6vw, 108px); }
+  .hv-source, .hv-step { display: block; }
+  .hv-step { display: flex; }
+  .hv-clips { max-width: none; gap: 16px; }
+  .hv-cap { font-size: 14px; }
+  .cine-hero .cine-side { display: none; }
+}
+
+/* Mot vertical : plus discret et hors de la liste des atouts */
+.cine-list { max-width: 860px; z-index: 1; }
+.cine-vword { -webkit-text-stroke-color: rgba(244,241,236,.07); }
+
+/* Téléphone : moins de vide entre les sections */
+@media (max-width: 700px) {
+  .cine-intro { padding-top: 48px; padding-bottom: 40px; }
+  .cine-feats { padding-top: 64px; padding-bottom: 40px; }
+  .cine-show { padding-top: 40px; padding-bottom: 40px; }
+  .cine-price, .cine-faq { padding-top: 56px; }
+  .cine-trust { font-size: 13px; gap: 6px 14px; }
+}
+@media (max-width: 1099px) {
+  /* Sur téléphone et tablette, le héros ne s'efface plus au défilement (sinon grand vide noir). */
+  .cine-hero-inner { opacity: 1 !important; }
+  .cine-hero-visual { margin-top: 28px; }
+  .hv-clips { max-width: 420px; }
+}

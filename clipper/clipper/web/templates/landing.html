@@ -28,8 +28,24 @@
     </h1>
     <p class="cine-sub">Importez une vidéo. L'IA repère les meilleurs moments et vous rend des clips en 16:9 ou en vertical, sous-titrés et titrés, prêts à publier.</p>
     <div class="cine-cta">
-      <a class="cine-btn gold" href="/inscription">Commencer</a>
+      <a class="cine-btn gold" href="/inscription">Créer mes clips</a>
       <a class="cine-btn ghost" href="#tarifs">Voir les tarifs</a>
+    </div>
+    <ul class="cine-trust" aria-label="Garanties">
+      <li>{{ icon('coche') }}Sans engagement</li><li>{{ icon('cadenas') }}Paiement sécurisé Stripe</li><li>{{ icon('coche') }}Vos vidéos restent à vous</li>
+    </ul>
+    {# Aperçu du produit dès l'arrivée : une vidéo longue → trois clips prêts (illustration, pas de chiffres réels). #}
+    <div class="cine-hero-visual" aria-hidden="true">
+      <div class="hv-source">
+        <div class="hv-frame">{{ scene("importer") }}<span class="hv-tag">Votre vidéo · 58:12</span></div>
+        <div class="hv-track"><i style="--a:12%;--w:7%"></i><i style="--a:41%;--w:9%"></i><i style="--a:74%;--w:6%"></i></div>
+      </div>
+      <p class="hv-step">{{ icon('ciseaux') }}L'IA garde le meilleur</p>
+      <ul class="hv-clips">
+        <li><div class="hv-clip">{{ scene("ia") }}<span class="hv-cap">LE <em>SECRET</em></span><span class="hv-score">🔥 94</span></div><span class="hv-len">0:42</span></li>
+        <li><div class="hv-clip">{{ scene("publier") }}<span class="hv-cap">PERSONNE <em>N'EN</em> PARLE</span><span class="hv-score">🔥 88</span></div><span class="hv-len">1:05</span></li>
+        <li><div class="hv-clip">{{ scene("ouverture") }}<span class="hv-cap">ÇA CHANGE <em>TOUT</em></span><span class="hv-score">🔥 81</span></div><span class="hv-len">0:37</span></li>
+      </ul>
     </div>
     <p class="cine-links"><a href="/telecharger">{{ icon('appli') }}Télécharger l'appli</a><a href="/pro">Professionnels : accès Pro →</a></p>
   </div>
@@ -182,7 +198,8 @@
   <div class="cine-final-inner">
     <p class="cine-kicker" data-reveal>À vous</p>
     <h2 id="t-cta" class="cine-title small" data-reveal>Votre prochaine vidéo<br>mérite <em>dix vies.</em></h2>
-    <a class="cine-btn gold" href="/inscription" data-reveal>Créer mon compte</a>
+    <a class="cine-btn gold" href="/inscription" data-reveal>Créer mes clips</a>
+    <p class="cine-fine" data-reveal>Sans engagement · résiliable en deux clics</p>
   </div>
 </section>
 {% endblock %}
