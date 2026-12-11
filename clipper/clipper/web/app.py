@@ -126,6 +126,14 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
+        # Anti-CSRF : une action (POST, PUT, DELETE) venue d'un autre site est refusée, même avec une session.
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            if origin and origin != "null":
+                from urllib.parse import urlsplit
+                host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+                if urlsplit(origin).netloc.lower() != host.lower():
+                    return JSONResponse({"error": "Requête refusée (autre site)"}, status_code=403)
         user = None
         if not auth.password():
             user = local_admin()
@@ -434,6 +442,7 @@ def create_app(cfg: Config) -> FastAPI:
         r = ambassador.rules(cfg)
         return templates.TemplateResponse(request, "ambassadeurs.html", {
             "nav": "", "pct": int(r["pct"]), "months": r["months"], "rules": r,
+            "duration": ambassador.duration_text(cfg),
             "logged": request.state.user is not None})
 
     @app.post("/api/admin/ambassador")
@@ -467,6 +476,7 @@ def create_app(cfg: Config) -> FastAPI:
         amb = bool(user["affiliate_pct"])
         return templates.TemplateResponse(request, "ambassadeur_espace.html", {
             "nav": "compte", "user": user, "app": app_row, "amb": amb, "rules": ambassador.rules(cfg),
+            "duration": ambassador.duration_text(cfg),
             "platforms": ambassador.PLATFORMS,
             "profile_url": ambassador.profile_url(app_row["platform"], app_row["handle"]) if app_row else "",
             "retry_days": ambassador.RETRY_DAYS,
@@ -537,12 +547,22 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, str(exc))
         return {"ok": True}
 
+    @app.post("/api/admin/payout-account/{uid}")
+    async def api_admin_payout_account(request: Request, uid: int):
+        need_admin(request)
+        body = await request.json()
+        try:
+            ambassador.validate_payout_account(cfg, db(), uid, bool(body.get("ok")), str(body.get("reason", "")).strip())
+        except ambassador.AmbassadorError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True}
+
     @app.post("/api/settings/ambassadors")
     async def api_settings_ambassadors(request: Request):
         need_admin(request)
         body = await request.json()
         limits = {"ambassador_pct": (0, 60), "ambassador_min_followers": (0, 10_000_000),
-                  "ambassador_min_videos": (0, 10_000), "payout_min_eur": (0, 1000)}
+                  "ambassador_min_videos": (0, 10_000), "payout_min_eur": (0, 1000), "ambassador_months": (0, 120)}
         for name, (lo, hi) in limits.items():
             if name in body:
                 try:
@@ -1702,7 +1722,8 @@ def create_app(cfg: Config) -> FastAPI:
             "g": {**growth.summary(cfg, d), "default_pct": int(cfg.get("growth.ambassador_pct", 25)),
                   "months": int(cfg.get("growth.ambassador_months", 12)), "rules": ambassador.rules(cfg),
                   "apps": ambassador.pending_reviews(d), "withdrawals": ambassador.admin_withdrawals(cfg, d),
-                  "platforms": ambassador.PLATFORMS} if user["is_admin"] else None,
+                  "platforms": ambassador.PLATFORMS, "duration": ambassador.duration_text(cfg),
+                  "payout_accounts": ambassador.payout_accounts_pending(cfg, d)} if user["is_admin"] else None,
             "nav": "resultats", "user": user, "r": r,
             "reviews": reviews.all_reviews(d) if user["is_admin"] else [],
             "yt": youtube_state(user), "admin_connected": bool(user["is_admin"]) and connected,

@@ -76,6 +76,7 @@
     <li class="card">
       <p><strong>{{ "%.2f"|format(w.amount)|replace('.', ',') }} €</strong> pour {{ w.email }}</p>
       <p class="hint small">Titulaire : <strong>{{ w.holder }}</strong><br>IBAN : <span class="mono">{{ w.iban or 'illisible : demandez-le à nouveau' }}</span></p>
+      {% if w.referees %}<p class="hint small">Filleuls : {% for r in w.referees %}{{ r.email }} ({{ r.n }} paiement{{ 's' if r.n > 1 }}, {{ "%.2f"|format(r.total)|replace('.', ',') }} €){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
       <div class="cta-row">
         {% if w.iban %}<button class="btn small" type="button" data-copy-iban="{{ w.iban }}">Copier l'IBAN</button>{% endif %}
         <button class="btn small gold" type="button" data-withdrawal="{{ w.id }}" data-ok="1" data-amount="{{ '%.2f'|format(w.amount)|replace('.', ',') }} €">Virement fait ✓</button>
@@ -85,6 +86,23 @@
     {% endfor %}
   </ul>
   <p class="hint small">Faites le virement depuis l'appli de votre banque, puis touchez « Virement fait » : l'ambassadeur est prévenu.</p>
+  {% endif %}
+
+  {% if g.payout_accounts %}
+  <h3 class="chart-title" id="comptes-bancaires">Coordonnées bancaires à valider</h3>
+  <ul class="amb-queue">
+    {% for p in g.payout_accounts %}
+    <li class="card">
+      <p><strong>{{ p.email }}</strong>{% if p.changed %} · <strong>changement d'IBAN</strong>{% endif %}</p>
+      <p class="hint small">Titulaire : <strong>{{ p.holder }}</strong><br>IBAN : <span class="mono">{{ p.iban or 'illisible' }}</span>{% if p.account %}<br>Compte vérifié : {{ p.account }}{% endif %}</p>
+      <div class="cta-row">
+        <button class="btn small gold" type="button" data-payout-account="{{ p.id }}" data-ok="1">Valider</button>
+        <button class="btn small" type="button" data-payout-account="{{ p.id }}" data-ok="0">Refuser</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint small">Vérifiez que le titulaire correspond à la personne (nom, compte TikTok/YouTube). Tant que ce n'est pas validé, ses gains restent en attente.</p>
   {% endif %}
 
   <h3 class="chart-title" id="ambassadeurs">Ambassadeurs</h3>
@@ -124,10 +142,12 @@
       <input id="r-fol" name="ambassador_min_followers" type="number" min="0" step="1" value="{{ g.rules.min_followers }}">
       <label class="field-label" for="r-vid">Vidéos publiées minimum</label>
       <input id="r-vid" name="ambassador_min_videos" type="number" min="0" step="1" value="{{ g.rules.min_videos }}">
+      <label class="field-label" for="r-months">Durée des commissions par filleul (mois, 0 = tant qu'il reste abonné)</label>
+      <input id="r-months" name="ambassador_months" type="number" min="0" max="120" step="1" value="{{ g.rules.months }}">
       <label class="field-label" for="r-min">Retrait minimum (€)</label>
       <input id="r-min" name="payout_min_eur" type="number" min="0" step="1" value="{{ g.rules.payout_min|round|int }}">
       <button class="btn primary" type="submit">Enregistrer</button>
-      <p class="hint small">Preuve du compte : le candidat colle un code dans sa bio TikTok ou la description de sa chaîne YouTube. Commissions retirables {{ g.rules.hold_days }} jours après le paiement du filleul, pendant {{ g.months }} mois par filleul.</p>
+      <p class="hint small">Preuve du compte : le candidat colle un code dans sa bio TikTok ou la description de sa chaîne YouTube. Une commission par paiement réel du filleul ({{ g.duration }}), retirable {{ g.rules.hold_days }} jours après ce paiement, annulée s'il est remboursé ou contesté. Coordonnées bancaires et retraits toujours validés par vous.</p>
     </form>
   </details>
 

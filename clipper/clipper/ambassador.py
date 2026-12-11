@@ -12,12 +12,19 @@ Parcours (page `/ambassadeurs/espace`) :
    - sinon → accepté : commission `growth.ambassador_pct` %, lien personnel, notification.
    Si le profil ne peut pas être lu (TikTok bloque, quota YouTube…) ou si `growth.ambassador_auto`
    est faux, la candidature passe en « à vérifier » et l'administrateur décide dans Résultats.
-4. Coordonnées de paiement (titulaire + IBAN, mot de passe exigé) : IBAN vérifié (clé de contrôle),
-   chiffré dans la base (clé tirée de `secret.key`), e-mail d'avertissement à chaque changement,
-   retraits bloqués `payout_change_hold_hours` heures après un changement.
-5. Les commissions s'ajoutent toutes seules chaque mois (`growth.accrue_commissions`). Elles deviennent
-   retirables après `payout_hold_days` jours (délai de remboursement). « Retirer » (dès `payout_min_eur` €)
-   crée une demande ; l'administrateur fait le virement depuis sa banque puis touche « Virement fait »
+4. Coordonnées de paiement (titulaire + IBAN, mot de passe exigé, 5 essais par heure) : IBAN vérifié
+   (clé de contrôle), chiffré dans la base (clé tirée de `secret.key`), puis **validé par l'administrateur**
+   (`users.payout_ok`) ; tant qu'il ne l'est pas, l'argent reste en attente. Un changement d'IBAN remet
+   la validation à zéro, prévient l'ambassadeur par e-mail et bloque les retraits `payout_change_hold_hours` h.
+5. Commissions (`accrue`, à chaque passage du planificateur) : une par **paiement réel** du filleul =
+   facture Stripe payée (`commission_lines.invoice_id` unique, jamais comptée deux fois), montant
+   réellement payé × pourcentage. Un mois offert (facture à 0 €) ne rapporte rien. Seulement les
+   paiements faits après la nomination de l'ambassadeur, pendant `growth.ambassador_months` mois
+   (0 = tant que le filleul reste abonné). Pas de commission sur un filleul qui a déjà valu un mois
+   offert de parrainage. Paiement remboursé ou contesté pendant le délai → commission annulée.
+6. Une commission devient retirable `payout_hold_days` jours après le paiement. « Retirer » (dès
+   `payout_min_eur` €) crée une demande (une seule à la fois, garantie par la base) ; l'administrateur
+   voit l'IBAN et les filleuls concernés, fait le virement depuis sa banque puis touche « Virement fait »
    (ou refuse avec un motif). L'ambassadeur est prévenu dans les deux cas.
 """
 
@@ -28,6 +35,8 @@ import hashlib
 import json
 import re
 import secrets
+import sqlite3
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
@@ -59,13 +68,18 @@ def rules(cfg: Config) -> dict:
     return {
         "auto": bool(g("ambassador_auto", True)),
         "pct": float(g("ambassador_pct", 25) or 0),
-        "months": int(g("ambassador_months", 12) or 12),
+        "months": int(g("ambassador_months", 0) or 0),  # 0 = tant que le filleul reste abonné
         "min_followers": int(g("ambassador_min_followers", 1000) or 0),
         "min_videos": int(g("ambassador_min_videos", 5) or 0),
         "payout_min": float(g("payout_min_eur", 20) or 0),
         "hold_days": int(g("payout_hold_days", 30) or 0),
         "change_hold_hours": int(g("payout_change_hold_hours", 72) or 0),
     }
+
+
+def duration_text(cfg: Config) -> str:
+    months = rules(cfg)["months"]
+    return f"pendant {months} mois" if months else "tant qu'il reste abonné"
 
 
 # --- Profil TikTok / YouTube --------------------------------------------------------------
@@ -134,7 +148,8 @@ def parse_tiktok_page(page: str) -> dict:
             info = detail.get("userInfo") or {}
             user, stats = info.get("user") or {}, info.get("stats") or info.get("statsV2") or {}
             if user:
-                return {"exists": True, "name": user.get("nickname", ""), "bio": user.get("signature", ""),
+                return {"exists": True, "id": str(user.get("id") or user.get("secUid") or ""),
+                        "name": user.get("nickname", ""), "bio": user.get("signature", ""),
                         "followers": int(stats.get("followerCount", 0) or 0),
                         "videos": int(stats.get("videoCount", 0) or 0)}
             if detail.get("statusCode") in (10202, 10221, 10222):  # compte introuvable ou banni
@@ -215,9 +230,13 @@ def can_retry(app) -> bool:
     return datetime.fromisoformat(app["updated_at"]) + timedelta(days=RETRY_DAYS) <= datetime.now(timezone.utc)
 
 
-def _taken(db: DB, platform: str, handle: str, user_id: int) -> bool:
-    return db.conn.execute("SELECT 1 FROM ambassador_apps WHERE platform=? AND lower(handle)=lower(?) AND user_id<>?"
-                           " AND status IN ('acceptee', 'verif')", (platform, handle, user_id)).fetchone() is not None
+def _taken(db: DB, platform: str, handle: str, user_id: int, account_id: str = "") -> bool:
+    """Compte déjà celui d'un autre ambassadeur (même pseudo, ou même identifiant interne : une chaîne
+    YouTube peut être donnée par son @nom ou par son UC…, un compte TikTok peut changer de pseudo)."""
+    return db.conn.execute(
+        "SELECT 1 FROM ambassador_apps WHERE platform=? AND user_id<>? AND status IN ('acceptee', 'verif')"
+        " AND (lower(handle)=lower(?) OR (?<>'' AND account_id=?))",
+        (platform, user_id, handle, account_id, account_id)).fetchone() is not None
 
 
 def _set(db: DB, app_id: int, **fields) -> None:
@@ -250,9 +269,10 @@ def check(cfg: Config, db: DB, user) -> dict:
         where = "votre bio TikTok" if app["platform"] == "tiktok" else "la description de votre chaîne YouTube"
         return {"status": "code", "message": f"Code {app['code']} introuvable dans {where}. Ajoutez-le, enregistrez, "
                                              "puis réessayez dans une minute."}
+    account_id = str(prof.get("id") or "")[:80]
     _set(db, app["id"], followers=prof.get("followers", 0), videos=prof.get("videos", 0),
-         name=(prof.get("name") or "")[:120])
-    if _taken(db, app["platform"], app["handle"], user["id"]):
+         name=(prof.get("name") or "")[:120], account_id=account_id)
+    if _taken(db, app["platform"], app["handle"], user["id"], account_id):
         return refuse(cfg, db, app["id"], "Ce compte est déjà celui d'un autre ambassadeur", by_robot=True)
     if prof.get("followers", 0) < r["min_followers"]:
         return refuse(cfg, db, app["id"], f"Moins de {r['min_followers']:,} abonnés".replace(",", " ")
@@ -280,7 +300,7 @@ def accept(cfg: Config, db: DB, app_id: int) -> dict:
     app = db.conn.execute("SELECT * FROM ambassador_apps WHERE id=?", (app_id,)).fetchone()
     user = db.user(app["user_id"])
     r = rules(cfg)
-    db.update_user(user["id"], affiliate_pct=r["pct"])
+    db.update_user(user["id"], affiliate_pct=r["pct"], affiliate_since=user["affiliate_since"] or now())
     growth.ref_code(db, db.user(user["id"]))
     _set(db, app_id, status="acceptee", reason="")
     notify.notify(cfg, db, user["id"], "🤝 Bienvenue chez les ambassadeurs !",
@@ -289,8 +309,8 @@ def accept(cfg: Config, db: DB, app_id: int) -> dict:
                   f"{user['email']} ({PLATFORMS[app['platform']]} {app['handle']}, {app['followers']} abonnés)",
                   "/resultats#ambassadeurs")
     mailer.send(cfg, user["email"], "Vous êtes ambassadeur Clipper", mailer.layout("Bienvenue chez les ambassadeurs !", [
-        f"Votre compte {PLATFORMS[app['platform']]} est vérifié : vous touchez désormais {r['pct']:g} % de ce que paie "
-        f"chaque créateur abonné grâce à votre lien, pendant {r['months']} mois.",
+        f"Votre compte {PLATFORMS[app['platform']]} est vérifié : vous touchez désormais {r['pct']:g} % de chaque "
+        f"paiement d'un créateur abonné grâce à votre lien, {duration_text(cfg)}.",
         "Votre lien personnel et vos gains sont dans votre espace ambassadeur. Pensez à renseigner vos coordonnées "
         "bancaires pour pouvoir retirer vos gains.",
         "Vous pouvez maintenant retirer le code de vérification de votre bio."],
@@ -370,29 +390,163 @@ def decrypt(cfg: Config, token: str | None) -> str:
         return ""
 
 
+_pw_failures: dict[int, list[float]] = {}  # mauvais mots de passe au formulaire bancaire, par compte
+PW_MAX_FAILURES = 5
+
+
 def set_payout(cfg: Config, db: DB, user, name: str, iban: str, password: str) -> str:
-    """Enregistre titulaire + IBAN (mot de passe exigé). Renvoie l'IBAN masqué."""
-    from . import mailer
+    """Enregistre titulaire + IBAN (mot de passe exigé), à faire valider par l'administrateur."""
+    from . import mailer, notify
 
     if not user["affiliate_pct"]:
         raise AmbassadorError("Réservé aux ambassadeurs")
+    recent = [t for t in _pw_failures.get(user["id"], []) if t > time.time() - 3600]
+    _pw_failures[user["id"]] = recent
+    if len(recent) >= PW_MAX_FAILURES:
+        raise AmbassadorError("Trop d'essais : réessayez dans une heure")
     if not accounts.check_password(password or "", user["pw_hash"]):
+        recent.append(time.time())
         raise AmbassadorError("Mot de passe incorrect")
+    _pw_failures.pop(user["id"], None)
     name = re.sub(r"\s+", " ", (name or "").strip())
     if not 3 <= len(name) <= 80:
         raise AmbassadorError("Indiquez le nom du titulaire du compte, comme sur votre RIB")
     iban = clean_iban(iban)
+    old = decrypt(cfg, user["payout_iban"])
+    if old == iban and name == (user["payout_name"] or ""):
+        return mask_iban(iban)  # rien ne change : la validation déjà donnée reste
     first = not user["payout_iban"]
-    db.update_user(user["id"], payout_name=name, payout_iban=encrypt(cfg, iban),
+    db.update_user(user["id"], payout_name=name, payout_iban=encrypt(cfg, iban), payout_ok=0,
                    payout_set_at=None if first else now())  # date d'un CHANGEMENT (pas la première saisie)
+    notify.notify(cfg, db, None, "🏦 Coordonnées bancaires à valider",
+                  f"{user['email']} : {name}, {mask_iban(iban)}", "/resultats#comptes-bancaires")
     if not first:
         mailer.send(cfg, user["email"], "Vos coordonnées bancaires Clipper ont changé", mailer.layout(
             "Coordonnées bancaires modifiées", [
                 f"Le compte qui reçoit vos commissions d'ambassadeur est maintenant {mask_iban(iban)}.",
-                "Par sécurité, les retraits sont suspendus quelques jours après un changement.",
+                "Par sécurité, il doit être validé par l'équipe et les retraits sont suspendus quelques jours.",
                 "Ce n'est pas vous ? Changez votre mot de passe et écrivez tout de suite à l'assistant Clipper."]),
             f"Vos coordonnées bancaires Clipper ont changé ({mask_iban(iban)}).")
     return mask_iban(iban)
+
+
+def payout_accounts_pending(cfg: Config, db: DB) -> list[dict]:
+    """Coordonnées bancaires en attente de validation (administrateur)."""
+    rows = db.conn.execute("SELECT * FROM users WHERE affiliate_pct > 0 AND payout_iban IS NOT NULL AND payout_ok = 0"
+                           " ORDER BY id").fetchall()
+    out = []
+    for u in rows:
+        app = db.conn.execute("SELECT platform, handle, name FROM ambassador_apps WHERE user_id=? AND status='acceptee'"
+                              " ORDER BY id DESC LIMIT 1", (u["id"],)).fetchone()
+        out.append({"id": u["id"], "email": u["email"], "holder": u["payout_name"],
+                    "iban": decrypt(cfg, u["payout_iban"]), "changed": bool(u["payout_set_at"]),
+                    "account": f"{PLATFORMS[app['platform']]} {app['handle']} ({app['name'] or 'sans nom'})" if app else ""})
+    return out
+
+
+def validate_payout_account(cfg: Config, db: DB, user_id: int, ok: bool, reason: str = "") -> None:
+    from . import notify
+
+    user = db.user(user_id)
+    if user is None or not user["payout_iban"]:
+        raise AmbassadorError("Coordonnées introuvables")
+    if ok:
+        db.update_user(user_id, payout_ok=1)
+        notify.notify(cfg, db, user_id, "🏦 Compte bancaire validé",
+                      "Vous pouvez retirer vos gains disponibles quand vous voulez.", "/ambassadeurs/espace")
+    else:
+        db.update_user(user_id, payout_ok=0, payout_iban=None, payout_name=None)
+        notify.notify(cfg, db, user_id, "Coordonnées bancaires refusées",
+                      (reason or "Vérifiez le titulaire et l'IBAN, puis enregistrez-les à nouveau.")[:180],
+                      "/ambassadeurs/espace")
+
+
+# --- Commissions : une par paiement réel du filleul ---------------------------------------
+
+def _ts(value) -> datetime | None:
+    try:
+        return datetime.fromtimestamp(int(value), timezone.utc) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def accrue(cfg: Config, db: DB, at: datetime | None = None) -> int:
+    """Relit les factures payées des filleuls (Stripe) et ajoute une commission par paiement. Idempotent."""
+    from . import billing
+
+    if not billing.enabled():
+        return 0
+    at = at or datetime.now(timezone.utc)
+    r = rules(cfg)
+    rows = db.conn.execute(
+        "SELECT f.id, f.stripe_customer, f.activated_at, a.id AS amb_id, a.affiliate_pct AS pct,"
+        " a.affiliate_since AS since FROM users f JOIN users a ON a.id = f.referred_by"
+        " WHERE a.affiliate_pct > 0 AND f.stripe_customer IS NOT NULL AND f.id <> a.id").fetchall()
+    added = 0
+    for f in rows:
+        if db.conn.execute("SELECT 1 FROM rewards WHERE kind='parrain' AND other_id=?", (f["id"],)).fetchone():
+            continue  # ce filleul a déjà valu un mois offert à son parrain : pas de double récompense
+        try:
+            invoices = billing.stripe_request("GET", "/invoices", {"customer": f["stripe_customer"], "status": "paid",
+                                                                    "limit": 100}).get("data", [])
+        except Exception as exc:  # noqa: BLE001 — Stripe indisponible : on réessaiera au prochain passage
+            log.warning("Factures du filleul %s : %s", f["id"], exc)
+            continue
+        since = datetime.fromisoformat(f["since"]) if f["since"] else None
+        start = datetime.fromisoformat(f["activated_at"]) if f["activated_at"] else None
+        for inv in invoices:
+            paid_at = _ts((inv.get("status_transitions") or {}).get("paid_at")) or _ts(inv.get("created"))
+            paid = (int(inv.get("amount_paid") or 0) - int(inv.get("post_payment_credit_notes_amount") or 0)) / 100
+            if (not inv.get("id") or paid_at is None or paid <= 0 or (inv.get("currency") or "eur") != "eur"
+                    or inv.get("customer", f["stripe_customer"]) != f["stripe_customer"] or paid_at > at):
+                continue
+            if since and paid_at < since:
+                continue  # payé avant que le parrain devienne ambassadeur
+            if r["months"] and start and paid_at > start + timedelta(days=round(r["months"] * 30.44)):
+                continue
+            amount = round(paid * float(f["pct"]) / 100, 2)
+            with db.tx() as c:
+                cur = c.execute(
+                    "INSERT OR IGNORE INTO commission_lines(ambassador_id, referee_id, invoice_id, paid_eur, pct,"
+                    " amount_eur, paid_at, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (f["amb_id"], f["id"], inv["id"], paid, float(f["pct"]), amount, paid_at.isoformat(), now()))
+                added += cur.rowcount
+    cancel_refunded(cfg, db, at)
+    return added
+
+
+def cancel_refunded(cfg: Config, db: DB, at: datetime | None = None) -> int:
+    """Pendant le délai de sécurité, un paiement remboursé ou contesté annule la commission."""
+    from . import automation, billing
+
+    at = at or datetime.now(timezone.utc)
+    limit = (at - timedelta(days=rules(cfg)["hold_days"])).isoformat()
+    refs = db.conn.execute("SELECT DISTINCT l.referee_id, u.stripe_customer FROM commission_lines l"
+                           " JOIN users u ON u.id = l.referee_id WHERE l.status='ok' AND l.paid_at > ?"
+                           " AND u.stripe_customer IS NOT NULL", (limit,)).fetchall()
+    cancelled = 0
+    for ref in refs:
+        try:
+            charges = billing.stripe_request("GET", "/charges", {"customer": ref["stripe_customer"], "limit": 30})
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Remboursements du filleul %s : %s", ref["referee_id"], exc)
+            continue
+        bad = [_ts(c.get("created")) for c in charges.get("data", [])
+               if (c.get("amount_refunded") or 0) > 0 or c.get("disputed") or c.get("refunded")]
+        bad = [b for b in bad if b]
+        if not bad:
+            continue
+        from_ = (min(bad) - timedelta(days=3)).isoformat()
+        with db.tx() as c:
+            cur = c.execute("UPDATE commission_lines SET status='annulee', reason='Paiement remboursé ou contesté'"
+                            " WHERE referee_id=? AND status='ok' AND paid_at > ? AND paid_at >= ?",
+                            (ref["referee_id"], limit, from_))
+        if cur.rowcount:
+            cancelled += cur.rowcount
+            automation.admin_alert(cfg, db, f"commission-annulee:{ref['referee_id']}", "↩️ Commission annulée",
+                                   "Un paiement de filleul a été remboursé ou contesté : sa commission est retirée.",
+                                   "/resultats#ambassadeurs", every_hours=24)
+    return cancelled
 
 
 # --- Solde et retraits ---------------------------------------------------------------------
@@ -402,15 +556,19 @@ def balance(cfg: Config, db: DB, user_id: int, at: datetime | None = None) -> di
     r = rules(cfg)
     one = lambda q, *a: float(db.conn.execute(q, a).fetchone()[0] or 0)  # noqa: E731
     matured_before = (at - timedelta(days=r["hold_days"])).isoformat()
-    earned = one("SELECT SUM(amount_eur) FROM commissions WHERE ambassador_id=?", user_id)
-    matured = one("SELECT SUM(amount_eur) FROM commissions WHERE ambassador_id=? AND created_at <= ?",
+    earned = one("SELECT SUM(amount_eur) FROM commission_lines WHERE ambassador_id=? AND status='ok'", user_id)
+    matured = one("SELECT SUM(amount_eur) FROM commission_lines WHERE ambassador_id=? AND status='ok' AND paid_at <= ?",
                   user_id, matured_before)
     paid = one("SELECT SUM(amount_eur) FROM payouts WHERE ambassador_id=?", user_id)
     pending = one("SELECT SUM(amount_eur) FROM withdrawals WHERE user_id=? AND status='demande'", user_id)
-    available = round(max(0.0, matured - paid - pending), 2)
+    user = db.user(user_id)
+    account_ok = bool(user and user["payout_ok"] and user["payout_iban"])
+    ready = round(max(0.0, matured - paid - pending), 2)
+    available = ready if account_ok else 0.0
     return {"earned": round(earned, 2), "paid": round(paid, 2), "pending": round(pending, 2),
             "waiting": round(max(0.0, earned - matured), 2), "available": available,
-            "can_withdraw": available >= r["payout_min"] and available > 0, "min": r["payout_min"],
+            "locked": 0.0 if account_ok else ready, "account_ok": account_ok,
+            "can_withdraw": account_ok and available >= r["payout_min"] and available > 0, "min": r["payout_min"],
             "hold_days": r["hold_days"]}
 
 
@@ -435,6 +593,8 @@ def request_withdrawal(cfg: Config, db: DB, user) -> float:
     iban = decrypt(cfg, user["payout_iban"])
     if not iban:
         raise AmbassadorError("Renseignez d'abord vos coordonnées bancaires")
+    if not user["payout_ok"]:
+        raise AmbassadorError("Vos coordonnées bancaires sont en cours de validation par l'équipe")
     r = rules(cfg)
     if user["payout_set_at"]:
         free_at = datetime.fromisoformat(user["payout_set_at"]) + timedelta(hours=r["change_hold_hours"])
@@ -446,10 +606,13 @@ def request_withdrawal(cfg: Config, db: DB, user) -> float:
     b = balance(cfg, db, user["id"])
     if not b["can_withdraw"]:
         raise AmbassadorError(f"Retrait possible à partir de {r['payout_min']:g} € disponibles")
-    with db.tx() as c:
-        c.execute("INSERT INTO withdrawals(user_id, amount_eur, holder, iban, status, created_at)"
-                  " VALUES (?,?,?,?, 'demande', ?)", (user["id"], b["available"], user["payout_name"],
-                                                       user["payout_iban"], now()))
+    try:
+        with db.tx() as c:
+            c.execute("INSERT INTO withdrawals(user_id, amount_eur, holder, iban, status, created_at)"
+                      " VALUES (?,?,?,?, 'demande', ?)", (user["id"], b["available"], user["payout_name"],
+                                                           user["payout_iban"], now()))
+    except sqlite3.IntegrityError:  # deux demandes au même instant : la base n'en garde qu'une
+        raise AmbassadorError("Un retrait est déjà en cours de validation") from None
     notify.notify(cfg, db, None, "💸 Demande de retrait",
                   f"{user['email']} : {b['available']:.2f} € à virer".replace(".", ","), "/resultats#retraits")
     return b["available"]
@@ -459,17 +622,17 @@ def settle(cfg: Config, db: DB, withdrawal_id: int, ok: bool, reason: str = "") 
     """Décision de l'administrateur : virement fait (enregistré comme versement) ou refus motivé."""
     from . import mailer, notify
 
-    w = db.conn.execute("SELECT * FROM withdrawals WHERE id=?", (withdrawal_id,)).fetchone()
-    if w is None or w["status"] != "demande":
-        raise AmbassadorError("Demande introuvable ou déjà traitée")
-    user = db.user(w["user_id"])
-    amount = f"{w['amount_eur']:.2f} €".replace(".", ",")
-    with db.tx() as c:
-        c.execute("UPDATE withdrawals SET status=?, reason=?, done_at=? WHERE id=?",
-                  ("vire" if ok else "refuse", reason[:300], now(), withdrawal_id))
+    with db.tx() as c:  # une seule décision par demande, même en cas de double clic
+        cur = c.execute("UPDATE withdrawals SET status=?, reason=?, done_at=? WHERE id=? AND status='demande'",
+                        ("vire" if ok else "refuse", reason[:300], now(), withdrawal_id))
+        if cur.rowcount != 1:
+            raise AmbassadorError("Demande introuvable ou déjà traitée")
+        w = c.execute("SELECT * FROM withdrawals WHERE id=?", (withdrawal_id,)).fetchone()
         if ok:
             c.execute("INSERT INTO payouts(ambassador_id, amount_eur, created_at) VALUES (?,?,?)",
                       (w["user_id"], w["amount_eur"], now()))
+    user = db.user(w["user_id"])
+    amount = f"{w['amount_eur']:.2f} €".replace(".", ",")
     if ok:
         notify.notify(cfg, db, user["id"], "💸 Virement envoyé", f"{amount} sont en route vers votre compte.",
                       "/ambassadeurs/espace")
@@ -483,9 +646,22 @@ def settle(cfg: Config, db: DB, withdrawal_id: int, ok: bool, reason: str = "") 
 
 
 def admin_withdrawals(cfg: Config, db: DB) -> list[dict]:
-    """Demandes en attente, avec l'IBAN en clair (administrateur seulement)."""
+    """Demandes en attente, avec l'IBAN en clair et les paiements de filleuls qui les justifient."""
     out = []
     for w in withdrawals(db, status="demande"):
+        refs = db.conn.execute(
+            "SELECT u.email, COUNT(*) AS n, SUM(l.amount_eur) AS total FROM commission_lines l"
+            " JOIN users u ON u.id = l.referee_id WHERE l.ambassador_id=? AND l.status='ok'"
+            " GROUP BY l.referee_id ORDER BY total DESC", (w["user_id"],)).fetchall()
         out.append({"id": w["id"], "email": w["email"], "amount": w["amount_eur"], "holder": w["holder"],
-                    "iban": decrypt(cfg, w["iban"]), "created_at": w["created_at"]})
+                    "iban": decrypt(cfg, w["iban"]), "created_at": w["created_at"],
+                    "referees": [{"email": r["email"], "n": r["n"], "total": round(r["total"] or 0, 2)} for r in refs]})
     return out
+
+
+def forget(db: DB, user_id: int) -> None:
+    """Suppression du compte : candidature, IBAN et demandes en cours effacés (les montants versés restent)."""
+    with db.tx() as c:
+        c.execute("DELETE FROM ambassador_apps WHERE user_id=?", (user_id,))
+        c.execute("UPDATE withdrawals SET iban=NULL, holder=NULL,"
+                  " status=CASE WHEN status='demande' THEN 'refuse' ELSE status END WHERE user_id=?", (user_id,))

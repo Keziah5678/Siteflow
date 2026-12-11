@@ -41,7 +41,7 @@
   {% if not app or app.status == 'code' or (app.status == 'refusee' and retry_ok) %}
   <section class="card section-card" aria-labelledby="t-apply">
     <h2 id="t-apply">{{ 'Changer de compte' if app and app.status == 'code' else 'Étape 1 · Votre compte TikTok ou YouTube' }}</h2>
-    {% if not app or app.status != 'code' %}<p>Le robot Clipper vérifie votre compte en une minute : vous touchez ensuite <strong>{{ rules.pct|round|int }} %</strong> de ce que paie chaque créateur abonné grâce à vous, pendant {{ rules.months }} mois.</p>{% endif %}
+    {% if not app or app.status != 'code' %}<p>Le robot Clipper vérifie votre compte en une minute : vous touchez ensuite <strong>{{ rules.pct|round|int }} %</strong> de chaque paiement des créateurs abonnés grâce à vous, {{ duration }}.</p>{% endif %}
     <form class="stack" id="amb-apply">
       <fieldset class="period-choice">
         <legend class="field-label">Réseau</legend>
@@ -61,7 +61,7 @@
 {% else %}
   <section class="card section-card" aria-labelledby="t-link">
     <h2 id="t-link">Votre lien personnel</h2>
-    <p>Vous touchez <strong>{{ user.affiliate_pct|round|int }} %</strong> de ce que paie chaque créateur abonné grâce à ce lien, chaque mois, pendant {{ rules.months }} mois. Vos filleuls ont leur 2ᵉ mois offert.</p>
+    <p>Vous touchez <strong>{{ user.affiliate_pct|round|int }} %</strong> de chaque paiement des créateurs abonnés grâce à ce lien, {{ duration }} (abonnement à 19 € → {{ '%.2f'|format(19 * user.affiliate_pct / 100)|replace('.', ',') }} € pour vous). Vos filleuls ont leur 2ᵉ mois offert, qui ne rapporte pas de commission.</p>
     <div class="copy-row"><input id="ref-link" type="text" value="{{ ref_link }}" readonly aria-label="Votre lien personnel">
       <button class="btn primary" type="button" data-share-link="{{ ref_link }}" data-share-text="Je crée mes clips TikTok, Shorts et Reels avec Clipper : l'IA trouve les meilleurs moments de mes vidéos. Avec ce lien, ton 2ᵉ mois est offert 🎁">Partager</button></div>
     <ul class="stat-row">
@@ -75,14 +75,16 @@
     <h2 id="t-bal">Vos gains</h2>
     <ul class="stat-row">
       <li><strong>{{ "%.2f"|format(bal.available)|replace('.', ',') }} €</strong><span>disponibles</span></li>
-      <li><strong>{{ "%.2f"|format(bal.waiting)|replace('.', ',') }} €</strong><span>en attente ({{ bal.hold_days }} j)</span></li>
+      <li><strong>{{ "%.2f"|format(bal.waiting + bal.locked)|replace('.', ',') }} €</strong><span>en attente</span></li>
       <li><strong>{{ "%.2f"|format(bal.paid)|replace('.', ',') }} €</strong><span>déjà reçus</span></li>
     </ul>
-    <p class="hint small">Vos commissions s'ajoutent toutes seules chaque mois. Elles deviennent disponibles {{ bal.hold_days }} jours après le paiement de votre filleul. Retrait à partir de {{ bal.min|round|int }} €, validé par l'équipe puis viré sous 1 à 2 jours ouvrés.</p>
+    <p class="hint small">Une commission s'ajoute toute seule à chaque paiement de vos filleuls. Elle devient disponible {{ bal.hold_days }} jours après ce paiement (s'il est remboursé ou contesté entre-temps, elle est annulée), et seulement une fois vos coordonnées bancaires validées par l'équipe. Retrait à partir de {{ bal.min|round|int }} €, validé par l'équipe puis viré sous 1 à 2 jours ouvrés.</p>
     {% if bal.pending %}
       <p class="hint" role="status">Retrait de {{ "%.2f"|format(bal.pending)|replace('.', ',') }} € en cours de validation.</p>
     {% elif not iban %}
-      <p class="hint">Renseignez vos coordonnées bancaires ci-dessous pour pouvoir retirer vos gains.</p>
+      <p class="hint">Renseignez vos coordonnées bancaires ci-dessous : vos gains restent en attente jusqu'à leur validation par l'équipe.</p>
+    {% elif not bal.account_ok %}
+      <p class="hint" role="status">Coordonnées bancaires en cours de validation par l'équipe : vos gains restent en attente jusque-là.</p>
     {% elif not bal.can_withdraw %}
       <p class="hint">Bouton « Retirer » disponible dès {{ bal.min|round|int }} € de gains disponibles.</p>
     {% else %}
@@ -99,7 +101,7 @@
 
   <section class="card section-card" aria-labelledby="t-bank">
     <h2 id="t-bank">Coordonnées bancaires</h2>
-    {% if iban %}<p>Compte enregistré : <strong>{{ iban }}</strong> ({{ user.payout_name }}).</p>{% endif %}
+    {% if iban %}<p>Compte enregistré : <strong>{{ iban }}</strong> ({{ user.payout_name }}) · {{ 'validé ✓' if user.payout_ok else 'en cours de validation' }}</p>{% endif %}
     <form class="stack" id="amb-payout">
       <label class="field-label" for="pay-name">Titulaire du compte (comme sur votre RIB)</label>
       <input id="pay-name" type="text" autocomplete="name" required value="{{ user.payout_name or '' }}">
@@ -108,7 +110,7 @@
       <label class="field-label" for="pay-pw">Votre mot de passe Clipper (sécurité)</label>
       <input id="pay-pw" type="password" autocomplete="current-password" required>
       <button class="btn primary" type="submit">{{ 'Changer de compte bancaire' if iban else 'Enregistrer' }}</button>
-      <p class="hint small">Votre IBAN est chiffré et ne sert qu'à vous virer vos commissions. Après un changement, vous êtes prévenu par e-mail et les retraits sont suspendus {{ rules.change_hold_hours }} h. Les commissions sont des revenus à déclarer.</p>
+      <p class="hint small">Votre IBAN est chiffré et ne sert qu'à vous virer vos commissions. Il est vérifié par l'équipe avant tout virement. Après un changement, vous êtes prévenu par e-mail, la validation est refaite et les retraits sont suspendus {{ rules.change_hold_hours }} h. Les commissions sont des revenus à déclarer.</p>
     </form>
   </section>
 {% endif %}

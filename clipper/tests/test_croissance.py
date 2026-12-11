@@ -20,8 +20,15 @@ class Stripe(FakeStripe):
     def __init__(self):
         super().__init__()
         self.meta, self.customers = {}, {}
+        self.invoices, self.charges = {}, {}  # factures payées et paiements, par client Stripe
 
     def __call__(self, method, path, data=None):
+        if path == "/invoices":
+            self.calls.append((method, path, data or {}))
+            return {"data": self.invoices.get(data["customer"], [])}
+        if path == "/charges":
+            self.calls.append((method, path, data or {}))
+            return {"data": self.charges.get(data["customer"], [])}
         if path == "/checkout/sessions":
             self.meta = (data or {}).get("metadata", {})
             self.user_id = self.meta.get("clipper_user")
@@ -126,12 +133,14 @@ def test_ambassadeur_commissions(site, cfg, db, stripe):
     filleul = subscribe(fan, db, "fan@exemple.fr")
     # Le filleul a son mois offert, l'ambassadeur (pas abonné) touche une commission à la place.
     assert stripe.credits() == [(f"cus_{filleul['id']}", -4900)]
-    start = datetime.fromisoformat(filleul["activated_at"])
-    assert growth.accrue_commissions(cfg, db, start) == 1
-    assert growth.accrue_commissions(cfg, db, start) == 0  # une fois par mois
-    later = start.replace(year=start.year + 2)
-    assert growth.accrue_commissions(cfg, db, later) == 0  # au-delà de 12 mois
-    st = growth.ambassador_stats(db, amb["id"], start)
+    # Commission sur chaque paiement réel (facture Stripe payée) ; rien sur un mois offert (0 €).
+    cus, ts = f"cus_{filleul['id']}", int(datetime.now(timezone.utc).timestamp())
+    stripe.invoices[cus] = [
+        {"id": "in_1", "customer": cus, "amount_paid": 4900, "currency": "eur", "status_transitions": {"paid_at": ts}},
+        {"id": "in_2", "customer": cus, "amount_paid": 0, "currency": "eur", "status_transitions": {"paid_at": ts}}]
+    assert growth.accrue_commissions(cfg, db) == 1
+    assert growth.accrue_commissions(cfg, db) == 0  # une facture n'est jamais comptée deux fois
+    st = growth.ambassador_stats(db, amb["id"])
     assert st == {"earned": 12.25, "this_month": 12.25, "paid": 0, "due": 12.25}
     assert "12,25 €" in admin.get("/resultats").text
     assert admin.post("/api/admin/payout", json={"user_id": amb["id"], "amount": "12,25"}).status_code == 200

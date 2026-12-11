@@ -227,6 +227,18 @@ const Clipper = (() => {
                      ok ? "Virement validé : l'ambassadeur est prévenu" : "Retrait refusé"))
         setTimeout(() => location.reload(), 900);
     }));
+  document.querySelectorAll("[data-payout-account]").forEach((b) =>
+    (b.onclick = async () => {
+      const ok = b.dataset.ok === "1";
+      let reason = "";
+      if (!ok) {
+        reason = prompt("Motif du refus (visible par l'ambassadeur) :", "Le titulaire ne correspond pas à votre compte");
+        if (reason === null) return;
+      }
+      if (await safe(() => api(`/api/admin/payout-account/${b.dataset.payoutAccount}`, { ok, reason }),
+                     ok ? "Coordonnées validées" : "Coordonnées refusées"))
+        setTimeout(() => location.reload(), 900);
+    }));
   document.querySelectorAll("[data-copy-iban]").forEach((b) =>
     (b.onclick = async () => {
       try { await navigator.clipboard.writeText(b.dataset.copyIban); toast("IBAN copié"); }
@@ -239,7 +251,7 @@ const Clipper = (() => {
     await safe(() => api("/api/settings/ambassadors", {
       ambassador_auto: f.ambassador_auto.checked, ambassador_pct: f.ambassador_pct.value,
       ambassador_min_followers: f.ambassador_min_followers.value, ambassador_min_videos: f.ambassador_min_videos.value,
-      payout_min_eur: f.payout_min_eur.value }), "Règles enregistrées");
+      payout_min_eur: f.payout_min_eur.value, ambassador_months: f.ambassador_months.value }), "Règles enregistrées");
   };
 
   // Apparition douce des sections au défilement (désactivée si l'utilisateur réduit les animations).

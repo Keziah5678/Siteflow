@@ -79,7 +79,13 @@ USER_COLUMNS = {
     "payout_name": "TEXT",                       # ambassadeur : titulaire du compte bancaire
     "payout_iban": "TEXT",                       # ambassadeur : IBAN chiffré (ambassador.encrypt)
     "payout_set_at": "TEXT",                     # dernier CHANGEMENT d'IBAN (retraits suspendus quelques jours)
+    "payout_ok": "INTEGER NOT NULL DEFAULT 0",   # 1 = coordonnées bancaires validées par l'administrateur
+    "affiliate_since": "TEXT",                   # date où le compte est devenu ambassadeur (UTC)
     "caption_style": "TEXT",                     # style des sous-titres choisi (cut.CAPTION_STYLES)                     # pseudo public du concours de la semaine
+}
+
+AMB_APP_COLUMNS = {
+    "account_id": "TEXT",                        # identifiant interne TikTok / YouTube (unicité du compte)
 }
 
 SCHEMA = """
@@ -160,6 +166,20 @@ CREATE TABLE IF NOT EXISTS ambassador_apps (   -- candidatures d'ambassadeur (ro
     updated_at  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS commission_lines (  -- ambassadeurs : une commission par paiement réel d'un filleul
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    ambassador_id  INTEGER NOT NULL,
+    referee_id     INTEGER NOT NULL,
+    invoice_id     TEXT NOT NULL UNIQUE,      -- facture Stripe payée (in_…) : jamais comptée deux fois
+    paid_eur       REAL NOT NULL,             -- ce que le filleul a vraiment payé
+    pct            REAL NOT NULL,
+    amount_eur     REAL NOT NULL,             -- commission = paid_eur × pct
+    paid_at        TEXT NOT NULL,             -- date du paiement (UTC) : départ du délai de sécurité
+    status         TEXT NOT NULL DEFAULT 'ok', -- ok | annulee (paiement remboursé ou contesté)
+    reason         TEXT,
+    created_at     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS withdrawals (       -- retraits demandés par les ambassadeurs, validés par l'admin
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL,
@@ -171,6 +191,8 @@ CREATE TABLE IF NOT EXISTS withdrawals (       -- retraits demandés par les amb
     created_at  TEXT NOT NULL,
     done_at     TEXT
 );
+-- Un seul retrait en attente par ambassadeur, même si deux demandes arrivent en même temps.
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending_withdrawal ON withdrawals(user_id) WHERE status = 'demande';
 
 CREATE TABLE IF NOT EXISTS contest_entries (   -- concours : clips inscrits (vidéo YouTube publique)
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -333,12 +355,17 @@ class DB:
 
     def _migrate(self) -> None:
         for table, columns in (("clips", CLIP_COLUMNS), ("videos", VIDEO_COLUMNS),
-                               ("users", USER_COLUMNS)):
+                               ("users", USER_COLUMNS), ("ambassador_apps", AMB_APP_COLUMNS)):
             existing = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
             with self.conn:
                 for name, decl in columns.items():
                     if name not in existing:
                         self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+        with self.conn:  # anciennes commissions « au mois » (avant le calcul par paiement réel)
+            self.conn.execute(
+                "INSERT OR IGNORE INTO commission_lines(ambassador_id, referee_id, invoice_id, paid_eur, pct, amount_eur,"
+                " paid_at, created_at) SELECT ambassador_id, referee_id, 'mois:' || referee_id || ':' || month,"
+                " amount_eur, 0, amount_eur, created_at, created_at FROM commissions")
 
     @contextmanager
     def tx(self) -> Iterator[sqlite3.Connection]:

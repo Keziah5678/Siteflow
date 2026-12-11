@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from clipper import ambassador, growth, notify
+from clipper import accounts, ambassador, growth, notify
 from tests.test_croissance import ANDROID, device, site, stripe, subscribe  # noqa: F401 — fixtures
 
 IBAN = "FR7630006000011234567890189"
@@ -20,7 +20,7 @@ def alerts(monkeypatch):
 @pytest.fixture
 def profile(monkeypatch):
     """Profil TikTok / YouTube simulé : modifiable par le test."""
-    state = {"exists": True, "name": "Influ", "bio": "", "followers": 5000, "videos": 40}
+    state = {"exists": True, "id": "6801", "name": "Influ", "bio": "", "followers": 5000, "videos": 40}
 
     def fetch(cfg, db, handle):
         if state.get("down"):
@@ -50,9 +50,9 @@ def test_parse_profil_et_iban():
         with pytest.raises(ambassador.AmbassadorError):
             ambassador.clean_iban(bad)
     page = ('<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"__DEFAULT_SCOPE__":'
-            '{"webapp.user-detail":{"userInfo":{"user":{"nickname":"A","signature":"Coucou CLIPPER-ABC234"},'
+            '{"webapp.user-detail":{"userInfo":{"user":{"id":"6801","nickname":"A","signature":"Coucou CLIPPER-ABC234"},'
             '"stats":{"followerCount":1200,"videoCount":33}}}}}</script>')
-    assert ambassador.parse_tiktok_page(page) == {"exists": True, "name": "A", "bio": "Coucou CLIPPER-ABC234",
+    assert ambassador.parse_tiktok_page(page) == {"exists": True, "id": "6801", "name": "A", "bio": "Coucou CLIPPER-ABC234",
                                                   "followers": 1200, "videos": 33}
     with pytest.raises(ambassador.ProfileUnavailable):
         ambassador.parse_tiktok_page("<html>captcha</html>")
@@ -78,6 +78,15 @@ def test_robot_accepte_apres_preuve(site, cfg, db, profile, alerts):
     # Le même compte TikTok ne peut pas servir à un autre ambassadeur.
     c2, _ = candidate(site, db, "copie@exemple.fr")
     assert c2.post("/api/ambassador/apply", json={"platform": "tiktok", "profile": "@influ"}).status_code == 400
+    # …même sous un autre pseudo : le robot reconnaît l'identifiant interne du compte.
+    code2 = c2.post("/api/ambassador/apply", json={"platform": "tiktok", "profile": "@influ_renomme"}).json()["code"]
+    profile["bio"] = code2
+    r = c2.post("/api/ambassador/check").json()
+    assert r["status"] == "refusee" and "déjà" in r["message"]
+    # Un autre site ne peut pas agir à la place d'un utilisateur connecté (CSRF).
+    r = c.post("/api/ambassador/withdraw", headers={"origin": "https://pirate.example"})
+    assert r.status_code == 403
+    assert IBAN not in c.get("/resultats").text
 
 
 def test_robot_refuse_et_previent_admin(site, cfg, db, profile, alerts):
@@ -134,43 +143,84 @@ def test_iban_retrait_et_validation(site, cfg, db, stripe, profile, alerts):
     assert c.post("/api/ambassador/payout", json={"name": "Léa Martin", "iban": "FR76123", "password": "motdepasse1"}).status_code == 400
     r = c.post("/api/ambassador/payout", json={"name": "Léa Martin", "iban": IBAN, "password": "motdepasse1"})
     assert r.json()["iban"] == "FR76 •••• •••• 0189"
+    assert alerts[-1][1] == "🏦 Coordonnées bancaires à valider"
     stored = db.user(user["id"])["payout_iban"]
     assert IBAN not in stored and ambassador.decrypt(cfg, stored) == IBAN
-    # Un filleul s'abonne : la commission s'ajoute toute seule, retirable après 30 jours.
+    # Un filleul s'abonne à 19 € : 25 % de chaque paiement réel, retirable 30 jours après.
     fan = device(site, ANDROID)
     fan.get(f"/r/{user['ref_code']}")
-    subscribe(fan, db, "fan@exemple.fr")
+    filleul = subscribe(fan, db, "fan@exemple.fr")
+    cus = f"cus_{filleul['id']}"
+
+    def inv(i, cents, days):
+        paid = int((datetime.now(timezone.utc) - timedelta(days=days)).timestamp())
+        return {"id": i, "customer": cus, "amount_paid": cents, "currency": "eur", "status_transitions": {"paid_at": paid}}
+
+    stripe.invoices[cus] = [inv("in_a", 1900, 40)]
+    db.update_user(user["id"], affiliate_since=(datetime.now(timezone.utc) - timedelta(days=90)).isoformat())
     assert growth.accrue_commissions(cfg, db) == 1
-    assert ambassador.balance(cfg, db, user["id"])["available"] == 0
+    assert db.conn.execute("SELECT amount_eur FROM commission_lines").fetchone()[0] == 4.75
+    # L'argent attend la validation du compte bancaire par l'administrateur.
+    b = ambassador.balance(cfg, db, user["id"])
+    assert b["available"] == 0 and b["locked"] == 4.75 and not b["account_ok"]
     assert c.post("/api/ambassador/withdraw").status_code == 400
-    old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
-    db.conn.execute("UPDATE commissions SET created_at=?", (old,))
-    db.conn.execute("UPDATE commissions SET amount_eur=24.5")  # 2 mois de commissions
-    db.conn.commit()
-    assert ambassador.balance(cfg, db, user["id"])["available"] == 24.5
-    assert c.post("/api/ambassador/withdraw").json()["amount"] == 24.5
-    assert alerts[-1][1] == "💸 Demande de retrait"
-    assert c.post("/api/ambassador/withdraw").status_code == 400  # déjà une demande en cours
-    # L'administrateur voit l'IBAN en clair, fait le virement puis valide.
     admin = device(site, ANDROID)
     admin.post("/login", data={"email": "admin", "password": "secret-test"})
     page = admin.get("/resultats").text
-    assert IBAN in page and "Léa Martin" in page and "Virement fait" in page
+    assert "Coordonnées bancaires à valider" in page and IBAN in page
+    assert c.post(f"/api/admin/payout-account/{user['id']}", json={"ok": True}).status_code == 403
+    assert admin.post(f"/api/admin/payout-account/{user['id']}", json={"ok": True}).status_code == 200
+    assert alerts[-1][:2] == (user["id"], "🏦 Compte bancaire validé")
+    # Nouveaux paiements : un ancien, un récent remboursé (annulé), un mois offert (rien).
+    stripe.invoices[cus] += [inv("in_b", 1900, 35), inv("in_c", 1900, 2), inv("in_d", 0, 1)]
+    stripe.charges[cus] = [{"created": int(datetime.now(timezone.utc).timestamp()) - 2 * 86400, "amount_refunded": 1900}]
+    assert growth.accrue_commissions(cfg, db) == 2
+    rows = dict(db.conn.execute("SELECT invoice_id, status FROM commission_lines").fetchall())
+    assert rows == {"in_a": "ok", "in_b": "ok", "in_c": "annulee"}
+    b = ambassador.balance(cfg, db, user["id"])
+    assert b["available"] == 9.5 and b["waiting"] == 0
+    assert c.post("/api/ambassador/withdraw").status_code == 400  # sous les 20 € minimum
+    cfg.save_override("growth.payout_min_eur", 5)
+    assert c.post("/api/ambassador/withdraw").json()["amount"] == 9.5
+    assert alerts[-1][1] == "💸 Demande de retrait"
+    assert c.post("/api/ambassador/withdraw").status_code == 400  # déjà une demande en cours
+    # L'administrateur voit l'IBAN et les filleuls, fait le virement puis valide (une seule fois).
+    page = admin.get("/resultats").text
+    assert IBAN in page and "Léa Martin" in page and "Virement fait" in page and "fan@exemple.fr (2 paiements" in page
     wid = ambassador.withdrawals(db, user["id"])[0]["id"]
     assert c.post(f"/api/admin/withdrawal/{wid}", json={"ok": True}).status_code == 403
     assert admin.post(f"/api/admin/withdrawal/{wid}", json={"ok": True}).status_code == 200
     assert admin.post(f"/api/admin/withdrawal/{wid}", json={"ok": True}).status_code == 400  # déjà traitée
     b = ambassador.balance(cfg, db, user["id"])
-    assert b["paid"] == 24.5 and b["available"] == 0
+    assert b["paid"] == 9.5 and b["available"] == 0
     assert alerts[-1][:2] == (user["id"], "💸 Virement envoyé")
     assert "viré ✓" in c.get("/ambassadeurs/espace").text
-    # Changement d'IBAN : retraits suspendus 72 h.
+    # Changement d'IBAN : nouvelle validation exigée, puis retraits suspendus 72 h.
     c.post("/api/ambassador/payout", json={"name": "Léa Martin", "iban": "BE68539007547034", "password": "motdepasse1"})
-    db.conn.execute("INSERT INTO commissions(ambassador_id, referee_id, month, amount_eur, created_at) VALUES (?,?,?,?,?)",
-                    (user["id"], 999, "2000-01", 30, old))
-    db.conn.commit()
+    stripe.invoices[cus] += [inv("in_e", 4900, 45)]
+    growth.accrue_commissions(cfg, db)
+    r = c.post("/api/ambassador/withdraw")
+    assert r.status_code == 400 and "validation" in r.json()["error"]
+    admin.post(f"/api/admin/payout-account/{user['id']}", json={"ok": True})
     r = c.post("/api/ambassador/withdraw")
     assert r.status_code == 400 and "sécurité" in r.json()["error"]
+    # Mot de passe du formulaire bancaire : 5 essais par heure.
+    for _ in range(5):
+        c.post("/api/ambassador/payout", json={"name": "X Y", "iban": IBAN, "password": "mauvais"})
+    r = c.post("/api/ambassador/payout", json={"name": "Léa Martin", "iban": IBAN, "password": "motdepasse1"})
+    assert "Trop d'essais" in r.json()["error"]
+    ambassador._pw_failures.clear()
+    # Deux demandes au même instant : la base n'en garde qu'une.
+    db.conn.execute("INSERT INTO withdrawals(user_id, amount_eur, status, created_at) VALUES (?, 1, 'demande', 'x')",
+                    (user["id"],))
+    with pytest.raises(Exception):
+        db.conn.execute("INSERT INTO withdrawals(user_id, amount_eur, status, created_at) VALUES (?, 1, 'demande', 'x')",
+                        (user["id"],))
+    db.conn.commit()
+    # Suppression du compte : candidature et IBAN effacés.
+    accounts.delete_account(cfg, db, db.user(user["id"]))
+    assert db.conn.execute("SELECT COUNT(*) FROM withdrawals WHERE iban IS NOT NULL").fetchone()[0] == 0
+    assert db.conn.execute("SELECT COUNT(*) FROM ambassador_apps").fetchone()[0] == 0
 
 
 def test_regles_admin_et_page_publique(site, cfg, db):

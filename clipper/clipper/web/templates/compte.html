@@ -88,7 +88,7 @@
 <section class="card section-card" aria-labelledby="t-ref" id="parrainage">
   <h2 id="t-ref">{{ 'Programme ambassadeur' if amb else 'Parrainez vos amis' }}</h2>
   {% if amb %}
-  <p>Vous touchez <strong>{{ user.affiliate_pct|round|int }} %</strong> de ce que paie chaque créateur abonné grâce à votre lien, chaque mois. Vos filleuls ont aussi leur 2ᵉ mois offert.</p>
+  <p>Vous touchez <strong>{{ user.affiliate_pct|round|int }} %</strong> de chaque paiement des créateurs abonnés grâce à votre lien. Vos filleuls ont aussi leur 2ᵉ mois offert.</p>
   <ul class="stat-row">
     <li><strong>{{ ref.subscribed }}</strong><span>abonné{{ 's' if ref.subscribed > 1 }} grâce à vous</span></li>
     <li><strong>{{ "%.2f"|format(amb.this_month)|replace('.', ',') }} €</strong><span>ce mois-ci</span></li>

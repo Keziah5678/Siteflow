@@ -6,9 +6,8 @@
   le parrain ET le filleul reçoivent un mois offert : un crédit sur leur solde Stripe, déduit
   automatiquement de leur prochaine facture. Pas de parrainage de soi-même (même appareil, même compte).
 - Ambassadeurs (créateurs qui recommandent Clipper) : `users.affiliate_pct` > 0. Ils touchent ce
-  pourcentage de ce que paie chaque filleul, chaque mois, pendant `growth.ambassador_months` mois
-  (table `commissions`, une ligne par filleul et par mois, ajoutée par `accrue_commissions`).
-  L'administrateur verse les commissions à la main et le note (table `payouts`).
+  pourcentage de chaque paiement réel de leurs filleuls (table `commission_lines`, une ligne par facture
+  Stripe payée, voir `ambassador.accrue`). Retraits validés par l'administrateur (`ambassador.py`).
 """
 
 from __future__ import annotations
@@ -139,7 +138,7 @@ def on_activated(cfg: Config, db: DB, user) -> None:
         return
     if referrer["affiliate_pct"]:
         notify.notify(cfg, db, referrer["id"], "💸 Nouveau filleul abonné !",
-                      "Votre commission d'ambassadeur démarre ce mois-ci.", "/compte#parrainage")
+                      "Vous toucherez votre commission à chacun de ses paiements.", "/ambassadeurs/espace")
         return  # un ambassadeur touche une commission à la place du mois offert
     if accounts.is_active(referrer):
         try:
@@ -169,45 +168,25 @@ def set_ambassador(db: DB, email: str, pct: float) -> None:
         raise ValueError("L'administrateur ne peut pas être ambassadeur")
     if not 0 <= pct <= 60:
         raise ValueError("Commission entre 0 et 60 %")
-    db.update_user(user["id"], affiliate_pct=pct)
+    db.update_user(user["id"], affiliate_pct=pct, affiliate_since=user["affiliate_since"] or now())
     ref_code(db, db.user(user["id"]))
 
 
-def _months_between(start_iso: str, month: str) -> int:
-    start = datetime.fromisoformat(start_iso)
-    y, m = (int(x) for x in month.split("-"))
-    return (y - start.year) * 12 + (m - start.month)
-
-
 def accrue_commissions(cfg: Config, db: DB, at: datetime | None = None) -> int:
-    """Ajoute la commission du mois pour chaque filleul abonné d'un ambassadeur (idempotent)."""
-    from .business import monthly_price
+    """Commissions des ambassadeurs : une par paiement réel d'un filleul (voir `ambassador.accrue`)."""
+    from . import ambassador
 
-    month = (at or datetime.now(timezone.utc)).strftime("%Y-%m")
-    window = int(cfg.get("growth.ambassador_months", 12))
-    added = 0
-    rows = db.conn.execute(
-        "SELECT r.*, a.affiliate_pct AS pct FROM users r JOIN users a ON a.id = r.referred_by"
-        " WHERE a.affiliate_pct > 0 AND r.activated_at IS NOT NULL").fetchall()
-    for r in rows:
-        if not accounts.is_active(r) or _months_between(r["activated_at"], month) >= window:
-            continue
-        amount = round(monthly_price(cfg, r) * float(r["pct"]) / 100, 2)
-        with db.tx() as c:
-            cur = c.execute("INSERT OR IGNORE INTO commissions(ambassador_id, referee_id, month, amount_eur, created_at)"
-                            " VALUES (?,?,?,?,?)", (r["referred_by"], r["id"], month, amount, now()))
-            added += cur.rowcount
-    return added
+    return ambassador.accrue(cfg, db, at)
 
 
 def ambassador_stats(db: DB, user_id: int, at: datetime | None = None) -> dict:
     month = (at or datetime.now(timezone.utc)).strftime("%Y-%m")
-    earned = db.conn.execute("SELECT COALESCE(SUM(amount_eur), 0) FROM commissions WHERE ambassador_id=?",
-                             (user_id,)).fetchone()[0]
-    this_month = db.conn.execute("SELECT COALESCE(SUM(amount_eur), 0) FROM commissions WHERE ambassador_id=? AND month=?",
-                                 (user_id, month)).fetchone()[0]
-    paid = db.conn.execute("SELECT COALESCE(SUM(amount_eur), 0) FROM payouts WHERE ambassador_id=?",
-                           (user_id,)).fetchone()[0]
+    one = lambda q, *a: db.conn.execute(q, a).fetchone()[0]  # noqa: E731
+    earned = one("SELECT COALESCE(SUM(amount_eur), 0) FROM commission_lines WHERE ambassador_id=? AND status='ok'",
+                 user_id)
+    this_month = one("SELECT COALESCE(SUM(amount_eur), 0) FROM commission_lines WHERE ambassador_id=? AND status='ok'"
+                     " AND substr(paid_at, 1, 7)=?", user_id, month)
+    paid = one("SELECT COALESCE(SUM(amount_eur), 0) FROM payouts WHERE ambassador_id=?", user_id)
     return {"earned": round(earned, 2), "this_month": round(this_month, 2), "paid": round(paid, 2),
             "due": round(earned - paid, 2)}
 

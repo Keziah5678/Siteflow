@@ -136,7 +136,7 @@ growth:
   founder_percent: 30      # …gardent cette remise à vie (0 = offre fermée)
   referral: true           # parrainage : 1 mois offert au parrain et au filleul après le 1er paiement du filleul
   ambassador_pct: 25       # commission proposée aux ambassadeurs (modifiable par ambassadeur)
-  ambassador_months: 12    # commission versée pendant les N premiers mois de chaque filleul
+  ambassador_months: 0     # commission sur chaque paiement du filleul pendant N mois (0 = tant qu'il reste abonné)
   # Robot des ambassadeurs (ambassador.py) : preuve du compte par un code en bio, décision automatique.
   ambassador_auto: true          # false = chaque candidature vérifiée attend la décision de l'admin
   ambassador_min_followers: 1000 # abonnés TikTok / YouTube minimum, sinon refus (admin prévenu)
