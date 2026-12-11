@@ -145,7 +145,7 @@ contest:                   # concours de la semaine (top 3 des clips aux vues Yo
     - {label: "1 mois d'abonnement offert", value: 0, kind: mois}
 
 legal:
-  editor: "Clipper"       # nom de l'éditeur affiché dans les CGV (à compléter : nom, SIRET, adresse)
+  editor: ""              # nom de l'éditeur (Réglages → « Informations légales ») : nom, statut, SIRET, adresse…
   contact: ""             # e-mail de contact affiché aux clients
 
 email:                    # e-mails aux clients (Resend, clé RESEND_API_KEY dans Réglages)

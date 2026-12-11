@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Mentions légales · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact"><h1>Mentions légales</h1></div>
+{% endblock %}
+{% block content %}
+<article class="card section-card legal">
+  <h2>Éditeur du site</h2>
+  {% if legal.editor %}
+  <p><strong>{{ legal.editor }}</strong>{% if legal.status %} · {{ legal.status }}{% endif %}<br>
+  {% if legal.siret %}SIRET : {{ legal.siret }}<br>{% endif %}
+  {% if legal.address %}Adresse : {{ legal.address }}<br>{% endif %}
+  {% if legal.contact %}E-mail : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a><br>{% endif %}
+  {% if legal.phone %}Téléphone : {{ legal.phone }}<br>{% endif %}
+  {% if legal.vat %}{{ legal.vat }}{% endif %}</p>
+  <p>Directeur de la publication : {{ legal.director or legal.editor }}</p>
+  {% else %}
+  <p>Les informations sur l'éditeur sont en cours de mise à jour. Pour toute question, écrivez à l'<a href="/assistant">assistant Clipper</a>.</p>
+  {% endif %}
+  <h2>Hébergement</h2>
+  <p>Railway Corporation, San Francisco, Californie (États-Unis) · <a href="https://railway.com" target="_blank" rel="noopener">railway.com</a></p>
+  <h2>Contact</h2>
+  <p>Pour toute question sur le service, votre compte ou vos données : <a href="/assistant">assistant Clipper</a>{% if legal.contact %} ou <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>{% endif %}.</p>
+  <h2>Propriété intellectuelle</h2>
+  <p>Le nom Clipper, le logo, les textes et le design du site sont protégés. Les vidéos importées et les clips créés restent la propriété de leurs auteurs.</p>
+  <h2>Données personnelles</h2>
+  <p>Voir la <a href="/confidentialite">politique de confidentialité</a> et les <a href="/cgv">conditions générales</a>.</p>
+</article>
+{% endblock %}

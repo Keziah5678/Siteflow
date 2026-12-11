@@ -594,6 +594,10 @@ def create_app(cfg: Config) -> FastAPI:
     def cgv(request: Request):
         return templates.TemplateResponse(request, "cgv.html", {"nav": "", "legal": cfg.get("legal", {}) or {}})
 
+    @app.get("/mentions-legales", response_class=HTMLResponse)
+    def legal_notice(request: Request):
+        return templates.TemplateResponse(request, "mentions_legales.html", {"nav": "", "legal": cfg.get("legal", {}) or {}})
+
     @app.get("/confidentialite", response_class=HTMLResponse)
     def privacy(request: Request):
         return templates.TemplateResponse(request, "confidentialite.html",
@@ -1095,7 +1099,7 @@ def create_app(cfg: Config) -> FastAPI:
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
             "nav": "settings", "links_ok": watch.links_ok(cfg), "watch_channel": cfg.get("watch.channel") or "",
-            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "mail_from": mailer.sender(cfg), "youtube_secret": youtube.client_secret_path(cfg).exists(),
+            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "mail_from": mailer.sender(cfg), "legal": cfg.get("legal", {}) or {}, "youtube_secret": youtube.client_secret_path(cfg).exists(),
             "youtube_connected": youtube.token_path(cfg).exists(),
             "ant_login": shutil.which("ant") is not None, "server": cfg.server_mode,
             "redirect_uri": public_base(request) + "/oauth/callback",
@@ -1445,6 +1449,24 @@ def create_app(cfg: Config) -> FastAPI:
             cfg.save_override("ingest.proxy", proxy)
         if body.get("proxy_mode") in ("secours", "toujours"):
             cfg.save_override("ingest.proxy_mode", body["proxy_mode"])
+        return {"ok": True}
+
+    LEGAL_FIELDS = {"editor": 120, "status": 120, "siret": 20, "address": 250, "contact": 120, "phone": 30, "vat": 160, "director": 120}
+
+    @app.post("/api/settings/legal")
+    async def api_settings_legal(request: Request):
+        """Informations de l'éditeur (mentions légales, CGV, confidentialité)."""
+        need_admin(request)
+        body = await request.json()
+        for name, size in LEGAL_FIELDS.items():
+            if name not in body:
+                continue
+            value = " ".join(str(body[name] or "").split())[:size]
+            if name == "siret" and value and not re.fullmatch(r"\d{14}", value.replace(" ", "")):
+                raise HTTPException(400, "Le SIRET compte 14 chiffres")
+            if name == "contact" and value and "@" not in value:
+                raise HTTPException(400, "Adresse e-mail de contact invalide")
+            cfg.save_override(f"legal.{name}", value)
         return {"ok": True}
 
     @app.post("/api/settings/business")

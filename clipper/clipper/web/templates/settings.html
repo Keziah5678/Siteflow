@@ -103,6 +103,31 @@
   {% else %}<p class="hint">Aucun client pour l'instant. Partagez l'adresse du site : chacun crée son compte et choisit son offre.</p>{% endif %}
 </section>
 
+<section class="card section-card" id="legal" aria-labelledby="t-legal">
+  <h2 id="t-legal">Informations légales</h2>
+  <p class="hint">Obligatoires en France pour vendre en ligne : elles s'affichent dans les <a href="/mentions-legales" target="_blank">mentions légales</a>, les CGV et la page de confidentialité.</p>
+  <div class="state {{ 'ok' if legal.editor and legal.siret and legal.address else 'missing' }}">{{ '✓ Informations complètes' if legal.editor and legal.siret and legal.address else '✗ À compléter avant de vendre : nom, SIRET et adresse' }}</div>
+  <form id="legal-form" class="stack">
+    <label class="field-label" for="lg-editor">Nom ou raison sociale</label>
+    <input id="lg-editor" name="editor" type="text" value="{{ legal.editor or '' }}" placeholder="Prénom Nom, ou nom de la société" autocomplete="off">
+    <label class="field-label" for="lg-status">Statut</label>
+    <input id="lg-status" name="status" type="text" value="{{ legal.status or '' }}" placeholder="Entrepreneur individuel (micro-entreprise)" autocomplete="off">
+    <label class="field-label" for="lg-siret">SIRET</label>
+    <input id="lg-siret" name="siret" type="text" value="{{ legal.siret or '' }}" placeholder="14 chiffres" autocomplete="off">
+    <label class="field-label" for="lg-address">Adresse</label>
+    <input id="lg-address" name="address" type="text" value="{{ legal.address or '' }}" placeholder="Numéro, rue, code postal, ville" autocomplete="off">
+    <label class="field-label" for="lg-contact">E-mail de contact</label>
+    <input id="lg-contact" name="contact" type="text" value="{{ legal.contact or '' }}" placeholder="contact@votre-domaine.fr" autocomplete="off">
+    <label class="field-label" for="lg-phone">Téléphone (facultatif)</label>
+    <input id="lg-phone" name="phone" type="text" value="{{ legal.phone or '' }}" placeholder="" autocomplete="off">
+    <label class="field-label" for="lg-vat">TVA</label>
+    <input id="lg-vat" name="vat" type="text" value="{{ legal.vat or '' }}" placeholder="TVA non applicable, art. 293 B du CGI" autocomplete="off">
+    <label class="field-label" for="lg-director">Directeur de la publication (si différent)</label>
+    <input id="lg-director" name="director" type="text" value="{{ legal.director or '' }}" placeholder="" autocomplete="off">
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
+</section>
+
 <section class="card section-card" aria-labelledby="t-biz">
   <h2 id="t-biz">Business</h2>
   <p class="hint">Ces chiffres servent au tableau de bord de la page <a href="/resultats#business">Résultats</a> (revenus, coûts, marge).</p>
@@ -331,6 +356,11 @@ document.getElementById("watch-form").addEventListener("submit", async (e) => {
   const f = e.target;
   try { await post("/api/settings/watch", { channel: f.channel.value, enabled: f.enabled.checked }); done("Surveillance enregistrée"); }
   catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("legal-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  try { await post("/api/settings/legal", body); done("Informations légales enregistrées"); } catch (err) { Clipper.toast(err.message, true); }
 });
 document.getElementById("email-form").addEventListener("submit", async (e) => {
   e.preventDefault();

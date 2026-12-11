@@ -125,6 +125,7 @@ Pas de téléchargement sur les stores : /telecharger explique comment ajouter C
 - Changer d'appareil (nouveau téléphone, ou appli installée sur l'écran d'accueil : sur iPhone, l'appli installée et Safari comptent comme deux appareils) : se connecter sur le nouvel appareil puis toucher « Utiliser Clipper sur cet appareil » ; l'ancien est déconnecté. Possible 2 fois sur 30 jours ; au-delà → transmettre, l'équipe valide le changement.
 - « Votre compte est maintenant utilisé sur un autre appareil » : le compte a été passé sur un autre appareil. Si ce n'est pas le client qui l'a fait, quelqu'un connaît son mot de passe : lui conseiller de se reconnecter, de reprendre l'appareil, de changer de mot de passe tout de suite, et transmettre.
 - Changer de mot de passe : /compte → « Mon compte ».
+- Informations sur l'éditeur du site (nom, SIRET, adresse, hébergeur) : page /mentions-legales, en bas de chaque page.
 - Supprimer son compte : /compte → « Mon compte » → « Supprimer mon compte ». L'abonnement est arrêté, les vidéos, clips et données sont effacés. Irréversible.
 - Données personnelles : /confidentialite. Conditions générales : /cgv.
 - Cookies du site : Clipper n'utilise que des cookies indispensables (rester connecté, reconnaître l'appareil lié à l'abonnement, retrouver la conversation avec l'assistant), sans publicité ni mesure d'audience. Les effacer déconnecte simplement le client ; il devra confirmer l'appareil à la reconnexion. Détails : /confidentialite.

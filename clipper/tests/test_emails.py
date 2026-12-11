@@ -109,3 +109,19 @@ def test_nouvel_abonne_recoit_la_bienvenue(cfg, db, resend, monkeypatch):
     automation.new_subscriber(cfg, db, user)
     assert resend.sent[-1]["to"] == ["bienvenue@exemple.fr"] and "Bienvenue" in resend.sent[-1]["subject"]
     assert uid == user["id"]
+
+
+def test_mentions_legales(site):  # noqa: F811
+    c = client(site)
+    r = c.get("/mentions-legales")
+    assert r.status_code == 200 and "Railway" in r.text and "en cours de mise à jour" in r.text
+    assert 'href="/mentions-legales"' in c.get("/cgv").text
+    c.post("/login", data={"email": "admin", "password": "secret-test"})
+    assert "À compléter avant de vendre" in c.get("/settings").text
+    assert c.post("/api/settings/legal", json={"siret": "123"}).status_code == 400
+    r = c.post("/api/settings/legal", json={"editor": "Jean Dupont", "status": "Entrepreneur individuel",
+                                            "siret": "123 456 789 00012", "address": "1 rue de Paris, 75001 Paris"})
+    assert r.status_code == 200
+    page = c.get("/mentions-legales").text
+    assert "Jean Dupont" in page and "123 456 789 00012" in page and "Directeur de la publication : Jean Dupont" in page
+    assert "✓ Informations complètes" in c.get("/settings").text
