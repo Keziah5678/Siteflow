@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Clipper — vidéo explicative 9:16</title>
+<style>
+@font-face { font-family: "Clipper Display"; src: url("../../clipper/web/static/fonts/InterDisplay-Black.otf"); font-weight: 900; }
+:root { --night:#0b0614; --gold:#ffc23d; --gold2:#ff9f1c; --violet:#7b2ff7; --pink:#f107a3; --cyan:#50dcff; --ink:#f4f1fb; --muted:#b9b0d0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--night); }
+body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
+#bg { position: absolute; inset: 0;
+  background:
+    radial-gradient(60% 35% at 80% 12%, rgba(123,47,247,.28), transparent 70%),
+    radial-gradient(55% 30% at 10% 88%, rgba(241,7,163,.18), transparent 70%),
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 72px 72px,
+    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 72px 72px,
+    var(--night); }
+.scene { position: absolute; inset: 0; opacity: 0; display: flex; flex-direction: column; align-items: center; }
+.disp { font-family: "Clipper Display", "Inter Display", sans-serif; font-weight: 900; letter-spacing: -0.035em; line-height: 1.0; }
+.gold { color: var(--gold); }
+.kicker { font-family: "JetBrains Mono", monospace; font-size: 34px; letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+.w { display: inline-block; will-change: transform, opacity; }
+.card { background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.12); border-radius: 36px; }
+/* filigrane + progression */
+#brand { display: none; position: absolute; left: 0; right: 0; bottom: 70px; justify-content: center; align-items: center; gap: 16px; opacity: 0; }
+#brand img { width: 64px; height: 64px; }
+#brand span { font-family: "Clipper Display"; font-size: 46px; letter-spacing: -.02em; }
+#brand i { font-style: normal; color: var(--gold); }
+#steps { position: absolute; top: 120px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; opacity: 0; }
+#steps b { width: 150px; height: 10px; border-radius: 9px; background: rgba(255,255,255,.14); overflow: hidden; position: relative; }
+#steps b i { position: absolute; inset: 0; background: var(--gold); transform-origin: left; transform: scaleX(0); }
+
+/* S1 accroche */
+#s1 { justify-content: flex-start; padding-top: 300px !important; padding: 0 80px; text-align: center; }
+#s1 .vid { width: 920px; aspect-ratio: 16/9; border-radius: 32px; overflow: hidden; position: relative; margin-bottom: 90px;
+  background: url(../../clipper/web/static/img/scene-ia.jpg) center/cover; box-shadow: 0 40px 120px rgba(0,0,0,.6); }
+#s1 .vid .bar { position: absolute; left: 30px; right: 30px; bottom: 30px; height: 12px; border-radius: 9px; background: rgba(255,255,255,.25); }
+#s1 .vid .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px; background: #fff; width: 2%; }
+#s1 .vid .time { position: absolute; right: 30px; top: 26px; font-family: "JetBrains Mono"; font-size: 34px; background: rgba(0,0,0,.6); padding: 6px 14px; border-radius: 10px; }
+#s1 h1 { font-size: 132px; }
+#s1 p { margin-top: 50px; font-size: 58px; font-weight: 700; color: var(--muted); line-height: 1.25; }
+
+/* S2 problème */
+#s2 { justify-content: flex-start; padding-top: 340px !important; padding: 0 80px; text-align: center; }
+#s2 .tl { width: 920px; height: 150px; border-radius: 24px; position: relative; margin-bottom: 100px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.10) 0 3px, transparent 3px 46px), rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); }
+#s2 .tl .cut { position: absolute; top: 0; bottom: 0; width: 6px; background: #ff4d6d; }
+#s2 h2 { font-size: 108px; }
+#s2 .strike { position: relative; display: inline-block; }
+#s2 .strike::after { content: ""; position: absolute; left: -10px; right: -10px; top: 50%; height: 7px; background: var(--gold); border-radius: 8px; transform-origin: left; transform: scaleX(var(--s, 0)); }
+#s2 p { margin-top: 60px; font-size: 64px; font-weight: 800; color: #ff8fa3; }
+
+/* S3 logo */
+#s3 { justify-content: flex-start; padding-top: 430px; }
+#s3 img { width: 330px; height: 330px; filter: drop-shadow(0 30px 80px rgba(123,47,247,.55)); }
+#s3 .word { margin-top: 56px; font-size: 168px; }
+#s3 .word i { font-style: normal; color: var(--gold); display: inline-block; }
+#s3 p { margin-top: 40px; font-size: 62px; font-weight: 700; color: var(--muted); }
+
+/* entêtes d'étapes */
+.head { margin-top: 200px; text-align: center; padding: 0 70px; }
+.head .num { display: inline-grid; place-items: center; width: 120px; height: 120px; border-radius: 50%; background: var(--gold); color: #1a0d00;
+  font-family: "Clipper Display"; font-size: 72px; margin-bottom: 36px; }
+.head h2 { font-size: 104px; }
+.head p { margin-top: 26px; font-size: 48px; color: var(--muted); font-weight: 600; line-height: 1.3; }
+
+/* S4 importer : téléphone */
+.phone { width: 520px; height: 900px; border-radius: 80px; background: #05030b; border: 14px solid #2a2340; position: relative; overflow: hidden;
+  box-shadow: 0 50px 140px rgba(0,0,0,.7), 0 0 0 2px rgba(255,255,255,.08); }
+.phone::before { content: ""; position: absolute; top: 18px; left: 50%; width: 170px; height: 44px; border-radius: 30px; background: #000; transform: translateX(-50%); z-index: 5; }
+#s4 .phone { margin-top: 40px; padding: 110px 36px 0; background: linear-gradient(#150a2c, #0b0614); }
+#s4 .app-logo { display: flex; align-items: center; gap: 12px; font-family: "Clipper Display"; font-size: 40px; }
+#s4 .app-logo img { width: 52px; }
+#s4 .app-logo i { font-style: normal; color: var(--gold); }
+#s4 .app-title { margin-top: 40px; font-family: "Clipper Display"; font-size: 64px; line-height: 1.02; letter-spacing: -.03em; }
+#s4 .btn { margin-top: 40px; height: 120px; border-radius: 32px; background: linear-gradient(90deg, var(--gold), var(--gold2)); color: #1a0d00;
+  display: grid; place-items: center; font-size: 42px; font-weight: 800; position: relative; }
+#s4 .tap { position: absolute; width: 140px; height: 140px; border-radius: 50%; border: 8px solid #fff; left: 50%; top: 50%; margin: -70px 0 0 -70px; opacity: 0; }
+#s4 .file { margin-top: 36px; padding: 28px; border-radius: 28px; background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.1); opacity: 0; }
+#s4 .file b { font-size: 34px; display: block; }
+#s4 .file small { font-size: 28px; color: var(--muted); font-family: "JetBrains Mono"; }
+#s4 .file .pb { margin-top: 20px; height: 16px; border-radius: 9px; background: rgba(255,255,255,.12); overflow: hidden; }
+#s4 .file .pb i { display: block; height: 100%; width: 0; background: var(--cyan); }
+
+/* S5 IA */
+#s5 .frame { margin-top: 60px; width: 860px; aspect-ratio: 16/9; border-radius: 30px; overflow: hidden; position: relative; background: url(../../clipper/web/static/img/scene-ia.jpg) center/cover; }
+#s5 .scan { position: absolute; top: 0; bottom: 0; width: 8px; background: var(--cyan); box-shadow: 0 0 40px 10px rgba(80,220,255,.6); }
+#s5 .wave { margin-top: 30px; width: 860px; height: 120px; display: flex; align-items: center; gap: 6px; }
+#s5 .wave i { flex: 1; border-radius: 6px; background: rgba(255,255,255,.22); }
+#s5 .wave i.hot { background: var(--gold); }
+#s5 .track { margin-top: 100px; width: 860px; height: 34px; border-radius: 20px; background: rgba(255,255,255,.1); position: relative; }
+#s5 .track b { position: absolute; top: 0; bottom: 0; border-radius: 20px; background: var(--gold); transform-origin: left; }
+#s5 .track span { position: absolute; top: -86px; transform: translateX(-50%); font-size: 40px; font-weight: 800; background: #1b1030; border: 2px solid rgba(255,194,61,.6);
+  padding: 8px 18px; border-radius: 16px; white-space: nowrap; }
+
+/* S6 clips */
+#s6 .clips { margin-top: 60px; display: flex; gap: 26px; align-items: center; }
+.clip { width: 250px; aspect-ratio: 9/16; border-radius: 34px; overflow: hidden; position: relative; background: center/cover; border: 3px solid rgba(255,255,255,.14); }
+.clip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(5,3,11,.85)); }
+.clip .cap { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 26%; text-align: center; font-family: "Clipper Display"; font-size: 34px; line-height: 1.05;
+  text-shadow: 0 4px 0 #000, 0 0 6px #000; }
+.clip .score { position: absolute; z-index: 2; top: 16px; right: 16px; background: rgba(5,3,11,.75); font-size: 28px; font-weight: 800; padding: 6px 12px; border-radius: 12px; }
+.clip.big { width: 330px; border-color: var(--gold); box-shadow: 0 30px 90px rgba(0,0,0,.6); }
+.clip.big .cap { font-size: 44px; }
+.clip .cap .on { color: var(--gold); }
+.clip .ttl { position: absolute; z-index: 2; left: 18px; right: 18px; top: 13%; text-align: center; background: rgba(5,3,11,.82); font-size: 30px; font-weight: 800; padding: 12px; border-radius: 14px; }
+#s6 .publish { margin-top: 50px; display: flex; flex-direction: column; align-items: center; gap: 34px; }
+#s6 .pbtn { width: 520px; height: 110px; border-radius: 30px; background: linear-gradient(90deg, var(--violet), var(--pink)); display: grid; place-items: center; font-size: 46px; font-weight: 800; }
+#s6 .chips { display: flex; gap: 22px; }
+#s6 .chips span { padding: 16px 28px; border-radius: 99px; border: 3px solid rgba(255,255,255,.25); font-size: 40px; font-weight: 800; background: rgba(255,255,255,.06); }
+
+/* S7 atouts */
+#s7 { padding: 0 90px; }
+#s7 ul { list-style: none; margin-top: 80px; width: 100%; display: grid; gap: 34px; }
+#s7 li { display: flex; align-items: center; gap: 30px; padding: 34px 40px; font-size: 54px; font-weight: 800; }
+#s7 li svg { width: 76px; height: 76px; flex: none; stroke: var(--gold); }
+
+/* S8 appel */
+#s8 { justify-content: flex-start; padding-top: 330px !important; text-align: center; padding: 0 70px; }
+#s8 h2 { font-size: 150px; }
+#s8 .price { margin-top: 70px; font-size: 60px; font-weight: 800; }
+#s8 .price small { display: block; margin-top: 18px; font-size: 44px; color: var(--muted); font-weight: 600; }
+#s8 .cta { margin-top: 60px; padding: 44px 80px; border-radius: 40px; background: linear-gradient(90deg, var(--gold), var(--gold2)); color: #1a0d00; font-size: 60px; font-weight: 900; }
+#s8 .logo { margin-top: 60px; display: flex; gap: 18px; align-items: center; font-family: "Clipper Display"; font-size: 64px; }
+#s8 .logo img { width: 90px; }
+#s8 .logo i { font-style: normal; color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="steps"><b><i></i></b><b><i></i></b><b><i></i></b></div>
+
+<section class="scene" id="s1">
+  <div class="vid"><div class="time">58:12</div><div class="bar"><i></i></div></div>
+  <h1 class="disp"><span class="w">Votre</span> <span class="w">vidéo</span> <span class="w">dure</span><br><span class="w gold">1 heure.</span></h1>
+  <p><span class="w">Sur TikTok,</span> <span class="w">on vous donne</span> <span class="w gold">3 secondes.</span></p>
+</section>
+
+<section class="scene" id="s2">
+  <div class="tl"></div>
+  <h2 class="disp"><span class="w">Trouver</span> <span class="w">les</span> <span class="w">bons</span><br><span class="w">moments,</span> <span class="w">couper,</span><br><span class="w">sous-titrer…</span></h2>
+  <p><span class="w strike">Des heures de montage.</span></p>
+</section>
+
+<section class="scene" id="s3">
+  <img src="../../clipper/web/static/logo.svg" alt="">
+  <div class="word disp">Clipper<i>/</i></div>
+  <p>L'IA fait le montage pour vous.</p>
+</section>
+
+<section class="scene" id="s4">
+  <div class="head"><div class="num">1</div><h2 class="disp">Importez</h2><p>Depuis votre téléphone ou un lien</p></div>
+  <div class="phone">
+    <div class="app-logo"><img src="../../clipper/web/static/logo.svg" alt="">Clipper<i>/</i></div>
+    <div class="app-title">Une vidéo.<br><span class="gold">Vos meilleurs clips.</span></div>
+    <div class="btn">Importer une vidéo<span class="tap"></span></div>
+    <div class="file"><b>Podcast-episode-12.mp4</b><small class="pct">Envoi… 0 %</small><div class="pb"><i></i></div></div>
+  </div>
+</section>
+
+<section class="scene" id="s5">
+  <div class="head"><div class="num">2</div><h2 class="disp">L'IA choisit</h2><p>Elle écoute tout et garde<br>les passages qui accrochent</p></div>
+  <div class="frame"><div class="scan"></div></div>
+  <div class="wave"></div>
+  <div class="track"></div>
+</section>
+
+<section class="scene" id="s6">
+  <div class="head"><div class="num">3</div><h2 class="disp">Vos clips sont prêts</h2></div>
+  <div class="clips">
+    <div class="clip" style="background-image:url(../../clipper/web/static/img/scene-ouverture-m.jpg)"><span class="score">🔥 88</span><div class="cap">LE <span class="gold">SECRET</span></div></div>
+    <div class="clip big" style="background-image:url(../../clipper/web/static/img/scene-ia-m.jpg)"><span class="score">🔥 94</span><div class="ttl">L'erreur qui coûte cher</div>
+      <div class="cap"><span>CE</span> <span>QUE</span> <span>PERSONNE</span> <span>NE</span> <span>VOUS</span> <span>DIT</span></div></div>
+    <div class="clip" style="background-image:url(../../clipper/web/static/img/scene-publier-m.jpg)"><span class="score">🔥 81</span><div class="cap">ÇA CHANGE <span class="gold">TOUT</span></div></div>
+  </div>
+  <div class="publish"><div class="pbtn">Publier</div><div class="chips"><span>TikTok</span><span>YouTube</span><span>Instagram</span></div></div>
+</section>
+
+<section class="scene" id="s7">
+  <div class="head"><h2 class="disp">Tout est fait<br><span class="gold">pour vous</span></h2></div>
+  <ul>
+    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Sous-titres mot à mot</li>
+    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Cadré sur le visage</li>
+    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Titres et hashtags écrits</li>
+    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Vertical ou 16:9</li>
+  </ul>
+</section>
+
+<section class="scene" id="s8">
+  <h2 class="disp"><span class="w">Une vidéo.</span><br><span class="w gold">Vos meilleurs clips.</span></h2>
+  <div class="price">Dès 19 € par mois<small>Sans engagement · résiliable en 2 clics</small></div>
+  <div class="cta">Lien en bio →</div>
+  <div class="logo"><img src="../../clipper/web/static/logo.svg" alt="">Clipper<i>/</i></div>
+</section>
+
+<div id="brand"><img src="../../clipper/web/static/logo.svg" alt=""><span>Clipper<i>/</i></span></div>
+
+<script>
+// Rendu déterministe : render(t) dessine l'image à l'instant t (secondes). Aucune animation CSS.
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const p = (t, a, b) => clamp((t - a) / (b - a));
+const out3 = (x) => 1 - Math.pow(1 - x, 3);
+const back = (x) => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+
+const SCENES = [
+  ["s1", 0, 4.4], ["s2", 4.4, 8.6], ["s3", 8.6, 11.6], ["s4", 11.6, 17.2],
+  ["s5", 17.2, 23.6], ["s6", 23.6, 31.0], ["s7", 31.0, 35.0], ["s8", 35.0, 40.0],
+];
+const DURATION = 40;
+const FADE = 0.35;
+
+// Contenu généré une fois
+const wave = $("#s5 .wave");
+const HOT = [[0.12, 0.22], [0.47, 0.58], [0.78, 0.86]];
+for (let i = 0; i < 70; i++) {
+  const x = i / 70, hot = HOT.some(([a, b]) => x >= a && x <= b);
+  const el = document.createElement("i");
+  el.dataset.h = hot ? 0.65 + 0.35 * Math.abs(Math.sin(i * 1.7)) : 0.15 + 0.35 * Math.abs(Math.sin(i * 2.3) * Math.cos(i * .7));
+  el.dataset.x = x; if (hot) el.className = "hot";
+  wave.append(el);
+}
+const track = $("#s5 .track");
+HOT.forEach(([a, b], k) => {
+  const bar = document.createElement("b"); bar.style.left = a * 100 + "%"; bar.style.width = (b - a) * 100 + "%"; track.append(bar);
+  const lab = document.createElement("span"); lab.textContent = "🔥 " + [94, 88, 81][k]; lab.style.left = (a + b) / 2 * 100 + "%"; track.append(lab);
+});
+const tl = $("#s2 .tl");
+for (let i = 0; i < 9; i++) { const c = document.createElement("i"); c.className = "cut"; c.style.left = (6 + i * 10.5) + "%"; tl.append(c); }
+
+function words(sel, t, start, step = 0.12, dur = 0.5, dy = 60) {
+  $$(sel).forEach((el, i) => {
+    const x = out3(p(t, start + i * step, start + i * step + dur));
+    el.style.opacity = x; el.style.transform = `translateY(${(1 - x) * dy}px)`;
+  });
+}
+function rise(el, t, a, b, dy = 80, scale = 1) {
+  const x = out3(p(t, a, b));
+  el.style.opacity = x; el.style.transform = `translateY(${(1 - x) * dy}px) scale(${lerp(scale, 1, x)})`;
+}
+
+const DRAW = {
+  s1(t) {
+    rise($("#s1 .vid"), t, 0, 0.6, 60, .92);
+    $("#s1 .bar i").style.width = (2 + p(t, 0, 4.4) * 30) + "%";
+    words("#s1 h1 .w", t, 0.3, 0.14);
+    words("#s1 p .w", t, 2.0, 0.28);
+  },
+  s2(t) {
+    rise($("#s2 .tl"), t, 0, 0.5, 40);
+    $$("#s2 .cut").forEach((c, i) => { const x = p(t, 0.2 + i * 0.12, 0.4 + i * 0.12); c.style.opacity = x;
+      c.style.transform = `translateX(${Math.sin(t * 40 + i) * 4 * x}px)`; });
+    words("#s2 h2 .w", t, 0.3, 0.12);
+    words("#s2 p .w", t, 1.6, 0.2);
+    $("#s2 .strike").style.setProperty("--s", out3(p(t, 2.7, 3.3)));
+  },
+  s3(t) {
+    const x = back(p(t, 0, 0.7));
+    const img = $("#s3 img"); img.style.opacity = p(t, 0, .3); img.style.transform = `scale(${lerp(.3, 1, x)}) rotate(${(1 - x) * -20}deg)`;
+    rise($("#s3 .word"), t, 0.35, 0.95, 60);
+    const sl = $("#s3 .word i"); sl.style.transform = `translateX(${(1 - out3(p(t, 0.8, 1.2))) * 60}px)`;
+    rise($("#s3 p"), t, 0.9, 1.5, 40);
+  },
+  s4(t) {
+    rise($("#s4 .head"), t, 0, 0.5, 50);
+    rise($("#s4 .phone"), t, 0.2, 0.9, 200);
+    const tap = $("#s4 .tap"), tp = p(t, 1.5, 2.1);
+    tap.style.opacity = tp > 0 && tp < 1 ? 1 - tp : 0; tap.style.transform = `scale(${lerp(.4, 1.6, tp)})`;
+    $("#s4 .btn").style.transform = `scale(${t > 1.5 && t < 1.8 ? .95 : 1})`;
+    const f = $("#s4 .file"); rise(f, t, 2.0, 2.4, 30);
+    const pct = Math.round(out3(p(t, 2.3, 4.6)) * 100);
+    $("#s4 .file .pb i").style.width = pct + "%";
+    $("#s4 .pct").textContent = pct < 100 ? `Envoi… ${pct} %` : "Envoyée ✓ · l'IA démarre";
+    $("#s4 .pct").style.color = pct < 100 ? "" : "var(--cyan)";
+  },
+  s5(t) {
+    rise($("#s5 .head"), t, 0, 0.5, 50);
+    rise($("#s5 .frame"), t, 0.2, 0.7, 60);
+    const scanX = p(t, 0.8, 4.6);
+    $("#s5 .scan").style.left = scanX * 100 + "%";
+    $("#s5 .scan").style.opacity = scanX > 0 && scanX < 1 ? 1 : 0;
+    $$("#s5 .wave i").forEach((el) => {
+      const seen = scanX >= +el.dataset.x;
+      el.style.height = (seen ? +el.dataset.h : 0.08) * 100 + "%";
+      el.style.opacity = seen ? 1 : 0.4;
+      el.style.background = seen ? "" : "rgba(255,255,255,.18)";
+    });
+    $$("#s5 .track b").forEach((b, k) => { const x = out3(p(t, 0.8 + HOT[k][1] * 3.8, 1.2 + HOT[k][1] * 3.8)); b.style.transform = `scaleX(${x})`; });
+    $$("#s5 .track span").forEach((s, k) => { const x = back(p(t, 1.0 + HOT[k][1] * 3.8, 1.4 + HOT[k][1] * 3.8));
+      s.style.opacity = clamp(x); s.style.transform = `translateX(-50%) scale(${lerp(.5, 1, x)})`; });
+    rise($("#s5 .track"), t, 0.3, 0.7, 30);
+    rise($("#s5 .wave"), t, 0.3, 0.7, 30);
+  },
+  s6(t) {
+    rise($("#s6 .head"), t, 0, 0.5, 50);
+    $$("#s6 .clip").forEach((c, i) => {
+      const x = back(p(t, 0.3 + [1, 0, 2][i] * 0.18, 0.9 + [1, 0, 2][i] * 0.18));
+      c.style.opacity = clamp(x * 1.5); c.style.transform = `translateY(${(1 - x) * 300}px) rotate(${[-4, 0, 4][i] * (1 - clamp(x))}deg)`;
+    });
+    // sous-titres karaoké : un mot actif à la fois
+    const caps = $$("#s6 .clip.big .cap span");
+    const k = Math.floor((t - 1.2) / 0.38);
+    caps.forEach((s, i) => { s.className = i === k % caps.length && t > 1.2 ? "on" : ""; s.style.opacity = t > 1.2 && i <= Math.max(k, 0) ? 1 : (t > 1.2 ? .35 : 0); });
+    rise($("#s6 .clip.big .ttl"), t, 1.0, 1.4, 20);
+    rise($("#s6 .pbtn"), t, 3.6, 4.1, 50);
+    const press = t > 4.6 && t < 4.85; $("#s6 .pbtn").style.transform += press ? " scale(.95)" : "";
+    $$("#s6 .chips span").forEach((s, i) => { const x = back(p(t, 4.9 + i * 0.18, 5.3 + i * 0.18)); s.style.opacity = clamp(x); s.style.transform = `scale(${lerp(.4, 1, x)})`; });
+  },
+  s7(t) {
+    rise($("#s7 .head"), t, 0, 0.5, 50);
+    $$("#s7 li").forEach((li, i) => {
+      const x = out3(p(t, 0.4 + i * 0.4, 0.9 + i * 0.4));
+      li.style.opacity = x; li.style.transform = `translateX(${(1 - x) * -160}px)`;
+      const path = li.querySelector("path"); path.style.strokeDasharray = 30; path.style.strokeDashoffset = 30 * (1 - p(t, 0.7 + i * 0.4, 1.0 + i * 0.4));
+    });
+  },
+  s8(t) {
+    words("#s8 h2 .w", t, 0.1, 0.4, 0.6, 80);
+    rise($("#s8 .price"), t, 1.1, 1.6, 40);
+    const c = $("#s8 .cta"); rise(c, t, 1.6, 2.1, 40, .8);
+    if (t > 2.4) c.style.transform += ` scale(${1 + 0.03 * Math.sin((t - 2.4) * 6)})`;
+    rise($("#s8 .logo"), t, 2.1, 2.6, 30);
+  },
+};
+
+function render(t) {
+  for (const [id, a, b] of SCENES) {
+    const el = document.getElementById(id);
+    const last = id === "s8";
+    // la scène suivante n'apparaît qu'une fois la précédente presque partie (pas de textes superposés)
+    const inA = a === 0 ? 0 : a + 0.18;
+    const op = t < a || t > b + 0.22 ? 0 : Math.min(a === 0 ? 1 : p(t, inA, inA + FADE), last ? 1 : 1 - p(t, b, b + 0.22));
+    el.style.opacity = op;
+    el.style.visibility = op > 0 ? "visible" : "hidden";
+    // léger recul en sortie
+    el.style.transform = !last && t > b ? `scale(${1 - 0.04 * p(t, b, b + 0.22)})` : "";
+    if (op > 0) DRAW[id](Math.max(0, t - (a === 0 ? 0 : a + 0.18)));
+  }
+  // barre de progression des 3 étapes + filigrane
+  const stepsOn = t >= 11.6 && t < 31.3;
+  $("#steps").style.opacity = stepsOn ? Math.min(p(t, 11.6, 12.0), 1 - p(t, 31.0, 31.3)) : 0;
+  [[11.6, 17.2], [17.2, 23.6], [23.6, 31.0]].forEach(([a, b], i) => { $$("#steps i")[i].style.transform = `scaleX(${p(t, a, b)})`; });
+  $("#brand").style.opacity = t > 11.6 && t < 35 ? Math.min(p(t, 11.6, 12.0), 1 - p(t, 34.6, 35)) * 0.9 : 0;
+  // fond qui respire doucement
+  $("#bg").style.transform = `scale(${1.04 + 0.02 * Math.sin(t / 3)}) translateY(${Math.sin(t / 5) * 12}px)`;
+}
+window.render = render; window.DURATION = DURATION;
+render(new URLSearchParams(location.search).has("t") ? +new URLSearchParams(location.search).get("t") : 0);
+</script>
+</body>
+</html>
