@@ -558,7 +558,8 @@ def create_app(cfg: Config) -> FastAPI:
     def fmt_credits(n) -> str:
         return f"{int(n):,}".replace(",", "\u202f")  # 15 000 (espace fine insécable)
 
-    templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt, credits=fmt_credits, num=fmt_credits)
+    templates.env.filters.update(ts=fmt_ts, dur=fmt_duration, local_dt=local_dt, credits=fmt_credits, num=fmt_credits,
+                            money=lambda x: f"{float(x or 0):.2f}".replace('.', ','))
     plans_shown = {k: {**p, "credits": accounts.plan_credits(cfg, p)} for k, p in accounts.plans(cfg).items()}
     templates.env.globals.update(PROGRESS_STEPS=PROGRESS_STEPS)
     templates.env.globals.update(STATUS_LABELS=STATUS_LABELS, CLIP_LABELS=CLIP_LABELS,

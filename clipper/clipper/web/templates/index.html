@@ -51,10 +51,10 @@
   <div id="upload-progress" class="upload-progress" hidden role="progressbar" aria-label="Envoi du fichier"><div></div><span></span></div>
 
   <ul class="stats-chips" aria-label="Résumé">
-    <li><strong>{{ videos|length }}</strong> vidéo(s)</li>
+    <li><strong>{{ videos|length }}</strong> vidéo{{ "s" if videos|length > 1 }}</li>
     {% if user.is_admin %}
-    <li><strong>{{ uploads_left }}</strong> publication(s) possible(s) aujourd'hui</li>
-    <li><strong>{{ "%.2f"|format(total_cost) }} $</strong> dépensés</li>
+    <li><strong>{{ uploads_left }}</strong> publication{{ "s" if uploads_left > 1 }} possible{{ "s" if uploads_left > 1 }} aujourd'hui</li>
+    <li><strong>{{ total_cost|money }} $</strong> dépensé{{ "s" if total_cost >= 2 }}</li>
     {% elif usage.active %}
     <li><strong>{{ usage.credits_left|credits }}</strong> crédit{{ "s" if usage.credits_left > 1 }} restant{{ "s" if usage.credits_left > 1 }} sur {{ usage.credits_limit|credits }}</li>
     <li><strong>{{ "%.1f"|format(usage.used_h)|replace('.', ',') }} h</strong> sur {{ usage.limit_h|int }} h utilisées ce mois-ci</li>
@@ -106,8 +106,8 @@
           {% elif v.paused %}<span class="pill pill-en_revue">En file d'attente</span>
           {% else %}<span class="pill pill-en_revue">L'IA prépare vos clips…</span>{% endif %}
           <span>{{ v.duration|ts }}</span>
-          {% if v.n_total %}<span>{{ v.n_total }} clip(s){% if v.n_valid %} · {{ v.n_valid }} validé(s){% endif %}</span>{% endif %}
-          {% if user.is_admin %}<span>{{ "%.2f"|format(v.cost) }} $</span>{% endif %}
+          {% if v.n_total %}<span>{{ v.n_total }} clip{{ "s" if v.n_total > 1 }}{% if v.n_valid %} · {{ v.n_valid }} validé{{ "s" if v.n_valid > 1 }}{% endif %}</span>{% endif %}
+          {% if user.is_admin %}<span>{{ v.cost|money }} $</span>{% endif %}
         </div>
         {% if v.paused and not user.is_admin and v.status != 'en_revue' %}
         <p class="pause-note">Petite pause de notre côté : votre vidéo est bien reçue et repartira toute seule. L'équipe est prévenue. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en file d\'attente')|urlencode }}">Une question ?</a></p>
@@ -138,7 +138,7 @@
           <button class="btn" type="button" data-delete-video="{{ v.id }}">Retirer la vidéo</button>
           {% if user.is_admin %}<a class="btn" href="/video/{{ v.id }}">Détail</a>{% endif %}
         {% elif v.status == 'en_revue' %}
-          <a class="btn primary" href="/video/{{ v.id }}">{% if user.is_admin and v.n_candidates %}Revoir {{ v.n_candidates }} clip(s){% else %}Voir les {{ v.n_total }} clip(s){% endif %}</a>
+          <a class="btn primary" href="/video/{{ v.id }}">{% if user.is_admin and v.n_candidates %}Revoir {{ v.n_candidates }} clip{{ "s" if v.n_candidates > 1 }}{% else %}{% if v.n_total > 1 %}Voir les {{ v.n_total }} clips{% else %}Voir le clip{% endif %}{% endif %}</a>
         {% endif %}
         {% if v.error %}<button class="btn" type="button" data-retry="{{ v.id }}">Réessayer</button>
           {% if not v.n_total %}<button class="btn" type="button" data-delete-video="{{ v.id }}">Retirer</button>{% endif %}{% endif %}
@@ -160,7 +160,7 @@
       <div class="quota-bar" role="progressbar" aria-label="Quota YouTube restant" aria-valuemin="0" aria-valuemax="{{ quota_max }}" aria-valuenow="{{ quota_left }}">
         <div style="width: {{ (100 * quota_left / quota_max)|round|int }}%"></div>
       </div>
-      <span><strong>{{ uploads_left }}</strong> clip(s) encore publiable(s) aujourd'hui · remise à zéro vers 9 h</span>
+      <span><strong>{{ uploads_left }}</strong> clip{{ "s" if uploads_left > 1 }} encore publiable{{ "s" if uploads_left > 1 }} aujourd'hui · remise à zéro vers 9 h</span>
     </div>
     <p class="hint">Les clips partent en <strong>privé</strong> avec une date programmée : YouTube les rend publics tout seul à l'heure prévue.</p>
     <div class="two-cols">

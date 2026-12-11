@@ -120,7 +120,7 @@
   <h3 class="chart-title" id="t-month">Clips créés par mois</h3>
   <div class="colchart" role="img" aria-labelledby="t-month" aria-describedby="month-table">
     {% for m in r.monthly %}
-    <div class="col" tabindex="0" title="{{ m.label }} : {{ m.n }} clip(s)" aria-label="{{ m.label }} : {{ m.n }} clip(s)">
+    <div class="col" tabindex="0" title="{{ m.label }} : {{ m.n }} clip{{ "s" if m.n > 1 }}" aria-label="{{ m.label }} : {{ m.n }} clip{{ "s" if m.n > 1 }}">
       <span class="col-value">{{ m.n }}</span>
       <span class="col-bar" style="height: {{ (100 * m.n / r.monthly_max)|round(1) if m.n else 0 }}%"></span>
       <span class="col-label">{{ m.label }}</span>

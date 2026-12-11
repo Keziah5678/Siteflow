@@ -5,9 +5,9 @@
   <a href="/" class="back-link">← Toutes les vidéos</a>
   <h1 class="video-h1">{{ video.title }}</h1>
   <ul class="stats-chips">
-    <li><strong>{{ clips|length }}</strong> clip(s) proposé(s)</li>
+    <li><strong>{{ clips|length }}</strong> clip{{ "s" if clips|length > 1 }} proposé{{ "s" if clips|length > 1 }}</li>
     <li>{{ FORMATS.get(video.format, {}).get('label', video.format) }}</li>
-    {% if user.is_admin %}<li><strong>{{ "%.2f"|format(cost) }} $</strong> pour cette vidéo</li>{% endif %}
+    {% if user.is_admin %}<li><strong>{{ cost|money }} $</strong> pour cette vidéo</li>{% endif %}
   </ul>
 </div>
 {% endblock %}
