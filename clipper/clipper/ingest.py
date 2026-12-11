@@ -109,7 +109,7 @@ def extract(cfg: Config, url: str, opts: dict[str, Any], download: bool) -> dict
     for use_proxy in plan:
         attempt = dict(opts)
         if use_proxy and "format" in attempt:
-            h = int(cfg.get("ingest.proxy_max_height", 720))
+            h = int(cfg.get("ingest.proxy_max_height", 1080))
             attempt["format"] = f"bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b"
         try:
             with _ydl(cfg, attempt, use_proxy=use_proxy) as ydl:

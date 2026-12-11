@@ -64,11 +64,29 @@ FONTS_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
 
 def face_center(src: Path, start: float, end: float, samples: int = 7) -> float:
     """Position horizontale (0 à 1) du visage principal sur le segment ; 0,5 si aucun visage."""
+    center, _found, _aspect = face_track(src, start, end, samples)
+    return center
+
+
+def vertical_layout(src: Path, start: float, end: float) -> tuple[str, float]:
+    """Mise en page d'un clip vertical : « visage » (recadré sur la personne qui parle) ou « flou »
+    (image entière en pleine largeur sur un fond flou : jeu vidéo, sport, écran, sans visage).
+    Une source déjà verticale est simplement cadrée."""
+    center, found, aspect = face_track(src, start, end)
+    if aspect and aspect < 0.8:   # source verticale ou presque : rien à recadrer
+        return "visage", 0.5
+    return ("visage", center) if found >= 0.5 else ("flou", 0.5)
+
+
+def face_track(src: Path, start: float, end: float, samples: int = 7) -> tuple[float, float, float]:
+    """(centre horizontal du visage principal, part des images où un visage est vu, largeur/hauteur de la source)."""
     import cv2
 
     detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
     cap = cv2.VideoCapture(str(src))
     centers: list[float] = []
+    tried = 0
+    aspect = 0.0
     try:
         for i in range(samples):
             t = start + (end - start) * (i + 0.5) / samples
@@ -77,6 +95,8 @@ def face_center(src: Path, start: float, end: float, samples: int = 7) -> float:
             if not ok:
                 continue
             h, w = img.shape[:2]
+            tried += 1
+            aspect = w / h if h else 0.0
             scale = 640 / w if w > 640 else 1.0
             gray = cv2.cvtColor(cv2.resize(img, None, fx=scale, fy=scale), cv2.COLOR_BGR2GRAY)
             faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=6,
@@ -86,10 +106,11 @@ def face_center(src: Path, start: float, end: float, samples: int = 7) -> float:
                 centers.append((x + fw / 2) / gray.shape[1])
     finally:
         cap.release()
+    found = len(centers) / tried if tried else 0.0
     if not centers:
-        return 0.5
+        return 0.5, 0.0, aspect
     centers.sort()
-    return round(centers[len(centers) // 2], 4)  # médiane : un faux positif ne fait pas sauter le cadre
+    return round(centers[len(centers) // 2], 4), found, aspect  # médiane : un faux positif ne fait pas sauter le cadre
 
 
 def _ass_time(t: float) -> str:
@@ -191,10 +212,21 @@ def _filter_path(path: Path) -> str:
     return str(path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
-def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None) -> str:
+def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str = "visage") -> str:
     if fmt != "vertical":
         vf = ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
               "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
+        if ass:
+            vf += f",subtitles=filename='{_filter_path(ass)}':fontsdir='{_filter_path(FONTS_DIR)}'"
+        return vf + ",format=yuv420p"
+    if layout == "flou":
+        # Image entière en pleine largeur (1080 px), centrée sur un fond flou tiré de la même vidéo.
+        # Le fond est flouté en petit puis agrandi : rapide, et sans bandes noires.
+        vf = ("split=2[fond][avant];"
+              "[fond]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=12:2,"
+              "eq=brightness=-0.12:saturation=1.15,scale=1080:1920:flags=bilinear[f];"
+              "[avant]scale=1080:-2:flags=lanczos[a];"
+              "[f][a]overlay=(W-w)/2:(H-h)/2-120,setsar=1")
         if ass:
             vf += f",subtitles=filename='{_filter_path(ass)}':fontsdir='{_filter_path(FONTS_DIR)}'"
         return vf + ",format=yuv420p"
@@ -218,7 +250,8 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
         style = caption_style(style or cfg.get("caption_style"))
         ass = write_ass(caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None),
                         out.with_suffix(".ass"), style, landscape=fmt != "vertical")
-    vf = video_filter(fmt, face_center(src, start, end) if fmt == "vertical" else 0.5, ass)
+    layout, cx = vertical_layout(src, start, end) if fmt == "vertical" else ("visage", 0.5)
+    vf = video_filter(fmt, cx, ass, layout)
     tmp = out.with_suffix(".tmp.mp4")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
            "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{duration:.3f}",

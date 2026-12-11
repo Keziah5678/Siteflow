@@ -86,7 +86,7 @@ def test_proxy_seulement_en_secours(cfg, db, monkeypatch):
     info = ingest.extract(cfg, "https://www.youtube.com/watch?v=x", {"format": "bv*[height<=1080]"}, True)
     assert info["id"] == "x"
     assert FakeYDL.calls[0][0] is False and FakeYDL.calls[1][0] is True
-    assert "720" in FakeYDL.calls[1][1]  # proxy facturé au Go : 720p maximum
+    assert "1080" in FakeYDL.calls[1][1]  # proxy facturé au Go : 1080p maximum (réglage ingest.proxy_max_height)
     assert alerts == ["cookies"] and cookies.status(cfg)["ok"] is False
 
     # Les cookies marchent : le proxy n'est pas utilisé du tout.
