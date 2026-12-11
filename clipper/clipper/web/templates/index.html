@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block hero %}
 <div class="hero">
   {% if not user.is_admin %}
@@ -36,7 +37,7 @@
     <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
     {% include "_format_choice.html" %}
     <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédit{{ "s" if usage.credits_left > 1 }}</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
-    <a class="link-option-btn" href="/lien">🔗 Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
+    <a class="link-option-btn" href="/lien">{{ icon('lien') }}Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
   </div>
   {% else %}
   <div class="upload-hero">
@@ -57,7 +58,7 @@
     <input id="upload-file" type="file" accept="video/*" class="sr-only">
   </div>
   {% include "_format_choice.html" %}
-  <a class="link-option-btn" href="/lien">🔗 Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
+  <a class="link-option-btn" href="/lien">{{ icon('lien') }}Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>
   {% else %}
   <div class="upload-hero">
     <a class="btn gold big" href="/compte#offres">Choisir un abonnement</a>

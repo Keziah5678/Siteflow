@@ -1331,3 +1331,18 @@ body:not(.cine) .fp-play::after { border: 0; width: 16px; height: 22px; backgrou
 .text-edit [data-overlay-title] { width: 100%; margin: 4px 0 10px; }
 .text-edit [data-overlay-title]:disabled { opacity: .45; }
 .text-edit .text-status { margin-top: 8px; }
+
+/* Icônes dessinées au trait (_icons.html) à la place des émoticônes : menus, pied de page, boutons */
+.ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; }
+.nav .ico { width: 18px; height: 18px; }
+.footer-links a { display: inline-flex; align-items: center; gap: 6px; }
+.footer-links .ico { width: 16px; height: 16px; opacity: .8; }
+.link-option-btn .ico, .cine-links .ico, .center-note .ico { margin-right: 6px; }
+.text-edit summary .ico { margin-right: 6px; color: var(--cyan, #50dcff); }
+.tabbar .tab-ico { display: none; }
+@media (max-width: 700px) {
+  .tabbar .tab-ico { display: block; width: 24px; height: 24px; opacity: .7; transition: opacity .2s, transform .2s, color .2s; }
+  .tabbar a[aria-current="page"] .tab-ico { opacity: 1; color: var(--cyan, #50dcff); transform: translateY(-1px); }
+}
+@media (max-width: 700px) { body:not(.cine) .nav .ico { width: 24px; height: 24px; } }
+@media (prefers-reduced-motion: reduce) { .tabbar .tab-ico { transition: none; } }

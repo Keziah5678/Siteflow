@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Clipper · Vos vidéos transformées en clips viraux par l'IA{% endblock %}
 {% block body_class %}cine{% endblock %}
 
@@ -30,7 +31,7 @@
       <a class="cine-btn gold" href="/inscription">Commencer</a>
       <a class="cine-btn ghost" href="#tarifs">Voir les tarifs</a>
     </div>
-    <p class="cine-links"><a href="/telecharger">📲 Télécharger l'appli</a><a href="/pro">Professionnels : accès Pro →</a></p>
+    <p class="cine-links"><a href="/telecharger">{{ icon('appli') }}Télécharger l'appli</a><a href="/pro">Professionnels : accès Pro →</a></p>
   </div>
   <p class="cine-side" aria-hidden="true">16:9 ou 9:16 · Sous-titré · Titré</p>
   <a class="cine-scroll" href="#t-how"><span>Défiler</span></a>

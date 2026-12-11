@@ -1,6 +1,7 @@
+{% from "_icons.html" import icon %}
 {# Texte sur la vidéo : position des sous-titres et du titre, ou rien du tout (c = clip_dict) #}
 <details class="clip-edit text-edit" data-text-edit="{{ c.id }}">
-  <summary>✏️ Texte sur la vidéo</summary>
+  <summary>{{ icon('crayon') }}Texte sur la vidéo</summary>
   <p class="muted small">Choisissez où placer le texte, ou retirez-le pour ajouter le vôtre dans TikTok ou YouTube.</p>
   <fieldset class="pos-pick">
     <legend class="field-label">Sous-titres</legend>

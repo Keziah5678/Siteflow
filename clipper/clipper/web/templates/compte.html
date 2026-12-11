@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Mon compte · Clipper{% endblock %}
 {% block hero %}
 <div class="hero hero-compact">
@@ -157,7 +158,7 @@
 </section>
 {% endif %}
 
-<p class="center-note"><a class="btn" href="/telecharger">📲 Installer Clipper sur mon téléphone</a></p>
+<p class="center-note"><a class="btn" href="/telecharger">{{ icon('appli') }}Installer Clipper sur mon téléphone</a></p>
 <p class="center-note"><a href="/logout">Se déconnecter</a></p>
 
 {% endblock %}
