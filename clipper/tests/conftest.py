@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def cfg(tmp_path: Path):
     data = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
     data["paths"] = {"data_dir": str(tmp_path / "data"), "prompts_dir": str(ROOT / "prompts")}
+    data["analytics"] = {"posthog_key": ""}  # jamais d'envoi réel à PostHog pendant les tests
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
     return load_config(tmp_path / "config.yaml")
 

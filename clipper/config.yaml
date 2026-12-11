@@ -174,3 +174,7 @@ assistant:                # assistant Clipper (questions des clients)
 devices:
   max: 1                 # appareils actifs en même temps par compte client
   swaps_per_month: 2     # changements d'appareil que le client peut faire lui-même sur 30 jours
+
+analytics:                 # mesure d'audience sans cookie (analytics.py) : PostHog, hébergé en Europe
+  posthog_key: phc_zKVAZswPi8pLoaS9ju6MCKvdXkVBB25jtccQGz9ZBtS4   # jeton public du projet (fait pour être publié)
+  posthog_host: https://eu.i.posthog.com

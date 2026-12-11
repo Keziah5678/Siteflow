@@ -25,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, ambassador, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
+from .. import (accounts, ambassador, analytics, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import scenes
@@ -169,6 +169,41 @@ def create_app(cfg: Config) -> FastAPI:
                 return JSONResponse({"error": "Session expirée : reconnectez-vous"}, status_code=401)
             return RedirectResponse("/login", status_code=303)
         return await call_next(request)
+
+    def client_ip(request: Request) -> str:
+        return request.headers.get("x-forwarded-for", request.client.host if request.client else "").split(",")[0].strip()
+
+    def visitor(request: Request) -> str:
+        return analytics.visitor_id(str(key), client_ip(request), request.headers.get("user-agent", ""))
+
+    def track(request: Request, event: str, props: dict | None = None, user=None) -> None:
+        """Étape du parcours client vers PostHog (jamais l'administrateur, jamais bloquant)."""
+        try:
+            u = user if user is not None else getattr(request.state, "user", None)
+            if u is not None and u["is_admin"]:
+                return
+            analytics.track(cfg, event, analytics.user_id(u["id"]) if u is not None else visitor(request), props)
+        except Exception as exc:  # noqa: BLE001
+            get_logger("web").debug("Mesure %s : %s", event, exc)
+
+    @app.middleware("http")
+    async def measure(request: Request, call_next):
+        resp = await call_next(request)
+        try:
+            path = request.url.path
+            if (request.method == "GET" and resp.status_code == 200 and analytics.enabled(cfg)
+                    and "text/html" in resp.headers.get("content-type", "")
+                    and not path.startswith(analytics.SKIP_PREFIXES)):
+                ua = request.headers.get("user-agent", "")
+                u = getattr(request.state, "user", None)
+                if not analytics.is_bot(ua) and not (u is not None and u["is_admin"]):
+                    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+                    analytics.pageview(cfg, analytics.user_id(u["id"]) if u is not None else visitor(request),
+                                       f"https://{host}{path}", path, dict(request.query_params),
+                                       request.headers.get("referer", ""), ua, client_ip(request), host)
+        except Exception as exc:  # noqa: BLE001
+            get_logger("web").debug("Mesure de la page : %s", exc)
+        return resp
 
     def need_admin(request: Request):
         user = request.state.user
@@ -373,6 +408,11 @@ def create_app(cfg: Config) -> FastAPI:
         devices.register(d, uid, token, request.headers.get("user-agent", ""))
         resp = set_device(set_session(RedirectResponse(target, status_code=303), uid), token)
         resp.delete_cookie(growth.REF_COOKIE)
+        new_user = d.user(uid)
+        analytics.identify(cfg, visitor(request), uid, {"inscrit_le": now()[:10]})
+        track(request, "inscription", {"offre": plan or "", "periode": interval, "ambassadeur": form.get("amb") == "1",
+                                       "parraine": bool(new_user["referred_by"]),
+                                       "paiement_ouvert": target.startswith("http")}, user=new_user)
         return resp
 
     def confirm_and_announce(d: DB, user, session_id: str) -> bool:
@@ -385,6 +425,12 @@ def create_app(cfg: Config) -> FastAPI:
                 growth.on_activated(cfg, d, fresh)  # date d'activation, mois offerts du parrainage
             except Exception as exc:  # noqa: BLE001
                 get_logger("web").error("Parrainage à l'activation : %s", exc)
+            try:
+                analytics.track(cfg, "abonnement_active", analytics.user_id(fresh["id"]), {
+                    "offre": fresh["plan"] or "", "fondateur": bool(fresh["founder"]),
+                    "$set": {"offre": fresh["plan"] or "", "abonne": True}})
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 automation.new_subscriber(cfg, d, d.user(user["id"]))
             except Exception as exc:  # noqa: BLE001
@@ -502,12 +548,17 @@ def create_app(cfg: Config) -> FastAPI:
     async def api_ambassador_apply(request: Request):
         def go(d, user, body):
             row = ambassador.apply(cfg, d, user, str(body.get("platform", "")), str(body.get("profile", "")))
+            track(request, "ambassadeur_candidature", {"plateforme": row["platform"]}, user=user)
             return {"ok": True, "code": row["code"]}
         return await amb_call(request, go)
 
     @app.post("/api/ambassador/check")
     async def api_ambassador_check(request: Request):
-        return await amb_call(request, lambda d, user, body: {"ok": True, **ambassador.check(cfg, d, user)})
+        def go(d, user, body):
+            r = ambassador.check(cfg, d, user)
+            track(request, "ambassadeur_verification", {"resultat": r.get("status", "")}, user=user)
+            return {"ok": True, **r}
+        return await amb_call(request, go)
 
     @app.post("/api/ambassador/payout")
     async def api_ambassador_payout(request: Request):
@@ -519,8 +570,11 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.post("/api/ambassador/withdraw")
     async def api_ambassador_withdraw(request: Request):
-        return await amb_call(request, lambda d, user, body: {
-            "ok": True, "amount": ambassador.request_withdrawal(cfg, d, user)})
+        def go(d, user, body):
+            amount = ambassador.request_withdrawal(cfg, d, user)
+            track(request, "retrait_demande", user=user)
+            return {"ok": True, "amount": amount}
+        return await amb_call(request, go)
 
     @app.post("/api/admin/ambassador/app/{app_id}")
     async def api_admin_ambassador_app(request: Request, app_id: int):
@@ -933,6 +987,7 @@ def create_app(cfg: Config) -> FastAPI:
                 ingest.import_link(c, d, url, user=d.user(user["id"]), fmt=fmt)
                 pipeline.run(c, d)
             runner.submit(f"lien:{url}", "Import de la vidéo", job)
+            track(request, "video_importee", {"source": "drive_dropbox", "format": fmt})
             return {"ok": True, "added": 1}
         try:
             # Lecture du lien tout de suite : le client voit l'erreur (lien privé, forfait…) dans la page.
@@ -945,6 +1000,7 @@ def create_app(cfg: Config) -> FastAPI:
         if not added:
             raise HTTPException(400, "Cette vidéo est déjà dans votre liste" if dupes else "Vidéo trop courte pour en tirer des clips")
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
+        track(request, "video_importee", {"source": "lien", "format": fmt})
         return {"ok": True, "added": added}
 
     @app.post("/api/run")
@@ -1169,8 +1225,10 @@ def create_app(cfg: Config) -> FastAPI:
         body = await request.json()
         d = db()
         try:
-            return await run_in_threadpool(assistant.ask, cfg, d, request.state.user, guest,
-                                           str(body.get("message", "")), watch.links_ok(cfg))
+            r = await run_in_threadpool(assistant.ask, cfg, d, request.state.user, guest,
+                                        str(body.get("message", "")), watch.links_ok(cfg))
+            track(request, "assistant_question", {"transmis_equipe": bool(isinstance(r, dict) and r.get("escalated"))})
+            return r
         except assistant.AssistantError as exc:
             raise HTTPException(400, str(exc))
 
@@ -1672,6 +1730,8 @@ def create_app(cfg: Config) -> FastAPI:
             tmp.unlink(missing_ok=True)
             raise HTTPException(400, str(exc))
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
+        track(request, "video_importee", {"source": "fichier", "format": pick_format(format, user),
+                                           "taille_mo": round(size / 1e6)})
         return {"ok": True, "video_id": video_id}
 
     # --- Clipper pour un créateur : import d'un lien Drive / Dropbox ------------------

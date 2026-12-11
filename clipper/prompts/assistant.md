@@ -149,3 +149,5 @@ CONTEXTE CLIENT (à jour au moment de la question, ne pas le recopier tel quel) 
 
 MESSAGE DU CLIENT :
 {{message}}
+
+- Mesure d'audience : Clipper compte les visites et les grandes étapes (inscription, abonnement, vidéo importée, clips prêts) avec PostHog, hébergé en Europe, depuis le serveur, sans cookie ni script dans le navigateur, jamais avec l'e-mail ni le contenu des vidéos ou des messages (détails : /confidentialite#mesure). Un client qui veut être retiré de la mesure → transmettre à l'équipe (escalate = true).

@@ -48,6 +48,9 @@ def on_video_ready(cfg: Config, db: DB, video_id: str) -> None:
         owner = db.user(v["user_id"]) if v["user_id"] else None
         if owner is not None and not owner["is_admin"]:
             mailer.clips_ready(cfg, owner, v["title"] or "", n, video_id)
+            from . import analytics
+            analytics.track(cfg, "clips_prets", analytics.user_id(owner["id"]), {
+                "nb_clips": n, "publication_auto": auto, "duree_video_min": round((v["duration"] or 0) / 60)})
     if v["user_id"]:
         credits_check(cfg, db, db.user(v["user_id"]))
 

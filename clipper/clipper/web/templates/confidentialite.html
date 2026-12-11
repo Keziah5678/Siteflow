@@ -23,6 +23,15 @@
   <h2>Les services qui nous aident</h2>
   <p>Pour transformer vos vidéos, Clipper envoie le son à un service de transcription (Deepgram) et le texte à un service d'intelligence artificielle (Anthropic, Claude), qui ne s'en servent pas pour entraîner leurs modèles. Le site est hébergé par Railway ; les paiements passent par Stripe.</p>
 
+  <h2 id="mesure">Mesure d'audience</h2>
+  <p>Pour savoir quelles pages sont utiles et où le parcours bloque, Clipper compte les visites et les grandes étapes (inscription, abonnement, vidéo importée, clips prêts) avec PostHog, hébergé dans l'Union européenne. Cette mesure se fait depuis notre serveur, <strong>sans cookie ni script dans votre navigateur</strong> :</p>
+  <ul>
+    <li>un visiteur non connecté est compté avec un code qui change chaque jour, calculé à partir de son adresse IP et de son navigateur, sans qu'on puisse retrouver l'adresse ;</li>
+    <li>un client est compté avec un numéro de compte, jamais avec son e-mail ni le contenu de ses vidéos ou de ses messages ;</li>
+    <li>l'adresse IP sert seulement à connaître le pays, puis elle est effacée.</li>
+  </ul>
+  <p>Vous pouvez vous y opposer en écrivant à l'assistant : votre compte sera retiré de la mesure.</p>
+
   <h2 id="youtube">Votre chaîne YouTube (offre Pro)</h2>
   <p>Clipper utilise les <strong>services d'API de YouTube</strong>. Si vous connectez votre chaîne, Clipper peut :</p>
   <ul>
@@ -40,7 +49,7 @@
   <p>Vous pouvez consulter, corriger ou effacer vos données, et supprimer votre compte vous-même depuis la page Compte. Vous pouvez aussi vous adresser à la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener">cnil.fr</a>).</p>
 
   <h2>Cookies</h2>
-  <p>Un cookie est un petit fichier que le site enregistre dans votre navigateur pour se souvenir de vous. Clipper n'utilise que des cookies indispensables, sans publicité ni mesure d'audience :</p>
+  <p>Un cookie est un petit fichier que le site enregistre dans votre navigateur pour se souvenir de vous. Clipper n'utilise que des cookies indispensables, sans publicité ni cookie de mesure d'audience :</p>
   <ul>
     <li><strong>Connexion</strong> : vous garde connecté pendant 30 jours.</li>
     <li><strong>Appareil</strong> : reconnaît l'appareil lié à votre abonnement, pour que votre compte ne puisse pas être utilisé ailleurs.</li>
