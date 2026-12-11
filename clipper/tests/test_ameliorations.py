@@ -118,7 +118,7 @@ def test_page_de_vente_animee(site):
     page = TestClient(site, base_url="https://testserver").get("/").text
     assert 'class="phone' in page and "demo-caps" in page and "footer-links" in page
     # style cinéma : héros plein écran, séquence épinglée en trois chapitres, images de scène servies
-    assert 'class="cine"' in page and "data-pin" in page and "Clipper.initCine()" in page
+    assert 'class="lp"' in page and "chain.js" not in page and "Clipper.initCine()" not in page
     assert all(f"scene-{n}" in page for n in ("ouverture", "importer", "ia", "publier"))
     client = TestClient(site, base_url="https://testserver")
     assert client.get("/static/img/scene-ia-m.jpg").status_code == 200
