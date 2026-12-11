@@ -1,12 +1,13 @@
 {
-  "_": "Narration de Cléo, scène par scène. « texte » = ce qui s'affiche dans la bulle ; « dit » = orthographe pour la voix (si différente). « min » = durée minimale de la scène (animations). Ton : une amie qui parle à quelqu'un, pas une pub.",
+  "_": "Histoire de Léo racontée par Cléo. Partie 1 (~30 s) : « je n'arrive pas à découper mes vidéos » → Clipper. Partie 2 (~15 s) : « je n'ai pas d'argent pour commencer » → programme ambassadeur. « texte » = bulle ; « dit » = orthographe pour la voix ; « min » = durée minimale de la scène.",
   "scenes": [
-    {"id": "s1",  "min": 2.4, "phrases": [{"texte": "Attends… tu montes encore tes clips à la main ?"}]},
-    {"id": "s2",  "min": 3.0, "phrases": [{"texte": "Franchement, je te comprends."}, {"texte": "Ta vidéo dure une heure…"}]},
-    {"id": "s3",  "min": 3.4, "phrases": [{"texte": "il faut trouver les bons passages, couper, sous-titrer…"}, {"texte": "et ta soirée y passe."}]},
-    {"id": "s5",  "min": 4.6, "phrases": [{"texte": "Moi, c'est Cléo."}, {"texte": "Donne-moi ta vidéo."}]},
-    {"id": "s6",  "min": 5.2, "phrases": [{"texte": "J'écoute tout, du début à la fin…"}, {"texte": "et je garde les moments qui accrochent."}]},
-    {"id": "s7",  "min": 6.4, "phrases": [{"texte": "Et voilà : tes clips sont prêts, cadrés et sous-titrés."}, {"texte": "T'as plus qu'à publier."}]},
-    {"id": "s14", "min": 4.4, "phrases": [{"texte": "Et toi, ta vidéo la plus longue, elle dure combien ?"}, {"texte": "Dis-le moi en commentaire !"}]}
+    {"id": "p1",  "min": 4.0, "phrases": [{"texte": "Lui, c'est Léo."}, {"texte": "Il m'a dit : « je n'arrive pas à découper mes vidéos pour en faire des clips. »", "dit": "Il m'a dit : je n'arrive pas à découper mes vidéos, pour en faire des clips."}]},
+    {"id": "s3",  "min": 3.6, "phrases": [{"texte": "Il coupe, il recommence, il sous-titre…"}, {"texte": "et au bout d'une soirée, toujours aucun clip."}]},
+    {"id": "s5",  "min": 4.6, "phrases": [{"texte": "Alors je lui ai dit : donne-moi ta vidéo."}]},
+    {"id": "s6",  "min": 5.2, "phrases": [{"texte": "J'ai tout écouté, du début à la fin…"}, {"texte": "et j'ai gardé les moments qui accrochent."}]},
+    {"id": "s7",  "min": 7.0, "phrases": [{"texte": "Et voilà : ses clips étaient prêts, cadrés et sous-titrés."}, {"texte": "Il n'avait plus qu'à publier."}]},
+    {"id": "p2",  "min": 3.6, "phrases": [{"texte": "Mais Léo avait un autre souci :"}, {"texte": "« Je n'ai pas d'argent pour commencer. »", "dit": "je n'ai pas d'argent pour commencer."}]},
+    {"id": "s10", "min": 9.0, "phrases": [{"texte": "Alors je lui ai parlé du programme ambassadeur : c'est gratuit."}, {"texte": "Il partage son lien,"}, {"texte": "et il touche 25 % de chaque paiement des abonnés qui viennent par lui.", "dit": "et il touche vingt-cinq pour cent de chaque paiement des abonnés qui viennent par lui."}, {"texte": "Ça peut même lui payer son abonnement."}]},
+    {"id": "s14", "min": 4.2, "phrases": [{"texte": "Et toi, c'est quoi ton blocage ?"}, {"texte": "Dis-le moi en commentaire !"}]}
   ]
 }

@@ -37,16 +37,9 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s1 { padding-top: 360px !important; }
 #s1 h1 { font-size: 136px; }
 
-/* S1 accroche : « tu montes encore tes clips à la main ? » */
-#s1 .tl { width: 920px; height: 130px; border-radius: 22px; position: relative; margin-bottom: 80px; overflow: hidden;
-  background: repeating-linear-gradient(90deg, rgba(255,255,255,.10) 0 3px, transparent 3px 40px), rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); }
-#s1 .tl .cut { position: absolute; top: 0; bottom: 0; width: 6px; background: #ff4d6d; }
-#s1 .tl .cursor { position: absolute; top: -6px; bottom: -6px; width: 8px; border-radius: 4px; background: #fff; box-shadow: 0 0 24px #fff; }
-#s1 .mouse { position: absolute; width: 70px; height: 70px; }
-
 /* S14 question finale */
 #s14 { padding-top: 330px !important; }
-#s14 h2 { font-size: 118px; }
+#s14 h2 { font-size: 130px; }
 #s14 .com { margin-top: 70px; display: inline-flex; align-items: center; gap: 22px; padding: 26px 40px; border-radius: 99px;
   background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.18); font-size: 48px; font-weight: 800; }
 #s14 .com svg { width: 60px; height: 60px; stroke: var(--gold); }
@@ -55,15 +48,28 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s14 .sig i { font-style: normal; color: var(--gold); }
 #s14 .sig small { font-family: Inter, sans-serif; font-size: 34px; font-weight: 600; color: var(--muted); margin-left: 8px; }
 
-/* S2 la vidéo longue */
-#s2 { padding-top: 300px !important; }
-#s2 .vid { width: 920px; aspect-ratio: 16/9; border-radius: 32px; overflow: hidden; position: relative; margin-bottom: 90px;
-  background: url(../../clipper/web/static/img/scene-ia.jpg) center/cover; box-shadow: 0 40px 120px rgba(0,0,0,.6); }
-#s2 .vid .bar { position: absolute; left: 30px; right: 30px; bottom: 30px; height: 12px; border-radius: 9px; background: rgba(255,255,255,.25); }
-#s2 .vid .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px; background: #fff; width: 2%; }
-#s2 .vid .time { position: absolute; right: 30px; top: 26px; font-family: "JetBrains Mono"; font-size: 34px; background: rgba(0,0,0,.6); padding: 6px 14px; border-radius: 10px; }
-#s2 h1 { font-size: 132px; }
-#s2 p { margin-top: 50px; font-size: 58px; font-weight: 700; color: var(--muted); line-height: 1.25; }
+/* Cartes « problème » de Léo (p1, p2) */
+.prob { padding-top: 300px !important; }
+.prob .kicker { margin-bottom: 40px; }
+.prob .leo { width: 230px; height: 230px; }
+.prob .name { margin-top: 18px; font-size: 44px; font-weight: 800; color: var(--muted); }
+.prob .quote { margin-top: 50px; font-size: 100px; }
+.prob .quote .q { color: var(--gold); }
+#p2 .leo { width: 200px; height: 200px; }
+
+/* S10 ambassadeur : 3 étapes */
+#s10 { padding: 0 110px; }
+#s10 ol { list-style: none; margin-top: 60px; width: 100%; display: grid; gap: 28px; }
+#s10 li { display: flex; gap: 32px; align-items: flex-start; padding: 34px 38px; }
+#s10 li .n { flex: none; width: 92px; height: 92px; border-radius: 50%; background: var(--gold); color: #1a0d00; display: grid; place-items: center;
+  font-family: "Clipper Display"; font-size: 56px; }
+#s10 li b { display: block; font-family: "Clipper Display"; font-size: 60px; letter-spacing: -.03em; line-height: 1.05; }
+#s10 li span { display: block; margin-top: 12px; font-size: 38px; font-weight: 600; color: var(--muted); line-height: 1.3; }
+#s10 li .pct25 { font-style: normal; color: var(--gold); }
+
+/* Problème réglé */
+.solved { margin-top: 34px; padding: 16px 34px; border-radius: 99px; background: rgba(46,229,157,.14); border: 2px solid rgba(46,229,157,.6);
+  color: #6ff0bb; font-size: 40px; font-weight: 800; }
 
 /* S3 problème */
 #s3 { padding-top: 340px !important; }
@@ -143,20 +149,25 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 <div id="bg"></div>
 <div id="steps" style="display:none"><b><i></i></b><b><i></i></b><b><i></i></b></div>
 
-<section class="scene txt" id="s1">
-  <div class="tl"><span class="cursor"></span></div>
-  <h1 class="disp"><span class="w">Tu</span> <span class="w">montes</span> <span class="w">encore</span><br><span class="w">tes</span> <span class="w">clips</span><br><span class="w gold">à la main&nbsp;?</span></h1>
-</section>
-
-<section class="scene txt" id="s2">
-  <div class="vid"><div class="time">58:12</div><div class="bar"><i></i></div></div>
-  <h1 class="disp"><span class="w">Ta</span> <span class="w">vidéo</span> <span class="w">dure</span><br><span class="w gold">1 heure…</span></h1>
+<section class="scene txt prob" id="p1">
+  <div class="kicker">Problème n°1</div>
+  <svg class="leo" viewBox="0 0 120 120" aria-hidden="true">
+    <circle cx="60" cy="60" r="60" fill="#2a1650"/>
+    <path d="M18 112c4-22 20-32 42-32s38 10 42 32" fill="#7b2ff7"/><path d="M48 82l12 12 12-12" fill="none" stroke="#c9b8ff" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="60" cy="52" r="24" fill="#e2a982"/>
+    <path d="M35 50c0-18 12-26 26-26 14 0 24 8 24 22-6-6-16-9-26-8-10 1-18 5-24 12z" fill="#2b1a12"/>
+    <circle cx="51" cy="56" r="2.8" fill="#1a0d00"/><circle cx="69" cy="56" r="2.8" fill="#1a0d00"/>
+    <path d="M46 49l9 2M74 49l-9 2" stroke="#2b1a12" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M52 68q8-5 16 0" fill="none" stroke="#1a0d00" stroke-width="2.6" stroke-linecap="round"/>
+  </svg>
+  <div class="name">Léo</div>
+  <h2 class="disp quote"><span class="w q">«</span> <span class="w">Je</span> <span class="w">n'arrive</span> <span class="w">pas</span> <span class="w">à</span> <span class="w">découper</span><br><span class="w">mes</span> <span class="w gold">vidéos</span> <span class="w q">»</span></h2>
 </section>
 
 <section class="scene txt" id="s3">
   <div class="tl"></div>
-  <h2 class="disp"><span class="w">Trouver</span> <span class="w">les</span> <span class="w">bons</span><br><span class="w">passages,</span> <span class="w">couper,</span><br><span class="w">sous-titrer…</span></h2>
-  <p><span class="w">Ta soirée y passe.</span></p>
+  <h2 class="disp"><span class="w">Il</span> <span class="w">coupe,</span> <span class="w">il</span><br><span class="w">recommence,</span><br><span class="w">il</span> <span class="w">sous-titre…</span></h2>
+  <p><span class="w">Une soirée.</span> <span class="w">Zéro clip.</span></p>
 </section>
 
 <section class="scene" id="s5">
@@ -185,10 +196,35 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
     <div class="clip" style="background-image:url(../../clipper/web/static/img/scene-publier-m.jpg)"><span class="score">🔥 81</span><div class="cap">ÇA CHANGE <span class="gold">TOUT</span></div></div>
   </div>
   <div class="publish"><div class="pbtn">Publier</div><div class="chips"><span>TikTok</span><span>YouTube</span><span>Instagram</span></div></div>
+  <div class="solved">✓ Problème n°1 réglé</div>
+</section>
+
+<section class="scene txt prob" id="p2">
+  <div class="kicker">Problème n°2</div>
+  <svg class="leo" viewBox="0 0 120 120" aria-hidden="true">
+    <circle cx="60" cy="60" r="60" fill="#2a1650"/>
+    <path d="M18 112c4-22 20-32 42-32s38 10 42 32" fill="#7b2ff7"/><path d="M48 82l12 12 12-12" fill="none" stroke="#c9b8ff" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="60" cy="52" r="24" fill="#e2a982"/>
+    <path d="M35 50c0-18 12-26 26-26 14 0 24 8 24 22-6-6-16-9-26-8-10 1-18 5-24 12z" fill="#2b1a12"/>
+    <circle cx="51" cy="56" r="2.8" fill="#1a0d00"/><circle cx="69" cy="56" r="2.8" fill="#1a0d00"/>
+    <path d="M46 49l9 2M74 49l-9 2" stroke="#2b1a12" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M52 68q8-5 16 0" fill="none" stroke="#1a0d00" stroke-width="2.6" stroke-linecap="round"/>
+  </svg>
+  <div class="name">Léo</div>
+  <h2 class="disp quote"><span class="w q">«</span> <span class="w">Je</span> <span class="w">n'ai</span> <span class="w">pas</span> <span class="w gold">d'argent</span><br><span class="w">pour</span> <span class="w">commencer</span> <span class="w q">»</span></h2>
+</section>
+
+<section class="scene" id="s10">
+  <div class="head"><h2 class="disp">Le programme<br><span class="gold">ambassadeur</span></h2></div>
+  <ol>
+    <li class="card"><div class="n">1</div><div><b>Compte gratuit</b><span>Pas besoin de payer pour être ambassadeur</span></div></li>
+    <li class="card"><div class="n">2</div><div><b>Partage ton lien</b><span>Sur TikTok ou YouTube, sans nombre d'abonnés requis</span></div></li>
+    <li class="card"><div class="n">3</div><div><b>Touche <em class="pct25">25&nbsp;%</em></b><span>de chaque paiement des abonnés qui viennent par toi, tous les mois</span></div></li>
+  </ol>
 </section>
 
 <section class="scene txt" id="s14">
-  <h2 class="disp"><span class="w">Et</span> <span class="w">toi,</span> <span class="w">ta</span> <span class="w">vidéo</span><br><span class="w">la</span> <span class="w">plus</span> <span class="w">longue,</span><br><span class="w gold">elle</span> <span class="w gold">dure</span><br><span class="w gold">combien&nbsp;?</span></h2>
+  <h2 class="disp"><span class="w">Et</span> <span class="w">toi,</span><br><span class="w">c'est</span> <span class="w">quoi</span><br><span class="w gold">ton</span> <span class="w gold">blocage&nbsp;?</span></h2>
   <div class="com"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Dis-le moi en commentaire</div>
   <div class="sig"><img src="../../clipper/web/static/logo.svg" alt="">Clipper<i>/</i><small>· lien en bio</small></div>
 </section>
@@ -243,10 +279,16 @@ HOT.forEach(([a, b], k) => {
   const bar = document.createElement("b"); bar.style.left = a * 100 + "%"; bar.style.width = (b - a) * 100 + "%"; track.append(bar);
   const lab = document.createElement("span"); lab.textContent = "🔥 " + [94, 88, 81][k]; lab.style.left = (a + b) / 2 * 100 + "%"; track.append(lab);
 });
-for (let i = 0; i < 12; i++) { const c = document.createElement("i"); c.className = "cut"; c.style.left = (4 + i * 8) + "%"; $("#s1 .tl").append(c); }
 const tl = $("#s3 .tl");
 for (let i = 0; i < 9; i++) { const c = document.createElement("i"); c.className = "cut"; c.style.left = (6 + i * 10.5) + "%"; tl.append(c); }
 
+function drawProb(id, t) {
+  rise($(id + " .kicker"), t, 0, 0.3, 20);
+  const leo = $(id + " .leo"), x = back(p(t, 0.05, 0.5));
+  leo.style.opacity = clamp(x * 2); leo.style.transform = `scale(${lerp(.5, 1, x)}) rotate(${Math.sin(t * 3) * 2}deg)`;
+  rise($(id + " .name"), t, 0.3, 0.6, 20);
+  words(id + " .quote .w", t, 0.6, 0.1, 0.4, 50);
+}
 function words(sel, t, start, step = 0.12, dur = 0.5, dy = 60) {
   $$(sel).forEach((el, i) => {
     const x = out3(p(t, start + i * step, start + i * step + dur));
@@ -260,18 +302,8 @@ function rise(el, t, a, b, dy = 80, scale = 1) {
 function pulse(el, t, a) { if (t > a) el.style.transform += ` scale(${1 + 0.03 * Math.sin((t - a) * 6)})`; }
 
 const DRAW = {
-  s1(t) {
-    rise($("#s1 .tl"), t, 0, 0.3, 30);
-    $$("#s1 .cut").forEach((c, i) => { c.style.opacity = t > i * 0.07 ? 1 : 0; });
-    $("#s1 .cursor").style.left = (8 + 84 * (0.5 + 0.5 * Math.sin(t * 7))) + "%";  // on cherche, on cherche…
-    words("#s1 h1 .w", t, 0.05, 0.09, 0.35, 50);
-  },
-  s2(t) {
-    rise($("#s2 .vid"), t, 0, 0.6, 60, .92);
-    $("#s2 .bar i").style.width = (2 + p(t, 0, 4) * 30) + "%";
-    words("#s2 h1 .w", t, 0.3, 0.14);
-    words("#s2 p .w", t, 1.8, 0.26);
-  },
+  p1(t) { drawProb("#p1", t); },
+  p2(t) { drawProb("#p2", t); },
   s3(t) {
     rise($("#s3 .tl"), t, 0, 0.5, 40);
     $$("#s3 .cut").forEach((c, i) => { const x = p(t, 0.2 + i * 0.12, 0.4 + i * 0.12); c.style.opacity = x;
@@ -322,7 +354,16 @@ const DRAW = {
     rise($("#s7 .clip.big .ttl"), t, 1.0, 1.4, 20);
     rise($("#s7 .pbtn"), t, 3.4, 3.9, 50);
     const press = t > 4.4 && t < 4.65; $("#s7 .pbtn").style.transform += press ? " scale(.95)" : "";
+    rise($("#s7 .solved"), t, 5.6, 6.0, 30, .8);
     $$("#s7 .chips span").forEach((s, i) => { const x = back(p(t, 4.7 + i * 0.18, 5.1 + i * 0.18)); s.style.opacity = clamp(x); s.style.transform = `scale(${lerp(.4, 1, x)})`; });
+  },
+  s10(t) {
+    rise($("#s10 .head"), t, 0, 0.5, 50);
+    $$("#s10 li").forEach((li, i) => {
+      const a = [0.4, 3.5, 4.9][i], x = out3(p(t, a, a + 0.5));
+      li.style.opacity = x; li.style.transform = `translateY(${(1 - x) * 80}px)`;
+      const n = li.querySelector(".n"), y = back(p(t, a + 0.1, a + 0.5)); n.style.transform = `scale(${lerp(.3, 1, y)})`;
+    });
   },
   s14(t) {
     words("#s14 h2 .w", t, 0.1, 0.1, 0.45, 60);
