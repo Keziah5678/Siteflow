@@ -19,6 +19,7 @@ dependencies = [
   "google-auth-oauthlib>=1.2",
   "tzdata",
   "pywebpush>=2",  # notifications sur le téléphone (Web Push)
+  "cryptography>=42",  # IBAN des ambassadeurs chiffrés (déjà installé avec pywebpush)
 ]
 
 [project.optional-dependencies]

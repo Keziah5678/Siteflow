@@ -67,25 +67,76 @@
     <li class="kpi light"><span class="kpi-label">Places fondateur</span><strong class="kpi-value">{{ g.founders }} / {{ g.founder_seats }}</strong><small>-{{ g.founder_percent|int }} % à vie · reste {{ g.seats_left }}</small></li>
     <li class="kpi light"><span class="kpi-label">Inscrits par parrainage</span><strong class="kpi-value">{{ g.referred_signups }}</strong><small>dont {{ g.referred_subs }} abonné{{ 's' if g.referred_subs > 1 }}</small></li>
     <li class="kpi light"><span class="kpi-label">Mois offerts</span><strong class="kpi-value">{{ g.months_offered }}</strong><small>{{ "%.2f"|format(g.offered_eur)|replace('.', ',') }} € de remises</small></li>
-    <li class="kpi light"><span class="kpi-label">Commissions à verser</span><strong class="kpi-value">{{ "%.2f"|format(g.commissions_due)|replace('.', ',') }} €</strong><small>{{ g.ambassadors|length }} ambassadeur{{ 's' if g.ambassadors|length > 1 }}</small></li>
+    <li class="kpi light"><span class="kpi-label">Commissions dues</span><strong class="kpi-value">{{ "%.2f"|format(g.commissions_due)|replace('.', ',') }} €</strong><small>{{ g.ambassadors|length }} ambassadeur{{ 's' if g.ambassadors|length > 1 }}</small></li>
   </ul>
-  <h3 class="chart-title">Ambassadeurs</h3>
+  {% if g.withdrawals %}
+  <h3 class="chart-title" id="retraits">Retraits à valider</h3>
+  <ul class="amb-queue">
+    {% for w in g.withdrawals %}
+    <li class="card">
+      <p><strong>{{ "%.2f"|format(w.amount)|replace('.', ',') }} €</strong> pour {{ w.email }}</p>
+      <p class="hint small">Titulaire : <strong>{{ w.holder }}</strong><br>IBAN : <span class="mono">{{ w.iban or 'illisible : demandez-le à nouveau' }}</span></p>
+      <div class="cta-row">
+        {% if w.iban %}<button class="btn small" type="button" data-copy-iban="{{ w.iban }}">Copier l'IBAN</button>{% endif %}
+        <button class="btn small gold" type="button" data-withdrawal="{{ w.id }}" data-ok="1" data-amount="{{ '%.2f'|format(w.amount)|replace('.', ',') }} €">Virement fait ✓</button>
+        <button class="btn small" type="button" data-withdrawal="{{ w.id }}" data-ok="0">Refuser</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint small">Faites le virement depuis l'appli de votre banque, puis touchez « Virement fait » : l'ambassadeur est prévenu.</p>
+  {% endif %}
+
+  <h3 class="chart-title" id="ambassadeurs">Ambassadeurs</h3>
+  {% if g.apps %}
+  <p class="hint">Candidatures examinées par le robot : vous pouvez changer sa décision.</p>
+  <ul class="amb-queue">
+    {% for a in g.apps %}
+    <li class="card">
+      <p><strong>{{ a.email }}</strong> · <a href="{{ 'https://www.tiktok.com/@' ~ a.handle if a.platform == 'tiktok' else 'https://www.youtube.com/' ~ ('channel/' ~ a.handle if a.handle.startswith('UC') else a.handle) }}" target="_blank" rel="noopener">{{ g.platforms[a.platform] }} {{ a.handle }}</a></p>
+      <p class="hint small">{% if a.status == 'verif' %}À vérifier{% else %}Refusée par le robot{% endif %}{% if a.reason %} : {{ a.reason }}{% endif %}{% if a.followers is not none %} · {{ a.followers }} abonnés, {{ a.videos }} vidéos{% endif %}</p>
+      <div class="cta-row">
+        <button class="btn small gold" type="button" data-amb-app="{{ a.id }}" data-decision="accept">{{ 'Accepter' if a.status == 'verif' else 'Accepter quand même' }}</button>
+        {% if a.status == 'verif' %}<button class="btn small" type="button" data-amb-app="{{ a.id }}" data-decision="refuse">Refuser</button>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   {% if g.ambassadors %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
-    <thead><tr><th scope="col">Ambassadeur</th><th scope="col">Commission</th><th scope="col">Abonnés amenés</th><th scope="col">Gagné</th><th scope="col">À verser</th><th scope="col"></th></tr></thead>
+    <thead><tr><th scope="col">Ambassadeur</th><th scope="col">Commission</th><th scope="col">Abonnés amenés</th><th scope="col">Gagné</th><th scope="col">Reste dû</th></tr></thead>
     <tbody>{% for a in g.ambassadors %}
       <tr><td>{{ a.email }}</td><td>{{ a.pct|round|int }} %</td><td>{{ a.referees }}</td>
-        <td class="money">{{ "%.2f"|format(a.earned)|replace('.', ',') }} €</td><td class="money">{{ "%.2f"|format(a.due)|replace('.', ',') }} €</td>
-        <td>{% if a.due > 0 %}<button class="btn small" type="button" data-payout="{{ a.id }}" data-amount="{{ a.due }}">Marquer versé</button>{% endif %}</td></tr>
+        <td class="money">{{ "%.2f"|format(a.earned)|replace('.', ',') }} €</td><td class="money">{{ "%.2f"|format(a.due)|replace('.', ',') }} €</td></tr>
     {% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="hint">Aucun ambassadeur pour l'instant. Les candidatures arrivent dans Messages (page publique <a href="/ambassadeurs">/ambassadeurs</a>).</p>{% endif %}
+  {% else %}<p class="hint">Aucun ambassadeur pour l'instant. Les créateurs postulent sur <a href="/ambassadeurs">/ambassadeurs</a> : le robot vérifie leur compte et vous prévient en cas de refus.</p>{% endif %}
+
+  <details class="card advanced">
+    <summary>Règles du robot</summary>
+    <form class="stack" id="amb-rules">
+      <label class="check"><input type="checkbox" name="ambassador_auto" {{ 'checked' if g.rules.auto }}>
+        <span>Accepter automatiquement les comptes qui remplissent les conditions (sinon, chaque candidature vous attend ici)</span></label>
+      <label class="field-label" for="r-pct">Commission (%)</label>
+      <input id="r-pct" name="ambassador_pct" type="number" min="0" max="60" step="1" value="{{ g.rules.pct|round|int }}">
+      <label class="field-label" for="r-fol">Abonnés minimum (TikTok ou YouTube)</label>
+      <input id="r-fol" name="ambassador_min_followers" type="number" min="0" step="1" value="{{ g.rules.min_followers }}">
+      <label class="field-label" for="r-vid">Vidéos publiées minimum</label>
+      <input id="r-vid" name="ambassador_min_videos" type="number" min="0" step="1" value="{{ g.rules.min_videos }}">
+      <label class="field-label" for="r-min">Retrait minimum (€)</label>
+      <input id="r-min" name="payout_min_eur" type="number" min="0" step="1" value="{{ g.rules.payout_min|round|int }}">
+      <button class="btn primary" type="submit">Enregistrer</button>
+      <p class="hint small">Preuve du compte : le candidat colle un code dans sa bio TikTok ou la description de sa chaîne YouTube. Commissions retirables {{ g.rules.hold_days }} jours après le paiement du filleul, pendant {{ g.months }} mois par filleul.</p>
+    </form>
+  </details>
+
   <form class="stack inline-form" id="amb-form">
-    <label class="field-label" for="amb-email">Nommer un ambassadeur (il doit avoir créé son compte)</label>
+    <label class="field-label" for="amb-email">Nommer un ambassadeur à la main (il doit avoir créé son compte)</label>
     <div class="copy-row"><input id="amb-email" type="email" placeholder="adresse e-mail du compte" required autocapitalize="none">
       <input id="amb-pct" type="number" min="0" max="60" step="1" value="{{ g.default_pct }}" aria-label="Commission en pourcentage" style="max-width:90px">
       <button class="btn primary" type="submit">Enregistrer</button></div>
-    <p class="hint small">0 % retire le statut d'ambassadeur. Les commissions courent {{ g.months }} mois par filleul abonné ; versez-les par virement puis touchez « Marquer versé ».</p>
+    <p class="hint small">0 % retire le statut d'ambassadeur.</p>
   </form>
   <p class="hint"><a href="/concours#gestion">🏆 Gérer le concours de la semaine →</a></p>
 </section>

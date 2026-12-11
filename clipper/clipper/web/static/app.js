@@ -201,6 +201,47 @@ const Clipper = (() => {
         setTimeout(() => location.reload(), 900);
     }));
 
+  // Résultats (admin) : candidatures d'ambassadeur examinées et retraits à valider.
+  document.querySelectorAll("[data-amb-app]").forEach((b) =>
+    (b.onclick = async () => {
+      const accept = b.dataset.decision === "accept";
+      let reason = "";
+      if (!accept) {
+        reason = prompt("Motif du refus (visible par le candidat) :", "Profil ne correspondant pas au programme");
+        if (reason === null) return;
+      }
+      if (await safe(() => api(`/api/admin/ambassador/app/${b.dataset.ambApp}`, { decision: b.dataset.decision, reason }),
+                     accept ? "Ambassadeur accepté" : "Candidature refusée"))
+        setTimeout(() => location.reload(), 900);
+    }));
+  document.querySelectorAll("[data-withdrawal]").forEach((b) =>
+    (b.onclick = async () => {
+      const ok = b.dataset.ok === "1";
+      let reason = "";
+      if (ok && !confirm(`Avez-vous bien fait le virement de ${b.dataset.amount} ? L'ambassadeur sera prévenu.`)) return;
+      if (!ok) {
+        reason = prompt("Motif du refus (visible par l'ambassadeur) :", "");
+        if (reason === null) return;
+      }
+      if (await safe(() => api(`/api/admin/withdrawal/${b.dataset.withdrawal}`, { ok, reason }),
+                     ok ? "Virement validé : l'ambassadeur est prévenu" : "Retrait refusé"))
+        setTimeout(() => location.reload(), 900);
+    }));
+  document.querySelectorAll("[data-copy-iban]").forEach((b) =>
+    (b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copyIban); toast("IBAN copié"); }
+      catch (_) { toast("Copiez l'IBAN affiché", true); }
+    }));
+  const ambRules = document.getElementById("amb-rules");
+  if (ambRules) ambRules.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = ambRules.elements;
+    await safe(() => api("/api/settings/ambassadors", {
+      ambassador_auto: f.ambassador_auto.checked, ambassador_pct: f.ambassador_pct.value,
+      ambassador_min_followers: f.ambassador_min_followers.value, ambassador_min_videos: f.ambassador_min_videos.value,
+      payout_min_eur: f.payout_min_eur.value }), "Règles enregistrées");
+  };
+
   // Apparition douce des sections au défilement (désactivée si l'utilisateur réduit les animations).
   if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches
       && !document.body.classList.contains("cine")) {
@@ -885,6 +926,51 @@ const Clipper = (() => {
     }, 30000);
   }
 
-  return { initIndex, initVideo, initPlans, initCine, initClips, initInstall, initNotifications, initAssistant, toast,
+
+  // Espace ambassadeur : candidature, vérification du compte, coordonnées bancaires, retrait.
+  function initAmbassador() {
+    const reload = () => setTimeout(() => location.reload(), 1200);
+    const apply = document.getElementById("amb-apply");
+    if (apply) apply.onsubmit = async (e) => {
+      e.preventDefault();
+      const platform = apply.querySelector("input[name=platform]:checked")?.value;
+      if (await safe(() => api("/api/ambassador/apply", { platform, profile: apply.elements.profile.value }),
+                     "Compte enregistré : voici votre code")) reload();
+    };
+    const copy = document.getElementById("amb-copy");
+    if (copy) copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(copy.dataset.copyCode); toast("Code copié : collez-le dans votre bio"); }
+      catch (_) { toast("Copiez le code affiché", true); }
+    };
+    const check = document.getElementById("amb-check");
+    if (check) check.onclick = async () => {
+      const msg = document.getElementById("amb-check-msg");
+      check.disabled = true;
+      const old = check.textContent;
+      check.textContent = "Vérification en cours…";
+      const out = await safe(() => api("/api/ambassador/check", {}));
+      check.disabled = false;
+      check.textContent = old;
+      if (!out) return;
+      msg.textContent = out.message;
+      if (out.status !== "code") { toast(out.message, out.status === "refusee"); reload(); }
+    };
+    const pay = document.getElementById("amb-payout");
+    if (pay) pay.onsubmit = async (e) => {
+      e.preventDefault();
+      if (await safe(() => api("/api/ambassador/payout", {
+        name: document.getElementById("pay-name").value, iban: document.getElementById("pay-iban").value,
+        password: document.getElementById("pay-pw").value }), "Coordonnées bancaires enregistrées")) reload();
+    };
+    const wd = document.getElementById("amb-withdraw");
+    if (wd) wd.onclick = async () => {
+      if (!confirm(`${wd.textContent} vers votre compte bancaire ? L'équipe valide le virement.`)) return;
+      wd.disabled = true;
+      if (await safe(() => api("/api/ambassador/withdraw", {}), "Demande envoyée : vous serez prévenu du virement")) reload();
+      else wd.disabled = false;
+    };
+  }
+
+  return { initIndex, initVideo, initPlans, initCine, initAmbassador, initClips, initInstall, initNotifications, initAssistant, toast,
            toastHelp: (msg) => toast(msg, true) };
 })();

@@ -15,7 +15,7 @@ const cred = (v) => (v ? [v.slice(0, v.indexOf(":")), v.slice(v.indexOf(":") + 1
 const SETS = {
   visiteur: [null, ["/", "/assistant", "/login", "/inscription", "/telecharger", "/cgv", "/confidentialite",
                     "/mentions-legales", "/concours", "/pro", "/ambassadeurs"]],
-  client: [cred(process.env.CLIPPER_CLIENT), ["/", "/lien", "/resultats", "/compte", "/assistant"]],
+  client: [cred(process.env.CLIPPER_CLIENT), ["/", "/lien", "/resultats", "/compte", "/ambassadeurs/espace", "/assistant"]],
   admin: [cred(process.env.CLIPPER_ADMIN), ["/", "/settings", "/messages", "/resultats", "/createur"]],
 };
 

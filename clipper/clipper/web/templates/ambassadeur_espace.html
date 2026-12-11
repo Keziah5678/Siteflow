@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Espace ambassadeur · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Espace ambassadeur</h1>
+  <p class="hero-sub">{{ 'Votre lien, vos gains, vos retraits.' if amb else 'Recommandez Clipper et touchez ' ~ (rules.pct|round|int) ~ ' % chaque mois.' }}</p>
+</div>
+{% endblock %}
+{% block content %}
+
+{% if not amb %}
+  {% if app and app.status == 'verif' %}
+  <section class="card section-card" aria-labelledby="t-wait">
+    <h2 id="t-wait">Candidature en cours d'examen</h2>
+    <p>Votre compte {{ platforms[app.platform] }} <a href="{{ profile_url }}" target="_blank" rel="noopener">{{ app.handle }}</a> est entre les mains de l'équipe : réponse sous 48 h, par notification et dans cette page.</p>
+  </section>
+  {% elif app and app.status == 'refusee' %}
+  <section class="card section-card" aria-labelledby="t-no">
+    <h2 id="t-no">Candidature non retenue</h2>
+    <p>Motif : {{ app.reason }}.</p>
+    <p class="hint">Vous pourrez proposer une nouvelle candidature {{ retry_days }} jours après cette réponse. Une question ? <a href="/assistant?sujet={{ 'Ma candidature d\'ambassadeur'|urlencode }}">Écrivez à l'assistant</a>.</p>
+  </section>
+  {% endif %}
+
+  {% if app and app.status == 'code' %}
+  <section class="card section-card" aria-labelledby="t-proof">
+    <h2 id="t-proof">Étape 2 · Prouvez que le compte est à vous</h2>
+    <ol class="steps">
+      <li><span>Copiez ce code :
+        <span class="copy-row"><input id="amb-code" type="text" value="{{ app.code }}" readonly aria-label="Code de vérification">
+        <button class="btn primary" type="button" data-copy-code="{{ app.code }}" id="amb-copy">Copier</button></span></span></li>
+      <li><span>Collez-le dans {% if app.platform == 'tiktok' %}la <strong>bio de votre profil TikTok</strong> (Modifier le profil → Bio){% else %}la <strong>description de votre chaîne YouTube</strong> (YouTube Studio → Personnalisation → Informations de base){% endif %}, puis enregistrez.</span></li>
+      <li><span>Revenez ici et touchez « Vérifier mon compte ». Vous pourrez retirer le code ensuite.</span></li>
+    </ol>
+    <p class="hint">Compte : <a href="{{ profile_url }}" target="_blank" rel="noopener">{{ platforms[app.platform] }} {{ app.handle }}</a> · conditions : au moins {{ "{:,}".format(rules.min_followers).replace(",", " ") }} abonnés et {{ rules.min_videos }} vidéos publiées.</p>
+    <button class="btn gold big" type="button" id="amb-check">Vérifier mon compte</button>
+    <p class="hint" id="amb-check-msg" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
+
+  {% if not app or app.status == 'code' or (app.status == 'refusee' and retry_ok) %}
+  <section class="card section-card" aria-labelledby="t-apply">
+    <h2 id="t-apply">{{ 'Changer de compte' if app and app.status == 'code' else 'Étape 1 · Votre compte TikTok ou YouTube' }}</h2>
+    {% if not app or app.status != 'code' %}<p>Le robot Clipper vérifie votre compte en une minute : vous touchez ensuite <strong>{{ rules.pct|round|int }} %</strong> de ce que paie chaque créateur abonné grâce à vous, pendant {{ rules.months }} mois.</p>{% endif %}
+    <form class="stack" id="amb-apply">
+      <fieldset class="period-choice">
+        <legend class="field-label">Réseau</legend>
+        {% for key, label in platforms.items() %}
+        <label class="period-opt"><input type="radio" name="platform" value="{{ key }}" {{ 'checked' if (app and app.platform == key) or (not app and loop.first) }}>
+          <span><strong>{{ label }}</strong></span></label>
+        {% endfor %}
+      </fieldset>
+      <label class="field-label" for="amb-profile">Lien de votre profil</label>
+      <input id="amb-profile" name="profile" type="text" required autocapitalize="none" inputmode="url"
+             placeholder="tiktok.com/@votrenom ou youtube.com/@votrechaine" value="{{ profile_url if app and app.status == 'code' else '' }}">
+      {% set editing = app and app.status == 'code' %}<button class="btn {{ 'primary' if editing else 'gold big' }}" type="submit">{{ 'Enregistrer ce compte' if editing else 'Recevoir mon code de vérification' }}</button>
+    </form>
+  </section>
+  {% endif %}
+
+{% else %}
+  <section class="card section-card" aria-labelledby="t-link">
+    <h2 id="t-link">Votre lien personnel</h2>
+    <p>Vous touchez <strong>{{ user.affiliate_pct|round|int }} %</strong> de ce que paie chaque créateur abonné grâce à ce lien, chaque mois, pendant {{ rules.months }} mois. Vos filleuls ont leur 2ᵉ mois offert.</p>
+    <div class="copy-row"><input id="ref-link" type="text" value="{{ ref_link }}" readonly aria-label="Votre lien personnel">
+      <button class="btn primary" type="button" data-share-link="{{ ref_link }}" data-share-text="Je crée mes clips TikTok, Shorts et Reels avec Clipper : l'IA trouve les meilleurs moments de mes vidéos. Avec ce lien, ton 2ᵉ mois est offert 🎁">Partager</button></div>
+    <ul class="stat-row">
+      <li><strong>{{ ref.signed_up }}</strong><span>inscrit{{ 's' if ref.signed_up > 1 }}</span></li>
+      <li><strong>{{ ref.subscribed }}</strong><span>abonné{{ 's' if ref.subscribed > 1 }}</span></li>
+      <li><strong>{{ "%.2f"|format(bal.earned)|replace('.', ',') }} €</strong><span>gagnés au total</span></li>
+    </ul>
+  </section>
+
+  <section class="card section-card" aria-labelledby="t-bal">
+    <h2 id="t-bal">Vos gains</h2>
+    <ul class="stat-row">
+      <li><strong>{{ "%.2f"|format(bal.available)|replace('.', ',') }} €</strong><span>disponibles</span></li>
+      <li><strong>{{ "%.2f"|format(bal.waiting)|replace('.', ',') }} €</strong><span>en attente ({{ bal.hold_days }} j)</span></li>
+      <li><strong>{{ "%.2f"|format(bal.paid)|replace('.', ',') }} €</strong><span>déjà reçus</span></li>
+    </ul>
+    <p class="hint small">Vos commissions s'ajoutent toutes seules chaque mois. Elles deviennent disponibles {{ bal.hold_days }} jours après le paiement de votre filleul. Retrait à partir de {{ bal.min|round|int }} €, validé par l'équipe puis viré sous 1 à 2 jours ouvrés.</p>
+    {% if bal.pending %}
+      <p class="hint" role="status">Retrait de {{ "%.2f"|format(bal.pending)|replace('.', ',') }} € en cours de validation.</p>
+    {% elif not iban %}
+      <p class="hint">Renseignez vos coordonnées bancaires ci-dessous pour pouvoir retirer vos gains.</p>
+    {% elif not bal.can_withdraw %}
+      <p class="hint">Bouton « Retirer » disponible dès {{ bal.min|round|int }} € de gains disponibles.</p>
+    {% else %}
+      <button class="btn gold big" type="button" id="amb-withdraw">Retirer {{ "%.2f"|format(bal.available)|replace('.', ',') }} €</button>
+    {% endif %}
+    {% if history %}
+    <h3 class="chart-title">Historique</h3>
+    <ul class="hint">
+      {% for w in history %}<li>{{ w.created_at[8:10] }}/{{ w.created_at[5:7] }}/{{ w.created_at[:4] }} · {{ "%.2f"|format(w.amount_eur)|replace('.', ',') }} € ·
+        {% if w.status == 'vire' %}viré ✓{% elif w.status == 'refuse' %}refusé{% if w.reason %} ({{ w.reason }}){% endif %}{% else %}en cours de validation{% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="card section-card" aria-labelledby="t-bank">
+    <h2 id="t-bank">Coordonnées bancaires</h2>
+    {% if iban %}<p>Compte enregistré : <strong>{{ iban }}</strong> ({{ user.payout_name }}).</p>{% endif %}
+    <form class="stack" id="amb-payout">
+      <label class="field-label" for="pay-name">Titulaire du compte (comme sur votre RIB)</label>
+      <input id="pay-name" type="text" autocomplete="name" required value="{{ user.payout_name or '' }}">
+      <label class="field-label" for="pay-iban">IBAN</label>
+      <input id="pay-iban" type="text" autocapitalize="characters" autocomplete="off" required placeholder="FR76 …">
+      <label class="field-label" for="pay-pw">Votre mot de passe Clipper (sécurité)</label>
+      <input id="pay-pw" type="password" autocomplete="current-password" required>
+      <button class="btn primary" type="submit">{{ 'Changer de compte bancaire' if iban else 'Enregistrer' }}</button>
+      <p class="hint small">Votre IBAN est chiffré et ne sert qu'à vous virer vos commissions. Après un changement, vous êtes prévenu par e-mail et les retraits sont suspendus {{ rules.change_hold_hours }} h. Les commissions sont des revenus à déclarer.</p>
+    </form>
+  </section>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>Clipper.initAmbassador();</script>{% endblock %}

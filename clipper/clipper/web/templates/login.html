@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#5b21d6">
   <title>{{ 'Créer un compte' if mode == 'signup' else 'Connexion' }} · Clipper</title>
-  <link rel="stylesheet" href="/static/style.css?v=36">
+  <link rel="stylesheet" href="/static/style.css?v=38">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="manifest" href="/static/manifest.webmanifest">
@@ -82,7 +82,10 @@
       <input id="password" name="password" type="password" minlength="{{ 8 if mode == 'signup' else 1 }}"
              autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}" required>
       {% if mode == 'signup' %}
-        {% if PLANS %}
+        {% if amb_signup %}
+        <input type="hidden" name="amb" value="1">
+        <p class="hint">Compte gratuit pour devenir ambassadeur : aucun paiement.</p>
+        {% elif PLANS %}
         {% set chosen = plan if plan in PLANS else ((PLANS.items()|selectattr('1.popular')|map('first')|list) or (PLANS.keys()|list))[0] %}
         <fieldset class="period-choice">
           <legend class="field-label">Votre formule</legend>
@@ -106,7 +109,7 @@
       {% endif %}
       {% if notice %}<p class="hint" role="status">✓ {{ notice }}</p>{% endif %}
       {% if error %}<p class="error-line" id="form-error" role="alert">{{ error }}</p>{% endif %}
-      <button class="btn primary big" type="submit">{{ 'Continuer vers le paiement' if mode == 'signup' else 'Se connecter' }}</button>
+      <button class="btn primary big" type="submit">{{ ('Créer mon compte' if amb_signup else 'Continuer vers le paiement') if mode == 'signup' else 'Se connecter' }}</button>
       <p class="switch-line">
         {% if mode == 'signup' %}Déjà un compte ? <a href="/login">Se connecter</a>
         {% else %}Pas encore de compte ? <a href="/inscription">Créer un compte</a>{% endif %}

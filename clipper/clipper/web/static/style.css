@@ -1597,4 +1597,11 @@ body.lp #tarifs > h2, body.lp #tarifs > .lp-kicker { text-align: center; }
   .lp-arrow { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-arrow { transition: none; } }
-body.lp #credits li strong { color: #b48cff; }
+#credits li strong { color: #b48cff; }
+
+/* Robot des ambassadeurs : files d'attente de l'administrateur (candidatures, retraits) */
+.amb-queue { list-style: none; display: grid; gap: 12px; margin: 0 0 12px; padding: 0; }
+.amb-queue > li { padding: 16px !important; }
+.amb-queue p { margin: 0 0 8px; }
+.amb-queue .cta-row { margin-top: 10px; gap: 8px; }
+.amb-queue .mono { font-family: var(--mono); word-break: break-all; }

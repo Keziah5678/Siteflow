@@ -76,6 +76,9 @@ USER_COLUMNS = {
     "referral_rewarded": "INTEGER NOT NULL DEFAULT 0",  # 1 = mois offerts du parrainage déjà donnés
     "affiliate_pct": "REAL NOT NULL DEFAULT 0",  # ambassadeur : commission en % (0 = non)
     "contest_alias": "TEXT",
+    "payout_name": "TEXT",                       # ambassadeur : titulaire du compte bancaire
+    "payout_iban": "TEXT",                       # ambassadeur : IBAN chiffré (ambassador.encrypt)
+    "payout_set_at": "TEXT",                     # dernier CHANGEMENT d'IBAN (retraits suspendus quelques jours)
     "caption_style": "TEXT",                     # style des sous-titres choisi (cut.CAPTION_STYLES)                     # pseudo public du concours de la semaine
 }
 
@@ -138,6 +141,35 @@ CREATE TABLE IF NOT EXISTS payouts (           -- commissions versées aux ambas
     ambassador_id INTEGER NOT NULL,
     amount_eur    REAL NOT NULL,
     created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ambassador_apps (   -- candidatures d'ambassadeur (robot : ambassador.py)
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    platform    TEXT NOT NULL,                 -- tiktok | youtube
+    handle      TEXT NOT NULL,                 -- pseudo TikTok, @chaîne ou UC… YouTube
+    code        TEXT NOT NULL,                 -- code à mettre en bio (preuve que le compte est à lui)
+    status      TEXT NOT NULL,                 -- code | verif | acceptee | refusee
+    reason      TEXT,
+    name        TEXT,
+    followers   INTEGER,
+    videos      INTEGER,
+    checks      INTEGER NOT NULL DEFAULT 0,
+    checks_day  TEXT,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS withdrawals (       -- retraits demandés par les ambassadeurs, validés par l'admin
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    amount_eur  REAL NOT NULL,
+    holder      TEXT,
+    iban        TEXT,                          -- chiffré, copié au moment de la demande
+    status      TEXT NOT NULL,                 -- demande | vire | refuse
+    reason      TEXT,
+    created_at  TEXT NOT NULL,
+    done_at     TEXT
 );
 
 CREATE TABLE IF NOT EXISTS contest_entries (   -- concours : clips inscrits (vidéo YouTube publique)

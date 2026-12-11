@@ -25,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
+from .. import (accounts, ambassador, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import scenes
@@ -326,6 +326,7 @@ def create_app(cfg: Config) -> FastAPI:
     def signup_page(request: Request):
         return templates.TemplateResponse(request, "login.html", {
             "mode": "signup", "plan": request.query_params.get("offre", ""), "error": None,
+            "amb_signup": request.query_params.get("ambassadeur") == "1",
             "interval": request.query_params.get("periode", "month")})
 
     @app.post("/inscription")
@@ -341,14 +342,17 @@ def create_app(cfg: Config) -> FastAPI:
                 error = str(exc)
         if error:
             return templates.TemplateResponse(request, "login.html", {
-                "mode": "signup", "error": error, "email": form.get("email", ""), "plan": form.get("plan", "")},
+                "mode": "signup", "error": error, "email": form.get("email", ""), "plan": form.get("plan", ""),
+                "amb_signup": form.get("amb") == "1"},
                 status_code=400)
         # Compte créé : on part tout de suite au paiement (une étape de moins pour le client).
         plans = accounts.plans(cfg)
         plan = form.get("plan") if form.get("plan") in plans else next(iter(plans), None)
         interval = "year" if form.get("interval") == "year" else "month"
         target = "/compte"
-        if plan and billing.enabled():
+        if form.get("amb") == "1":
+            target = "/ambassadeurs/espace"  # candidat ambassadeur : compte gratuit, pas de paiement
+        elif plan and billing.enabled():
             try:
                 d = DB(cfg.db_path)
                 target = await run_in_threadpool(billing.checkout_url, cfg, d, d.user(uid), plan, interval,
@@ -427,9 +431,10 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.get("/ambassadeurs", response_class=HTMLResponse)
     def ambassadors_page(request: Request):
+        r = ambassador.rules(cfg)
         return templates.TemplateResponse(request, "ambassadeurs.html", {
-            "nav": "", "pct": int(cfg.get("growth.ambassador_pct", 25)),
-            "months": int(cfg.get("growth.ambassador_months", 12))})
+            "nav": "", "pct": int(r["pct"]), "months": r["months"], "rules": r,
+            "logged": request.state.user is not None})
 
     @app.post("/api/admin/ambassador")
     async def api_admin_ambassador(request: Request):
@@ -449,6 +454,106 @@ def create_app(cfg: Config) -> FastAPI:
             growth.record_payout(db(), int(body.get("user_id")), float(str(body.get("amount", 0)).replace(",", ".")))
         except (TypeError, ValueError) as exc:
             raise HTTPException(400, str(exc) or "Montant invalide")
+        return {"ok": True}
+
+    # --- Robot des ambassadeurs (ambassador.py) -------------------------------------------
+    @app.get("/ambassadeurs/espace", response_class=HTMLResponse)
+    def ambassador_space(request: Request):
+        d = db()
+        user = request.state.user
+        if user["is_admin"]:
+            return RedirectResponse("/resultats#ambassadeurs", status_code=303)
+        app_row = ambassador.application(d, user["id"])
+        amb = bool(user["affiliate_pct"])
+        return templates.TemplateResponse(request, "ambassadeur_espace.html", {
+            "nav": "compte", "user": user, "app": app_row, "amb": amb, "rules": ambassador.rules(cfg),
+            "platforms": ambassador.PLATFORMS,
+            "profile_url": ambassador.profile_url(app_row["platform"], app_row["handle"]) if app_row else "",
+            "retry_days": ambassador.RETRY_DAYS,
+            "retry_ok": bool(app_row) and app_row["status"] == "refusee" and ambassador.can_retry(app_row),
+            "ref_link": f"{public_base(request)}/r/{growth.ref_code(d, user)}" if amb else "",
+            "ref": growth.referral_stats(d, user) if amb else None,
+            "bal": ambassador.balance(cfg, d, user["id"]) if amb else None,
+            "iban": ambassador.mask_iban(ambassador.decrypt(cfg, user["payout_iban"])) if amb else "",
+            "history": ambassador.withdrawals(d, user["id"]) if amb else [],
+        })
+
+    async def amb_call(request: Request, fn):
+        user = request.state.user
+        if user["is_admin"]:
+            raise HTTPException(403, "L'administrateur ne peut pas être ambassadeur")
+        body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        try:
+            return await run_in_threadpool(fn, db(), user, body)
+        except ambassador.AmbassadorError as exc:
+            raise HTTPException(400, str(exc))
+
+    @app.post("/api/ambassador/apply")
+    async def api_ambassador_apply(request: Request):
+        def go(d, user, body):
+            row = ambassador.apply(cfg, d, user, str(body.get("platform", "")), str(body.get("profile", "")))
+            return {"ok": True, "code": row["code"]}
+        return await amb_call(request, go)
+
+    @app.post("/api/ambassador/check")
+    async def api_ambassador_check(request: Request):
+        return await amb_call(request, lambda d, user, body: {"ok": True, **ambassador.check(cfg, d, user)})
+
+    @app.post("/api/ambassador/payout")
+    async def api_ambassador_payout(request: Request):
+        def go(d, user, body):
+            masked = ambassador.set_payout(cfg, d, user, str(body.get("name", "")), str(body.get("iban", "")),
+                                           str(body.get("password", "")))
+            return {"ok": True, "iban": masked}
+        return await amb_call(request, go)
+
+    @app.post("/api/ambassador/withdraw")
+    async def api_ambassador_withdraw(request: Request):
+        return await amb_call(request, lambda d, user, body: {
+            "ok": True, "amount": ambassador.request_withdrawal(cfg, d, user)})
+
+    @app.post("/api/admin/ambassador/app/{app_id}")
+    async def api_admin_ambassador_app(request: Request, app_id: int):
+        need_admin(request)
+        body = await request.json()
+        d = db()
+        row = d.conn.execute("SELECT * FROM ambassador_apps WHERE id=?", (app_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "Candidature inconnue")
+        if body.get("decision") == "accept":
+            ambassador.accept(cfg, d, app_id)
+        else:
+            reason = str(body.get("reason", "")).strip() or "Profil ne correspondant pas au programme"
+            ambassador.refuse(cfg, d, app_id, reason[:200])
+        return {"ok": True}
+
+    @app.post("/api/admin/withdrawal/{wid}")
+    async def api_admin_withdrawal(request: Request, wid: int):
+        need_admin(request)
+        body = await request.json()
+        try:
+            ambassador.settle(cfg, db(), wid, bool(body.get("ok")), str(body.get("reason", "")).strip())
+        except ambassador.AmbassadorError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True}
+
+    @app.post("/api/settings/ambassadors")
+    async def api_settings_ambassadors(request: Request):
+        need_admin(request)
+        body = await request.json()
+        limits = {"ambassador_pct": (0, 60), "ambassador_min_followers": (0, 10_000_000),
+                  "ambassador_min_videos": (0, 10_000), "payout_min_eur": (0, 1000)}
+        for name, (lo, hi) in limits.items():
+            if name in body:
+                try:
+                    value = float(str(body[name]).replace(",", ".").replace(" ", ""))
+                except ValueError:
+                    raise HTTPException(400, "Nombre invalide")
+                if not lo <= value <= hi:
+                    raise HTTPException(400, "Valeur hors limites")
+                cfg.save_override(f"growth.{name}", value if name in ("ambassador_pct", "payout_min_eur") else int(value))
+        if "ambassador_auto" in body:
+            cfg.save_override("growth.ambassador_auto", bool(body["ambassador_auto"]))
         return {"ok": True}
 
     # --- Concours de la semaine ---------------------------------------------------------
@@ -1595,7 +1700,9 @@ def create_app(cfg: Config) -> FastAPI:
         return templates.TemplateResponse(request, "resultats.html", {
             "b": business.summary(cfg, d) if user["is_admin"] else None,
             "g": {**growth.summary(cfg, d), "default_pct": int(cfg.get("growth.ambassador_pct", 25)),
-                  "months": int(cfg.get("growth.ambassador_months", 12))} if user["is_admin"] else None,
+                  "months": int(cfg.get("growth.ambassador_months", 12)), "rules": ambassador.rules(cfg),
+                  "apps": ambassador.pending_reviews(d), "withdrawals": ambassador.admin_withdrawals(cfg, d),
+                  "platforms": ambassador.PLATFORMS} if user["is_admin"] else None,
             "nav": "resultats", "user": user, "r": r,
             "reviews": reviews.all_reviews(d) if user["is_admin"] else [],
             "yt": youtube_state(user), "admin_connected": bool(user["is_admin"]) and connected,
