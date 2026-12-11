@@ -1,0 +1,18 @@
+{
+  "_": "Narration de Cléo, scène par scène. « texte » = ce qui s'affiche dans la bulle ; « dit » = orthographe pour la voix (si différente). « min » = durée minimale de la scène (animations).",
+  "scenes": [
+    {"id": "s1",  "min": 3.8, "phrases": [{"texte": "Salut, moi c'est Cléo !"}, {"texte": "Et si ton téléphone devenait ton business ?", "dit": "Et si ton téléphone devenait ton biznesse ?"}]},
+    {"id": "s2",  "min": 4.0, "phrases": [{"texte": "Ta vidéo dure une heure…"}, {"texte": "mais sur TikTok, tu as trois secondes.", "dit": "mais sur Tik Tok, tu as trois secondes."}]},
+    {"id": "s3",  "min": 3.6, "phrases": [{"texte": "Trouver les bons moments, couper, sous-titrer…"}, {"texte": "des heures de boulot."}]},
+    {"id": "s4",  "min": 2.6, "phrases": [{"texte": "Avec Clipper, l'IA fait le montage.", "dit": "Avec Clipeur, l'I.A. fait le montage."}, {"texte": "Toi, tu publies."}]},
+    {"id": "s5",  "min": 5.2, "phrases": [{"texte": "Un : tu importes ta vidéo,"}, {"texte": "depuis ton téléphone ou un lien."}]},
+    {"id": "s6",  "min": 5.8, "phrases": [{"texte": "Deux : l'IA écoute tout,", "dit": "Deux : l'I.A. écoute tout,"}, {"texte": "et garde les passages qui accrochent."}]},
+    {"id": "s7",  "min": 6.6, "phrases": [{"texte": "Trois : tes clips sont prêts, déjà sous-titrés."}, {"texte": "Tu publies sur TikTok, YouTube ou Instagram.", "dit": "Tu publies sur Tik Tok, You Tioube, ou Instagram."}]},
+    {"id": "s8",  "min": 3.8, "phrases": [{"texte": "Sous-titres, cadrage, titres, hashtags :", "dit": "Sous-titres, cadrage, titres, hachetagues :"}, {"texte": "tout est fait pour toi."}]},
+    {"id": "s9",  "min": 3.6, "phrases": [{"texte": "Et en plus…"}, {"texte": "Clipper te paie pour en parler !", "dit": "Clipeur te paie pour en parler !"}]},
+    {"id": "s10", "min": 7.4, "phrases": [{"texte": "Deviens ambassadeur : mets ton code dans ta bio,"}, {"texte": "sans nombre d'abonnés requis."}, {"texte": "Partage ton lien,"}, {"texte": "et touche 25 % de chaque paiement, tous les mois.", "dit": "et touche vingt-cinq pour cent de chaque paiement, tous les mois."}]},
+    {"id": "s11", "min": 6.2, "phrases": [{"texte": "Tu retires quand tu veux, sans minimum."}, {"texte": "Si un paiement est remboursé, la commission est annulée."}]},
+    {"id": "s12", "min": 3.8, "phrases": [{"texte": "Déjà sur Clipper ?", "dit": "Déjà sur Clipeur ?"}, {"texte": "Parraine un ami : un mois offert pour vous deux."}]},
+    {"id": "s13", "min": 4.6, "phrases": [{"texte": "Alors : crée, partage, encaisse !"}, {"texte": "Le lien est dans la bio."}]}
+  ]
+}

@@ -66,14 +66,14 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s4 p { margin-top: 40px; font-size: 62px; font-weight: 700; color: var(--muted); }
 
 /* entêtes d'étapes */
-.head { margin-top: 200px; text-align: center; padding: 0 70px; }
+.head { margin-top: 160px; text-align: center; padding: 0 70px; }
 .head .num { display: inline-grid; place-items: center; width: 120px; height: 120px; border-radius: 50%; background: var(--gold); color: #1a0d00;
   font-family: "Clipper Display"; font-size: 72px; margin-bottom: 36px; }
 .head h2 { font-size: 104px; }
 .head p { margin-top: 26px; font-size: 48px; color: var(--muted); font-weight: 600; line-height: 1.3; }
 
 /* S5 importer : téléphone */
-.phone { width: 520px; height: 900px; border-radius: 80px; background: #05030b; border: 14px solid #2a2340; position: relative; overflow: hidden;
+.phone { width: 500px; height: 800px; border-radius: 80px; background: #05030b; border: 14px solid #2a2340; position: relative; overflow: hidden;
   box-shadow: 0 50px 140px rgba(0,0,0,.7), 0 0 0 2px rgba(255,255,255,.08); }
 .phone::before { content: ""; position: absolute; top: 18px; left: 50%; width: 170px; height: 44px; border-radius: 30px; background: #000; transform: translateX(-50%); z-index: 5; }
 #s5 .phone { margin-top: 40px; padding: 110px 36px 0; background: linear-gradient(#150a2c, #0b0614); }
@@ -140,8 +140,8 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s10 li .code { display: inline-block; margin-top: 14px; font-family: "JetBrains Mono"; font-size: 34px; color: var(--cyan); border: 2px dashed rgba(80,220,255,.6); padding: 6px 16px; border-radius: 12px; }
 
 /* S11 espace ambassadeur */
-#s11 .phone { margin-top: 30px; height: 860px; padding: 110px 34px 0; background: linear-gradient(#150a2c, #0b0614); }
-#s11 .ph-t { font-family: "Clipper Display"; font-size: 50px; letter-spacing: -.03em; }
+#s11 .phone { margin-top: 24px; height: 780px; padding: 110px 34px 0; background: linear-gradient(#150a2c, #0b0614); }
+#s11 .ph-t { font-family: "Clipper Display"; font-size: 44px; white-space: nowrap; letter-spacing: -.03em; }
 #s11 .row { white-space: nowrap; margin-top: 22px; display: flex; align-items: center; justify-content: space-between; padding: 20px 16px; gap: 8px; border-radius: 24px;
   background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.1); font-size: 25px; font-weight: 700; }
 #s11 .row small { display: block; font-size: 23px; color: var(--muted); font-weight: 600; margin-top: 4px; }
@@ -149,7 +149,7 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s11 .wbtn { margin-top: 30px; height: 110px; border-radius: 30px; background: linear-gradient(90deg, var(--gold), var(--gold2)); color: #1a0d00;
   display: grid; place-items: center; font-size: 40px; font-weight: 800; }
 #s11 .ok { margin-top: 22px; text-align: center; font-size: 30px; font-weight: 700; color: var(--cyan); }
-#s11 .under { margin-top: 44px; font-size: 46px; font-weight: 800; text-align: center; }
+#s11 .under { margin-top: 30px; font-size: 46px; font-weight: 800; text-align: center; }
 #s11 .fine { margin-top: 16px; font-size: 32px; color: var(--muted); font-weight: 600; text-align: center; }
 
 /* S12 parrainage */
@@ -167,6 +167,18 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s13 .logo { margin-top: 60px; display: flex; gap: 18px; align-items: center; font-family: "Clipper Display"; font-size: 64px; }
 #s13 .logo img { width: 90px; }
 #s13 .logo i { font-style: normal; color: var(--gold); }
+
+/* Cléo, la petite robot qui raconte (en bas à gauche, toute la vidéo) */
+#cleo { position: absolute; left: 34px; top: 1418px; width: 200px; height: 220px; z-index: 20; transform-origin: 50% 100%; }
+#cleo svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 18px 40px rgba(0,0,0,.55)); }
+#bulle { position: absolute; left: 250px; top: 1432px; width: 690px; z-index: 20; padding: 24px 30px; border-radius: 30px;
+  background: rgba(22,11,44,.92); border: 2px solid rgba(255,255,255,.16); box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  font-size: 36px; font-weight: 700; line-height: 1.28; color: var(--ink); transform-origin: 0 50%; }
+#bulle::before { content: ""; position: absolute; left: -18px; top: 46px; border: 16px solid transparent; border-right-color: rgba(22,11,44,.92); border-left: 0; }
+#bulle .nom { display: block; font-family: "JetBrains Mono", monospace; font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); margin-bottom: 6px; }
+#bulle .m.dit { color: var(--ink); }
+#bulle .m.adire { color: rgba(244,241,251,.42); }
+#bulle .m.now { color: var(--gold); }
 </style>
 </head>
 <body>
@@ -275,6 +287,22 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
   <div class="logo"><img src="../../clipper/web/static/logo.svg" alt="">Clipper<i>/</i></div>
 </section>
 
+<div id="cleo" aria-hidden="true"><svg viewBox="0 0 200 220">
+  <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b2ff7"/><stop offset="1" stop-color="#f107a3"/></linearGradient></defs>
+  <line x1="100" y1="44" x2="100" y2="16" stroke="#c9b8ff" stroke-width="6" stroke-linecap="round"/>
+  <circle id="cleo-ant" cx="100" cy="13" r="11" fill="#ffc23d"/>
+  <rect x="6" y="90" width="20" height="44" rx="9" fill="#4a1a9e"/><rect x="174" y="90" width="20" height="44" rx="9" fill="#4a1a9e"/>
+  <rect x="20" y="40" width="160" height="134" rx="50" fill="url(#rg)"/>
+  <rect x="38" y="62" width="124" height="90" rx="36" fill="#0b0614"/>
+  <g id="cleo-yeux"><ellipse cx="76" cy="98" rx="11" ry="14" fill="#50dcff"/><ellipse cx="124" cy="98" rx="11" ry="14" fill="#50dcff"/></g>
+  <circle cx="56" cy="124" r="7" fill="#f107a3" opacity=".55"/><circle cx="144" cy="124" r="7" fill="#f107a3" opacity=".55"/>
+  <rect id="cleo-bouche" x="82" y="126" width="36" height="6" rx="3" fill="#50dcff"/>
+  <rect x="62" y="176" width="76" height="38" rx="17" fill="#2a1650"/>
+  <path d="M106 184 l-10 22" stroke="#ffc23d" stroke-width="6" stroke-linecap="round"/>
+</svg></div>
+<div id="bulle"><span class="nom">Cléo</span><span class="dire"></span></div>
+<script src="narration.js"></script>
+
 <script>
 // Rendu déterministe : render(t) dessine l'image à l'instant t (secondes). Aucune animation CSS.
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -284,16 +312,15 @@ const out3 = (x) => 1 - Math.pow(1 - x, 3);
 const back = (x) => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 const lerp = (a, b, x) => a + (b - a) * x;
 
-// [scène, début, fin] en secondes
-const SCENES = [
-  ["s1", 0, 3.8], ["s2", 3.8, 7.8], ["s3", 7.8, 11.4], ["s4", 11.4, 14.0],
-  ["s5", 14.0, 19.2], ["s6", 19.2, 25.0], ["s7", 25.0, 31.6], ["s8", 31.6, 35.4],
-  ["s9", 35.4, 39.0], ["s10", 39.0, 46.4], ["s11", 46.4, 52.6], ["s12", 52.6, 56.4], ["s13", 56.4, 61.0],
-];
+// [scène, début, fin] en secondes : calées sur la voix de Cléo (narration.js, généré par voix.py)
+const N = window.NARRATION;
+const SCENES = N.scenes.map((x) => [x.id, x.a, x.b]);
 const LAST = "s13";
-const DURATION = 61;
+const DURATION = N.duration;
 const FADE = 0.35;
-const STEPS = [[14.0, 19.2], [19.2, 25.0], [25.0, 31.6]];
+const at = (id) => N.scenes.find((x) => x.id === id);
+const STEPS = ["s5", "s6", "s7"].map((id) => [at(id).a, at(id).b]);
+const PHRASES = N.scenes.flatMap((x) => x.phrases);
 
 // Contenu généré une fois
 const wave = $("#s6 .wave");
@@ -449,6 +476,38 @@ const DRAW = {
   },
 };
 
+function drawCleo(t) {
+  const e = N.env[Math.min(N.env.length - 1, Math.floor(t * 30))] || 0;
+  const pop = back(p(t, 0, 0.5));
+  const c = $("#cleo");
+  c.style.opacity = clamp(pop * 2);
+  c.style.transform = `translateY(${Math.sin(t * 2.2) * 6 + (1 - clamp(pop)) * 120}px) rotate(${Math.sin(t * 1.3) * 2.5}deg) scale(${lerp(.4, 1, pop)})`;
+  const h = 6 + 20 * e, m = $("#cleo-bouche");
+  m.setAttribute("height", h.toFixed(1)); m.setAttribute("y", (129 - h / 2).toFixed(1));
+  const blink = (t % 3.4) > 3.25 ? 0.12 : 1;
+  $("#cleo-yeux").setAttribute("transform", `translate(0 ${98 * (1 - blink)}) scale(1 ${blink})`);
+  $("#cleo-ant").setAttribute("r", (11 + 4 * e).toFixed(1));
+  // bulle : la phrase en cours, mot par mot
+  let k = -1;
+  PHRASES.forEach((ph, i) => { if (t >= ph.a - 0.12) k = i; });
+  const b = $("#bulle");
+  if (k < 0) { b.style.opacity = 0; return; }
+  const ph = PHRASES[k], next = PHRASES[k + 1];
+  const end = next ? Math.min(ph.b + 0.9, next.a - 0.12) : ph.b + 1.2;
+  b.style.opacity = Math.min(p(t, ph.a - 0.12, ph.a + 0.05), 1 - p(t, end - 0.15, end));
+  b.style.transform = `scale(${lerp(.94, 1, out3(p(t, ph.a - 0.12, ph.a + 0.15)))})`;
+  if (b.dataset.k !== String(k)) {
+    b.dataset.k = k;
+    $("#bulle .dire").innerHTML = ph.texte.split(" ").map((w) => `<span class="m">${w}</span>`).join(" ");
+  }
+  const prog = p(t, ph.a, ph.b) * ph.texte.length;
+  let pos = 0;
+  $$("#bulle .m").forEach((w) => {
+    const a = pos; pos += w.textContent.length + 1;
+    w.className = "m " + (prog >= pos - 1 ? "dit" : prog >= a ? "now" : "adire");
+  });
+}
+
 function render(t) {
   for (const [id, a, b] of SCENES) {
     const el = document.getElementById(id);
@@ -465,6 +524,7 @@ function render(t) {
   const [s0, s1] = [STEPS[0][0], STEPS[2][1]];
   $("#steps").style.opacity = t >= s0 && t < s1 + 0.3 ? Math.min(p(t, s0, s0 + 0.4), 1 - p(t, s1, s1 + 0.3)) : 0;
   STEPS.forEach(([a, b], i) => { $$("#steps i")[i].style.transform = `scaleX(${p(t, a, b)})`; });
+  drawCleo(t);
   // fond qui respire doucement
   $("#bg").style.transform = `scale(${1.04 + 0.02 * Math.sin(t / 3)}) translateY(${Math.sin(t / 5) * 12}px)`;
 }

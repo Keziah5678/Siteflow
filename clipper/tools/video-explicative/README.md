@@ -1,21 +1,33 @@
-# Vidéo de présentation Clipper (9:16, 61 s)
+# Vidéo de présentation Clipper (9:16, ~67 s, racontée par Cléo)
 
 Vidéo pour TikTok / Reels / Shorts, au tutoiement, pour un public jeune qui veut lancer un business :
 accroche, problème, logo, les 3 étapes (importer, l'IA choisit, clips prêts + publier), atouts, puis le
 programme ambassadeurs (preuve du compte sans nombre d'abonnés requis, lien, 25 % de chaque paiement, retrait sans minimum ni délai,
 commission annulée si remboursement), le parrainage pour les abonnés et l'appel à l'action.
 Aucun prix ni montant de gains (pas de promesse de revenus).
+
+**Cléo**, petite robot aux couleurs de Clipper, est en bas à gauche pendant toute la vidéo : sa bouche suit sa voix,
+et sa bulle affiche la phrase en cours mot par mot (compréhensible même sans le son).
+Texte de la narration : `narration.json` (`texte` affiché, `dit` = orthographe pour la voix, `min` = durée mini de la scène).
+`voix.py` fabrique la voix (Piper, voix féminine française gratuite `fr_FR-siwis-medium`) et `narration.js`
+(durées des scènes calées sur la voix, phrases, ouverture de la bouche). Après une modification du texte :
+
+```bash
+pip install piper-tts numpy   # + télécharger fr_FR-siwis-medium.onnx et .onnx.json (huggingface.co/rhasspy/piper-voices)
+PIPER=piper VOIX=fr_FR-siwis-medium.onnx WAV=/tmp/narration.wav python3 voix.py
+```
 Style « typographie animée » choisi avec UI UX Pro Max, dans l'identité de l'appli (nuit, or, violet-magenta).
 
 `clipper.html` dessine chaque image avec `render(t)` (aucune animation CSS : rendu image par image exact).
 Ouvrir `clipper.html?t=12` dans un navigateur affiche l'instant 12 s. Textes et durées des scènes : `SCENES`.
 
-Fabrication (Playwright + ffmpeg, sans musique : ajouter un son tendance dans TikTok / Instagram) :
+Fabrication (Playwright + ffmpeg ; voix seule : une musique tendance peut être ajoutée dans TikTok à volume bas) :
 
 ```bash
 mkdir -p /tmp/frames && OUT=/tmp/frames node render.js
-ffmpeg -framerate 30 -i /tmp/frames/%05d.jpg -f lavfi -i anullsrc=r=44100:cl=stereo -shortest \
-  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -movflags +faststart clipper-business-9x16.mp4
+ffmpeg -framerate 30 -i /tmp/frames/%05d.jpg -i /tmp/narration.wav \
+  -af "highpass=f=80,acompressor=threshold=-18dB:ratio=3:attack=5:release=80,loudnorm=I=-14:TP=-1.5" \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 44100 -shortest -movflags +faststart clipper-cleo-9x16.mp4
 ```
 
 Zones laissées libres pour l'interface de TikTok : les 400 px du bas et la colonne de droite.
