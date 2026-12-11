@@ -1478,6 +1478,8 @@ body.lp .topbar { background: transparent; }
 .lp-img, .lp-img img { display: block; width: 100%; height: 100%; }
 .lp-img img { object-fit: cover; }
 .lp-frame .lp-img, .lp-clip .lp-img, .lp-phone-bg .lp-img { position: absolute; inset: 0; }
+/* Voile sombre en bas des clips : le texte reste lisible même sur une photo claire. */
+.lp-clip::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60%; background: linear-gradient(to bottom, transparent, rgba(7,5,15,.85)); pointer-events: none; }
 .lp-track { position: relative; height: 8px; margin-top: 10px; border-radius: 99px; background: rgba(255,255,255,.1); }
 .lp-track i { position: absolute; top: 0; bottom: 0; left: var(--a); width: var(--w); border-radius: 99px; background: var(--gold, #ffc23d); }
 .lp-demo-step { display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; font-family: var(--mono); font-size: 12.5px; letter-spacing: .12em;
