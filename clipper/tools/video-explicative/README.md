@@ -1,10 +1,14 @@
-# Vidéo de présentation Clipper (9:16, ~67 s, racontée par Cléo)
+# Première vidéo TikTok de Clipper (9:16, 33 s, racontée par Cléo)
 
-Vidéo pour TikTok / Reels / Shorts, au tutoiement, pour un public jeune qui veut lancer un business :
-accroche, problème, logo, les 3 étapes (importer, l'IA choisit, clips prêts + publier), atouts, puis le
-programme ambassadeurs (preuve du compte sans nombre d'abonnés requis, lien, 25 % de chaque paiement, retrait sans minimum ni délai,
-commission annulée si remboursement), le parrainage pour les abonnés et l'appel à l'action.
-Aucun prix ni montant de gains (pas de promesse de revenus).
+Ton « naturel » (choix du 11/12/2026) : Cléo parle à quelqu'un comme une amie, pas une pub ; pas d'argent ni de
+prix dans cette première vidéo (ça fait fuir). Stratégie :
+- accroche en moins de 2 s qui interpelle sur une douleur connue : « Tu montes encore tes clips à la main ? » ;
+- empathie (« Franchement, je te comprends ») puis démo du produit au centre (montrer, pas expliquer) ;
+- Cléo se présente au milieu (« Moi, c'est Cléo. Donne-moi ta vidéo. ») : lien de proximité ;
+- fin = question qui appelle des commentaires (« ta vidéo la plus longue, elle dure combien ? ») au lieu d'un
+  appel à acheter ; « lien en bio » discret. Répondre aux commentaires par des vidéos donne la suite de la série.
+- Vidéos suivantes (séries) : réponses aux commentaires, avant/après sur une vraie vidéo, puis le programme
+  ambassadeurs présenté simplement (la version « business » avec ambassadeurs est dans l'historique git, commit 3fface3).
 
 **Cléo**, petite robot aux couleurs de Clipper, est en bas à gauche pendant toute la vidéo : sa bouche suit sa voix,
 et sa bulle affiche la phrase en cours mot par mot (compréhensible même sans le son).
@@ -27,7 +31,7 @@ Fabrication (Playwright + ffmpeg ; voix seule : une musique tendance peut être 
 mkdir -p /tmp/frames && OUT=/tmp/frames node render.js
 ffmpeg -framerate 30 -i /tmp/frames/%05d.jpg -i /tmp/narration.wav \
   -af "highpass=f=80,acompressor=threshold=-18dB:ratio=3:attack=5:release=80,loudnorm=I=-14:TP=-1.5" \
-  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 44100 -shortest -movflags +faststart clipper-cleo-9x16.mp4
+  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 44100 -shortest -movflags +faststart clipper-premiere-video-9x16.mp4
 ```
 
 Zones laissées libres pour l'interface de TikTok : les 400 px du bas et la colonne de droite.

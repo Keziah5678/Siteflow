@@ -27,16 +27,33 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #brand img { width: 64px; height: 64px; }
 #brand span { font-family: "Clipper Display"; font-size: 46px; letter-spacing: -.02em; }
 #brand i { font-style: normal; color: var(--gold); }
-#steps { position: absolute; top: 120px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; opacity: 0; }
+#steps { display: none; position: absolute; top: 120px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; opacity: 0; }
 #steps b { width: 150px; height: 10px; border-radius: 9px; background: rgba(255,255,255,.14); overflow: hidden; position: relative; }
 #steps b i { position: absolute; inset: 0; background: var(--gold); transform-origin: left; transform: scaleX(0); }
 
 /* scènes de texte (accroche, bascule, parrainage) */
 .txt { justify-content: flex-start; padding: 0 80px; text-align: center; }
 .txt .kicker { margin-bottom: 50px; }
-#s1 { padding-top: 420px !important; }
-#s1 h1 { font-size: 150px; }
-#s1 p { margin-top: 60px; font-size: 60px; font-weight: 700; color: var(--muted); }
+#s1 { padding-top: 360px !important; }
+#s1 h1 { font-size: 136px; }
+
+/* S1 accroche : « tu montes encore tes clips à la main ? » */
+#s1 .tl { width: 920px; height: 130px; border-radius: 22px; position: relative; margin-bottom: 80px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.10) 0 3px, transparent 3px 40px), rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); }
+#s1 .tl .cut { position: absolute; top: 0; bottom: 0; width: 6px; background: #ff4d6d; }
+#s1 .tl .cursor { position: absolute; top: -6px; bottom: -6px; width: 8px; border-radius: 4px; background: #fff; box-shadow: 0 0 24px #fff; }
+#s1 .mouse { position: absolute; width: 70px; height: 70px; }
+
+/* S14 question finale */
+#s14 { padding-top: 330px !important; }
+#s14 h2 { font-size: 118px; }
+#s14 .com { margin-top: 70px; display: inline-flex; align-items: center; gap: 22px; padding: 26px 40px; border-radius: 99px;
+  background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.18); font-size: 48px; font-weight: 800; }
+#s14 .com svg { width: 60px; height: 60px; stroke: var(--gold); }
+#s14 .sig { margin-top: 70px; display: flex; gap: 14px; align-items: center; justify-content: center; font-family: "Clipper Display"; font-size: 46px; }
+#s14 .sig img { width: 64px; }
+#s14 .sig i { font-style: normal; color: var(--gold); }
+#s14 .sig small { font-family: Inter, sans-serif; font-size: 34px; font-weight: 600; color: var(--muted); margin-left: 8px; }
 
 /* S2 la vidéo longue */
 #s2 { padding-top: 300px !important; }
@@ -58,17 +75,8 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s3 .strike::after { content: ""; position: absolute; left: -10px; right: -10px; top: 50%; height: 7px; background: var(--gold); border-radius: 8px; transform-origin: left; transform: scaleX(var(--s, 0)); }
 #s3 p { margin-top: 60px; font-size: 64px; font-weight: 800; color: #ff8fa3; }
 
-/* S4 logo */
-#s4 { justify-content: flex-start; padding-top: 430px; }
-#s4 img { width: 330px; height: 330px; filter: drop-shadow(0 30px 80px rgba(123,47,247,.55)); }
-#s4 .word { margin-top: 56px; font-size: 168px; }
-#s4 .word i { font-style: normal; color: var(--gold); display: inline-block; }
-#s4 p { margin-top: 40px; font-size: 62px; font-weight: 700; color: var(--muted); }
-
-/* entêtes d'étapes */
+/* entêtes des scènes de démo */
 .head { margin-top: 160px; text-align: center; padding: 0 70px; }
-.head .num { display: inline-grid; place-items: center; width: 120px; height: 120px; border-radius: 50%; background: var(--gold); color: #1a0d00;
-  font-family: "Clipper Display"; font-size: 72px; margin-bottom: 36px; }
 .head h2 { font-size: 104px; }
 .head p { margin-top: 26px; font-size: 48px; color: var(--muted); font-weight: 600; line-height: 1.3; }
 
@@ -117,56 +125,6 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 #s7 .chips { display: flex; gap: 22px; }
 #s7 .chips span { padding: 16px 28px; border-radius: 99px; border: 3px solid rgba(255,255,255,.25); font-size: 40px; font-weight: 800; background: rgba(255,255,255,.06); }
 
-/* S8 atouts */
-#s8 { padding: 0 90px; }
-#s8 ul { list-style: none; margin-top: 80px; width: 100%; display: grid; gap: 34px; }
-#s8 li { display: flex; align-items: center; gap: 30px; padding: 34px 40px; font-size: 54px; font-weight: 800; }
-#s8 li svg { width: 76px; height: 76px; flex: none; stroke: var(--gold); }
-
-/* S9 bascule argent */
-#s9 { padding-top: 400px !important; }
-#s9 h2 { font-size: 132px; }
-#s9 p { margin-top: 60px; font-size: 54px; font-weight: 700; color: var(--muted); line-height: 1.3; }
-
-/* S10 ambassadeur : 3 étapes */
-#s10 { padding: 0 110px; }
-#s10 ol { list-style: none; margin-top: 70px; width: 100%; display: grid; gap: 30px; }
-#s10 li { display: flex; gap: 32px; align-items: flex-start; padding: 36px 38px; }
-#s10 li .n { flex: none; width: 92px; height: 92px; border-radius: 50%; background: var(--gold); color: #1a0d00; display: grid; place-items: center;
-  font-family: "Clipper Display"; font-size: 56px; }
-#s10 li b { display: block; font-family: "Clipper Display"; font-size: 60px; letter-spacing: -.03em; line-height: 1.05; }
-#s10 li span { display: block; margin-top: 12px; font-size: 38px; font-weight: 600; color: var(--muted); line-height: 1.3; }
-#s10 li .pct25 { font-style: normal; color: var(--gold); }
-#s10 li .code { display: inline-block; margin-top: 14px; font-family: "JetBrains Mono"; font-size: 34px; color: var(--cyan); border: 2px dashed rgba(80,220,255,.6); padding: 6px 16px; border-radius: 12px; }
-
-/* S11 espace ambassadeur */
-#s11 .phone { margin-top: 24px; height: 780px; padding: 110px 34px 0; background: linear-gradient(#150a2c, #0b0614); }
-#s11 .ph-t { font-family: "Clipper Display"; font-size: 44px; white-space: nowrap; letter-spacing: -.03em; }
-#s11 .row { white-space: nowrap; margin-top: 22px; display: flex; align-items: center; justify-content: space-between; padding: 20px 16px; gap: 8px; border-radius: 24px;
-  background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.1); font-size: 25px; font-weight: 700; }
-#s11 .row small { display: block; font-size: 23px; color: var(--muted); font-weight: 600; margin-top: 4px; }
-#s11 .row em { font-style: normal; white-space: nowrap; color: var(--gold); font-family: "Clipper Display"; font-size: 32px; }
-#s11 .wbtn { margin-top: 30px; height: 110px; border-radius: 30px; background: linear-gradient(90deg, var(--gold), var(--gold2)); color: #1a0d00;
-  display: grid; place-items: center; font-size: 40px; font-weight: 800; }
-#s11 .ok { margin-top: 22px; text-align: center; font-size: 30px; font-weight: 700; color: var(--cyan); }
-#s11 .under { margin-top: 30px; font-size: 46px; font-weight: 800; text-align: center; }
-#s11 .fine { margin-top: 16px; font-size: 32px; color: var(--muted); font-weight: 600; text-align: center; }
-
-/* S12 parrainage */
-#s12 { padding-top: 420px !important; }
-#s12 svg { width: 190px; height: 190px; stroke: var(--gold); margin-bottom: 60px; }
-#s12 h2 { font-size: 112px; }
-#s12 p { margin-top: 56px; font-size: 58px; font-weight: 700; color: var(--muted); line-height: 1.3; }
-
-/* S13 appel */
-#s13 { justify-content: flex-start; padding-top: 330px !important; text-align: center; padding: 0 70px; }
-#s13 h2 { font-size: 150px; }
-#s13 .price { margin-top: 70px; font-size: 60px; font-weight: 800; }
-#s13 .price small { display: block; margin-top: 18px; font-size: 44px; color: var(--muted); font-weight: 600; }
-#s13 .cta { margin-top: 60px; padding: 44px 80px; border-radius: 40px; background: linear-gradient(90deg, var(--gold), var(--gold2)); color: #1a0d00; font-size: 60px; font-weight: 900; }
-#s13 .logo { margin-top: 60px; display: flex; gap: 18px; align-items: center; font-family: "Clipper Display"; font-size: 64px; }
-#s13 .logo img { width: 90px; }
-#s13 .logo i { font-style: normal; color: var(--gold); }
 
 /* Cléo, la petite robot qui raconte (en bas à gauche, toute la vidéo) */
 #cleo { position: absolute; left: 34px; top: 1418px; width: 200px; height: 220px; z-index: 20; transform-origin: 50% 100%; }
@@ -183,34 +141,26 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 </head>
 <body>
 <div id="bg"></div>
-<div id="steps"><b><i></i></b><b><i></i></b><b><i></i></b></div>
+<div id="steps" style="display:none"><b><i></i></b><b><i></i></b><b><i></i></b></div>
 
 <section class="scene txt" id="s1">
-  <div class="kicker">L'IA qui clippe pour toi</div>
-  <h1 class="disp"><span class="w">Ton</span> <span class="w">téléphone</span><br><span class="w">peut</span> <span class="w">devenir</span><br><span class="w gold">ton</span> <span class="w gold">business.</span></h1>
-  <p><span class="w">Voici</span> <span class="w">comment.</span></p>
+  <div class="tl"><span class="cursor"></span></div>
+  <h1 class="disp"><span class="w">Tu</span> <span class="w">montes</span> <span class="w">encore</span><br><span class="w">tes</span> <span class="w">clips</span><br><span class="w gold">à la main&nbsp;?</span></h1>
 </section>
 
 <section class="scene txt" id="s2">
   <div class="vid"><div class="time">58:12</div><div class="bar"><i></i></div></div>
-  <h1 class="disp"><span class="w">Ta</span> <span class="w">vidéo</span> <span class="w">dure</span><br><span class="w gold">1 heure.</span></h1>
-  <p><span class="w">Sur TikTok,</span> <span class="w">tu as</span> <span class="w gold">3 secondes.</span></p>
+  <h1 class="disp"><span class="w">Ta</span> <span class="w">vidéo</span> <span class="w">dure</span><br><span class="w gold">1 heure…</span></h1>
 </section>
 
 <section class="scene txt" id="s3">
   <div class="tl"></div>
-  <h2 class="disp"><span class="w">Trouver</span> <span class="w">les</span> <span class="w">bons</span><br><span class="w">moments,</span> <span class="w">couper,</span><br><span class="w">sous-titrer…</span></h2>
-  <p><span class="w strike">Des heures de montage.</span></p>
-</section>
-
-<section class="scene" id="s4">
-  <img src="../../clipper/web/static/logo.svg" alt="">
-  <div class="word disp">Clipper<i>/</i></div>
-  <p>L'IA monte. Toi, tu publies.</p>
+  <h2 class="disp"><span class="w">Trouver</span> <span class="w">les</span> <span class="w">bons</span><br><span class="w">passages,</span> <span class="w">couper,</span><br><span class="w">sous-titrer…</span></h2>
+  <p><span class="w">Ta soirée y passe.</span></p>
 </section>
 
 <section class="scene" id="s5">
-  <div class="head"><div class="num">1</div><h2 class="disp">Importe</h2><p>Depuis ton téléphone ou un lien</p></div>
+  <div class="head"><h2 class="disp">Donne-moi<br><span class="gold">ta vidéo</span></h2><p>Depuis ton téléphone ou un lien</p></div>
   <div class="phone">
     <div class="app-logo"><img src="../../clipper/web/static/logo.svg" alt="">Clipper<i>/</i></div>
     <div class="app-title">Une vidéo.<br><span class="gold">Tes meilleurs clips.</span></div>
@@ -220,14 +170,14 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
 </section>
 
 <section class="scene" id="s6">
-  <div class="head"><div class="num">2</div><h2 class="disp">L'IA choisit</h2><p>Elle écoute tout et garde<br>les passages qui accrochent</p></div>
+  <div class="head"><h2 class="disp">J'écoute <span class="gold">tout</span></h2><p>et je garde les moments<br>qui accrochent</p></div>
   <div class="frame"><div class="scan"></div></div>
   <div class="wave"></div>
   <div class="track"></div>
 </section>
 
 <section class="scene" id="s7">
-  <div class="head"><div class="num">3</div><h2 class="disp">Tes clips sont prêts</h2></div>
+  <div class="head"><h2 class="disp">Et voilà <span class="gold">✓</span></h2></div>
   <div class="clips">
     <div class="clip" style="background-image:url(../../clipper/web/static/img/scene-ouverture-m.jpg)"><span class="score">🔥 88</span><div class="cap">LE <span class="gold">SECRET</span></div></div>
     <div class="clip big" style="background-image:url(../../clipper/web/static/img/scene-ia-m.jpg)"><span class="score">🔥 94</span><div class="ttl">L'erreur qui coûte cher</div>
@@ -237,54 +187,10 @@ body { font-family: Inter, sans-serif; color: var(--ink); position: relative; }
   <div class="publish"><div class="pbtn">Publier</div><div class="chips"><span>TikTok</span><span>YouTube</span><span>Instagram</span></div></div>
 </section>
 
-<section class="scene" id="s8">
-  <div class="head"><h2 class="disp">Tout est fait<br><span class="gold">pour toi</span></h2></div>
-  <ul>
-    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Sous-titres mot à mot</li>
-    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Cadré sur le visage</li>
-    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Titres et hashtags écrits</li>
-    <li class="card"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Vertical ou 16:9</li>
-  </ul>
-</section>
-
-<section class="scene txt" id="s9">
-  <div class="kicker">Programme ambassadeurs</div>
-  <h2 class="disp"><span class="w">Et</span> <span class="w">en</span> <span class="w">plus,</span><br><span class="w">Clipper</span><br><span class="w gold">te</span> <span class="w gold">paie</span><br><span class="w">pour</span> <span class="w">en</span> <span class="w">parler.</span></h2>
-</section>
-
-<section class="scene" id="s10">
-  <div class="head"><h2 class="disp">Deviens<br><span class="gold">ambassadeur</span></h2></div>
-  <ol>
-    <li class="card"><div class="n">1</div><div><b>Prouve ton compte</b><span>TikTok ou YouTube, sans nombre d'abonnés requis. Un code dans ta bio suffit</span><i class="code">CLIPPER-7K2Q9B</i></div></li>
-    <li class="card"><div class="n">2</div><div><b>Partage ton lien</b><span>Chaque abonné qui vient par toi t'est rattaché</span></div></li>
-    <li class="card"><div class="n">3</div><div><b>Touche <em class="pct25">25&nbsp;%</em></b><span>de chacun de ses paiements, tous les mois, tant qu'il reste abonné</span></div></li>
-  </ol>
-</section>
-
-<section class="scene" id="s11">
-  <div class="head"><h2 class="disp">Retire quand<br><span class="gold">tu veux</span></h2></div>
-  <div class="phone">
-    <div class="ph-t">Mes commissions</div>
-    <div class="row"><div>Paiement d'un abonné<small>Venu par ton lien ✓</small></div><em>+25&nbsp;%</em></div>
-    <div class="row"><div>Paiement d'un abonné<small>Venu par ton lien ✓</small></div><em>+25&nbsp;%</em></div>
-    <div class="row"><div>Paiement d'un abonné<small>Venu par ton lien ✓</small></div><em>+25&nbsp;%</em></div>
-    <div class="wbtn">Retirer</div>
-    <div class="ok">Demande envoyée · virement sur ton compte ✓</div>
-  </div>
-  <div class="under">Sans minimum · sans délai</div>
-  <div class="fine">Paiement remboursé = commission annulée</div>
-</section>
-
-<section class="scene txt" id="s12">
-  <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg>
-  <h2 class="disp"><span class="w">Tu</span> <span class="w">utilises</span><br><span class="w">déjà</span> <span class="w gold">Clipper&nbsp;?</span></h2>
-  <p><span class="w">Parraine un ami :</span><br><span class="w">1 mois offert</span> <span class="w">pour vous deux.</span></p>
-</section>
-
-<section class="scene" id="s13">
-  <h2 class="disp"><span class="w">Crée.</span><br><span class="w">Partage.</span><br><span class="w gold">Encaisse.</span></h2>
-  <div class="cta">Lien en bio →</div>
-  <div class="logo"><img src="../../clipper/web/static/logo.svg" alt="">Clipper<i>/</i></div>
+<section class="scene txt" id="s14">
+  <h2 class="disp"><span class="w">Et</span> <span class="w">toi,</span> <span class="w">ta</span> <span class="w">vidéo</span><br><span class="w">la</span> <span class="w">plus</span> <span class="w">longue,</span><br><span class="w gold">elle</span> <span class="w gold">dure</span><br><span class="w gold">combien&nbsp;?</span></h2>
+  <div class="com"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Dis-le moi en commentaire</div>
+  <div class="sig"><img src="../../clipper/web/static/logo.svg" alt="">Clipper<i>/</i><small>· lien en bio</small></div>
 </section>
 
 <div id="cleo" aria-hidden="true"><svg viewBox="0 0 200 220">
@@ -315,11 +221,11 @@ const lerp = (a, b, x) => a + (b - a) * x;
 // [scène, début, fin] en secondes : calées sur la voix de Cléo (narration.js, généré par voix.py)
 const N = window.NARRATION;
 const SCENES = N.scenes.map((x) => [x.id, x.a, x.b]);
-const LAST = "s13";
+const LAST = N.scenes[N.scenes.length - 1].id;
 const DURATION = N.duration;
 const FADE = 0.35;
 const at = (id) => N.scenes.find((x) => x.id === id);
-const STEPS = ["s5", "s6", "s7"].map((id) => [at(id).a, at(id).b]);
+const STEPS = ["s5", "s6", "s7"].map((id) => [at(id).a, at(id).b]);  // (barre masquée)
 const PHRASES = N.scenes.flatMap((x) => x.phrases);
 
 // Contenu généré une fois
@@ -337,6 +243,7 @@ HOT.forEach(([a, b], k) => {
   const bar = document.createElement("b"); bar.style.left = a * 100 + "%"; bar.style.width = (b - a) * 100 + "%"; track.append(bar);
   const lab = document.createElement("span"); lab.textContent = "🔥 " + [94, 88, 81][k]; lab.style.left = (a + b) / 2 * 100 + "%"; track.append(lab);
 });
+for (let i = 0; i < 12; i++) { const c = document.createElement("i"); c.className = "cut"; c.style.left = (4 + i * 8) + "%"; $("#s1 .tl").append(c); }
 const tl = $("#s3 .tl");
 for (let i = 0; i < 9; i++) { const c = document.createElement("i"); c.className = "cut"; c.style.left = (6 + i * 10.5) + "%"; tl.append(c); }
 
@@ -354,9 +261,10 @@ function pulse(el, t, a) { if (t > a) el.style.transform += ` scale(${1 + 0.03 *
 
 const DRAW = {
   s1(t) {
-    rise($("#s1 .kicker"), t, 0, 0.4, 30);
-    words("#s1 h1 .w", t, 0.2, 0.13);
-    words("#s1 p .w", t, 1.9, 0.22);
+    rise($("#s1 .tl"), t, 0, 0.3, 30);
+    $$("#s1 .cut").forEach((c, i) => { c.style.opacity = t > i * 0.07 ? 1 : 0; });
+    $("#s1 .cursor").style.left = (8 + 84 * (0.5 + 0.5 * Math.sin(t * 7))) + "%";  // on cherche, on cherche…
+    words("#s1 h1 .w", t, 0.05, 0.09, 0.35, 50);
   },
   s2(t) {
     rise($("#s2 .vid"), t, 0, 0.6, 60, .92);
@@ -370,14 +278,6 @@ const DRAW = {
       c.style.transform = `translateX(${Math.sin(t * 40 + i) * 4 * x}px)`; });
     words("#s3 h2 .w", t, 0.3, 0.12);
     words("#s3 p .w", t, 1.5, 0.2);
-    $("#s3 .strike").style.setProperty("--s", out3(p(t, 2.5, 3.0)));
-  },
-  s4(t) {
-    const x = back(p(t, 0, 0.7));
-    const img = $("#s4 img"); img.style.opacity = p(t, 0, .3); img.style.transform = `scale(${lerp(.3, 1, x)}) rotate(${(1 - x) * -20}deg)`;
-    rise($("#s4 .word"), t, 0.35, 0.95, 60);
-    const sl = $("#s4 .word i"); sl.style.transform = `translateX(${(1 - out3(p(t, 0.8, 1.2))) * 60}px)`;
-    rise($("#s4 p"), t, 0.9, 1.5, 40);
   },
   s5(t) {
     rise($("#s5 .head"), t, 0, 0.5, 50);
@@ -424,55 +324,10 @@ const DRAW = {
     const press = t > 4.4 && t < 4.65; $("#s7 .pbtn").style.transform += press ? " scale(.95)" : "";
     $$("#s7 .chips span").forEach((s, i) => { const x = back(p(t, 4.7 + i * 0.18, 5.1 + i * 0.18)); s.style.opacity = clamp(x); s.style.transform = `scale(${lerp(.4, 1, x)})`; });
   },
-  s8(t) {
-    rise($("#s8 .head"), t, 0, 0.5, 50);
-    $$("#s8 li").forEach((li, i) => {
-      const x = out3(p(t, 0.4 + i * 0.35, 0.9 + i * 0.35));
-      li.style.opacity = x; li.style.transform = `translateX(${(1 - x) * -160}px)`;
-      const path = li.querySelector("path"); path.style.strokeDasharray = 30; path.style.strokeDashoffset = 30 * (1 - p(t, 0.7 + i * 0.35, 1.0 + i * 0.35));
-    });
-  },
-  s9(t) {
-    rise($("#s9 .kicker"), t, 0, 0.4, 30);
-    words("#s9 h2 .w", t, 0.25, 0.15, 0.5, 70);
-    const gold = $$("#s9 h2 .gold");
-    gold.forEach((g) => { if (t > 1.6) g.style.transform += ` scale(${1 + 0.06 * Math.max(0, Math.sin((t - 1.6) * 5)) * (1 - p(t, 1.6, 3))})`; });
-  },
-  s10(t) {
-    rise($("#s10 .head"), t, 0, 0.5, 50);
-    $$("#s10 li").forEach((li, i) => {
-      const a = 0.6 + i * 1.6;
-      const x = out3(p(t, a, a + 0.5));
-      li.style.opacity = x; li.style.transform = `translateY(${(1 - x) * 80}px)`;
-      const n = li.querySelector(".n"), y = back(p(t, a + 0.1, a + 0.5)); n.style.transform = `scale(${lerp(.3, 1, y)})`;
-    });
-    const code = $("#s10 .code"), full = "CLIPPER-7K2Q9B", c = Math.round(p(t, 1.1, 1.9) * full.length);
-    code.textContent = full.slice(0, c) || " ";
-  },
-  s11(t) {
-    rise($("#s11 .head"), t, 0, 0.5, 50);
-    rise($("#s11 .phone"), t, 0.2, 0.8, 160);
-    $$("#s11 .row").forEach((r, i) => {
-      const a = 0.9 + i * 0.6, x = back(p(t, a, a + 0.45));
-      r.style.opacity = clamp(x); r.style.transform = `translateX(${(1 - clamp(x)) * 120}px) scale(${lerp(.9, 1, clamp(x))})`;
-      const em = r.querySelector("em"), y = back(p(t, a + 0.25, a + 0.6)); em.style.display = "inline-block"; em.style.transform = `scale(${lerp(.2, 1, y)})`;
-    });
-    const b = $("#s11 .wbtn"); rise(b, t, 2.8, 3.2, 30);
-    if (t > 3.6 && t < 3.85) b.style.transform += " scale(.95)";
-    rise($("#s11 .ok"), t, 3.9, 4.3, 20);
-    rise($("#s11 .under"), t, 4.2, 4.6, 30);
-    rise($("#s11 .fine"), t, 4.5, 4.9, 20);
-  },
-  s12(t) {
-    const x = back(p(t, 0, 0.6)), g = $("#s12 svg");
-    g.style.opacity = p(t, 0, .3); g.style.transform = `scale(${lerp(.3, 1, x)}) rotate(${(1 - x) * 15}deg)`;
-    words("#s12 h2 .w", t, 0.3, 0.14);
-    words("#s12 p .w", t, 1.4, 0.3);
-  },
-  s13(t) {
-    words("#s13 h2 .w", t, 0.1, 0.4, 0.6, 80);
-    const c = $("#s13 .cta"); rise(c, t, 1.4, 1.9, 40, .8); pulse(c, t, 2.2);
-    rise($("#s13 .logo"), t, 1.9, 2.4, 30);
+  s14(t) {
+    words("#s14 h2 .w", t, 0.1, 0.1, 0.45, 60);
+    const c = $("#s14 .com"); rise(c, t, 1.4, 1.9, 40, .85); if (t > 2.2) c.style.transform += ` scale(${1 + 0.025 * Math.sin((t - 2.2) * 5)})`;
+    rise($("#s14 .sig"), t, 2.0, 2.5, 30);
   },
 };
 
