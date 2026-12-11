@@ -102,7 +102,9 @@ def transcribe(cfg: Config, db: DB, video_id: str) -> Path:
 
     words = parse_deepgram(raw)
     if not words:
-        raise RuntimeError("Transcription vide (aucun mot reconnu)")
+        # Vidéo sans paroles (sport, concert, gaming…) : ce n'est pas une erreur, la sélection
+        # cherchera alors les temps forts au son (highlights.py).
+        log.info("[%s] Aucun mot reconnu : vidéo sans paroles, temps forts cherchés au son", video_id)
     speakers = len({w.speaker for w in words})
     alt = raw["results"]["channels"][0]
     language = alt.get("detected_language") or cfg.get("transcription.language")

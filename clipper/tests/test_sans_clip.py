@@ -38,11 +38,13 @@ def test_video_youtube_garde_son_titre(cfg, db):
     assert db.video("yt001")["title"] == "Vidéo yt001"
 
 
-def test_trop_peu_de_paroles_explique(cfg, db):
+def test_trop_peu_de_paroles_et_son_calme_explique(cfg, db, tmp_path):
+    from tests.test_temps_forts import make_match
+
     prepare(cfg, db, "fcourt", make_deepgram(n_sentences=2, words_per_sentence=6), url="fichier:x.mp4")
-    assert selection.select(cfg, db, "fcourt", caller_with([])) == []
-    note = db.video("fcourt")["note"]
-    assert note.startswith("Trop peu de paroles") and "12 mots" in note
+    db.update_video("fcourt", file_path=str(make_match(tmp_path / "calme.mp4", 200, [])))
+    assert selection.select(cfg.for_format("vertical"), db, "fcourt", caller_with([])) == []
+    assert db.video("fcourt")["note"].startswith("Aucun temps fort repéré")
 
 
 def test_video_sans_clip_offerte_et_retirable(cfg, db, monkeypatch):

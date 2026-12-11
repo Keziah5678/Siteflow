@@ -9,6 +9,7 @@ se recouvrent, puis les candidats sont fusionnés (chevauchement < 20 %).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from . import llm
@@ -159,6 +160,10 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
     row = db.video(video_id)
     meta = json.loads(row["meta_json"] or "{}")
     sentences = build_sentences(load_words(db, video_id))
+    words = sum(len(s.text.split()) for s in sentences)
+    if words < int(cfg.get("selection.min_words", 150)):
+        # Pas assez de paroles pour que Claude choisisse : match, concert, gaming… → temps forts au son.
+        return select_highlights(cfg, db, video_id, words)
     system, user_tpl = load_prompt(cfg, "selection")
 
     min_clips = int(cfg.get("selection.min_clips", 5))
@@ -203,14 +208,37 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
     inserted = db.save_candidates(video_id, final)
     log.info("[%s] %d candidat(s) enregistré(s)", video_id, inserted)
     if not final:
-        words = sum(len(s.text.split()) for s in sentences)
-        if words < int(cfg.get("selection.min_words", 150)):
-            note = (f"Trop peu de paroles ({words} mot{'s' if words > 1 else ''}) : Clipper a besoin d'une vidéo "
-                    "où quelqu'un parle (podcast, interview, face caméra).")
-        else:
-            note = "Aucun passage assez fort pour un clip : essayez une vidéo plus longue ou plus vivante."
-        db.update_video(video_id, note=note)
+        db.update_video(video_id, note="Aucun passage assez fort pour un clip : essayez une vidéo plus longue ou plus vivante.")
     return final
+
+
+def select_highlights(cfg: Config, db: DB, video_id: str, words: int = 0) -> list[dict]:
+    """Vidéo sans (ou presque sans) paroles : un clip par temps fort repéré au son (highlights.py)."""
+    from . import highlights
+
+    row = db.video(video_id)
+    min_s = float(cfg.get("clips.min_duration_s", 120))
+    max_s = float(cfg.get("clips.max_duration_s", 300))
+    max_clips = int(cfg.get("selection.max_clips", 15))
+    moments = highlights.select_moments(Path(row["file_path"]), min_s, max_s, max_clips, row["duration"])
+    cands = []
+    for n, m in enumerate(sorted(moments, key=lambda m: m["start"]), 1):
+        cands.append({
+            "start": m["start"], "end": m["end"], "score": m["score"],
+            "topic": f"Temps fort n°{n} (vers {fmt_ts(m['peak'])}) : le son s'emballe, le public ou le "
+                     f"commentateur réagit fort. Vidéo sans paroles (sport, action, spectacle).",
+            "reason": f"Pic sonore +{m['lift_db']} dB au-dessus de l'ambiance à {fmt_ts(m['peak'])}",
+        })
+    meta = json.loads(row["meta_json"] or "{}")
+    meta["mode"] = "temps_forts"
+    db.update_video(video_id, meta=meta)
+    inserted = db.save_candidates(video_id, cands)
+    log.info("[%s] Mode temps forts (%d mots) : %d clip(s)", video_id, words, inserted)
+    if not cands:
+        db.update_video(video_id, note=(
+            "Aucun temps fort repéré : la vidéo n'a presque pas de paroles et le son ne s'emballe jamais "
+            "(pas de cris, d'applaudissements ni de commentaire animé). Essayez une vidéo avec le son d'origine."))
+    return cands
 
 
 def _maybe_retitle(db: DB, video_id: str, row, text: str) -> None:

@@ -28,6 +28,8 @@ Sinon escalate = false. Un visiteur sans compte peut laisser son adresse e-mail 
 
 ## Ce que fait Clipper
 Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog) en clips verticaux courts, prêts pour TikTok, YouTube Shorts et Instagram Reels. L'IA écoute toute la vidéo, repère les meilleurs moments, recadre en vertical sur le visage de la personne qui parle, ajoute des sous-titres incrustés mot à mot, et écrit pour chaque clip un titre, une description et des hashtags. Chaque clip reçoit une note sur 100 (potentiel viral) ; « 🔥 Fort potentiel » signale les meilleurs.
+
+**Vidéos sans paroles (sport, concert, jeu vidéo)** : Clipper marche aussi pour un match de tennis, de foot, de basket, un concert ou une partie de jeu vidéo. Quand la vidéo n'a presque pas de paroles, il repère les temps forts au son : un point gagnant, un but ou une action folle font réagir le public ou le commentateur. Chaque clip montre l'action puis la réaction. Ces clips n'ont pas de sous-titres (il n'y a rien à sous-titrer) et le cadrage vertical est centré. Conseil : garder le son d'origine du match (public, commentateur) ; une vidéo avec seulement de la musique par-dessus ne permet pas de repérer les temps forts.
 - Durée d'un clip : de 30 secondes à 1 min 30.
 - Nombre de clips : décidé par l'IA selon la richesse de la vidéo, en général 5 à 15 pour une heure de vidéo. Une vidéo courte ou pauvre en moments forts donne moins de clips.
 - Vidéo importée : au moins 1 minute, jusqu'à 8 Go. Formats courants acceptés (MP4, MOV, etc.).
@@ -76,7 +78,7 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog)
 - « L'IA prépare vos clips… » : en cours, rien à faire.
 - « En file d'attente » : le traitement est momentanément interrompu de notre côté ; la vidéo est bien reçue et repart toute seule dès que c'est réparé. L'équipe est déjà prévenue. Au-delà de 2 heures → transmettre.
 - « ✓ Clips prêts » : toucher la vidéo pour ouvrir la galerie.
-- « Aucun clip » : l'IA n'a trouvé aucun passage qui fasse un bon clip, presque toujours parce que la vidéo contient trop peu de paroles (vidéo muette, musique seule, écran filmé sans commentaire, quelques secondes de parole). L'explication s'affiche sous la vidéo. Une vidéo sans clip n'est décomptée ni des heures ni des crédits. Le client peut la retirer (« Retirer la vidéo ») et importer une vidéo de quelques minutes où quelqu'un parle (podcast, interview, face caméra, live). Si la vidéo est pourtant bien parlée et longue → transmettre.
+- « Aucun clip » : l'IA n'a trouvé aucun passage qui fasse un bon clip : la vidéo n'a presque pas de paroles ET son son ne s'emballe jamais (vidéo muette, musique seule par-dessus, écran filmé sans commentaire). L'explication s'affiche sous la vidéo. Une vidéo sans clip n'est décomptée ni des heures ni des crédits. Le client peut la retirer (« Retirer la vidéo ») et importer une vidéo où quelqu'un parle (podcast, interview, face caméra, live) ou un match avec son son d'origine. Si la vidéo est pourtant bien parlée et longue → transmettre.
 - « Problème » : le traitement a échoué. Le client peut toucher « Réessayer » ; si ça échoue encore → transmettre. Une vidéo en « Problème » sans clip peut aussi être retirée.
 - Titre de la vidéo : pour un fichier importé, l'IA remplace le nom du fichier (par exemple « ScreenRecording… ») par un titre qui dit de quoi parle la vidéo. Chaque clip reçoit aussi son propre titre sur son sujet précis, modifiable dans la galerie.
 
@@ -131,7 +133,7 @@ Vidéos importées, clips créés, minutes de clips, crédits du mois, temps de 
 
 ## Messages fréquents
 - « Plus assez de crédits » / « forfait du mois atteint » : voir Crédits.
-- « Vidéo trop courte » : il faut au moins 1 minute de vidéo où quelqu'un parle (le téléphone vérifie avant l'envoi).
+- « Vidéo trop courte » : il faut au moins 1 minute de vidéo (le téléphone vérifie avant l'envoi).
 - « Collez le lien d'une seule vidéo » : pas de playlist ni de profil entier.
 - « Cette vidéo est déjà dans votre liste » : elle a déjà été importée ce mois-ci ou avant ; ouvrir la vidéo depuis l'accueil.
 - « Abonnement requis » : choisir une offre dans /compte.
