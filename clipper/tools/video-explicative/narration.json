@@ -1,13 +1,130 @@
 {
-  "_": "Histoire de Léo racontée par Cléo. Partie 1 (~30 s) : « je n'arrive pas à découper mes vidéos » → Clipper. Partie 2 (~15 s) : « je n'ai pas d'argent pour commencer » → programme ambassadeur. « texte » = bulle ; « dit » = orthographe pour la voix ; « min » = durée minimale de la scène.",
-  "scenes": [
-    {"id": "p1",  "min": 4.0, "phrases": [{"texte": "Lui, c'est Léo."}, {"texte": "Il m'a dit : « je n'arrive pas à découper mes vidéos pour en faire des clips. »", "dit": "Il m'a dit : je n'arrive pas à découper mes vidéos, pour en faire des clips."}]},
-    {"id": "s3",  "min": 3.6, "phrases": [{"texte": "Il coupe, il recommence, il sous-titre…"}, {"texte": "et au bout d'une soirée, toujours aucun clip."}]},
-    {"id": "s5",  "min": 4.6, "phrases": [{"texte": "Alors je lui ai dit : donne-moi ta vidéo."}]},
-    {"id": "s6",  "min": 5.2, "phrases": [{"texte": "J'ai tout écouté, du début à la fin…"}, {"texte": "et j'ai gardé les moments qui accrochent."}]},
-    {"id": "s7",  "min": 7.0, "phrases": [{"texte": "Et voilà : ses clips étaient prêts, cadrés et sous-titrés."}, {"texte": "Il n'avait plus qu'à publier."}]},
-    {"id": "p2",  "min": 3.6, "phrases": [{"texte": "Mais Léo avait un autre souci :"}, {"texte": "« Je n'ai pas d'argent pour commencer. »", "dit": "je n'ai pas d'argent pour commencer."}]},
-    {"id": "s10", "min": 9.0, "phrases": [{"texte": "Alors je lui ai parlé du programme ambassadeur : c'est gratuit."}, {"texte": "Il partage son lien,"}, {"texte": "et il touche 25 % de chaque paiement des abonnés qui viennent par lui.", "dit": "et il touche vingt-cinq pour cent de chaque paiement des abonnés qui viennent par lui."}, {"texte": "Ça peut même lui payer son abonnement."}]},
-    {"id": "s14", "min": 4.2, "phrases": [{"texte": "Et toi, c'est quoi ton blocage ?"}, {"texte": "Dis-le moi en commentaire !"}]}
-  ]
+ "_": "Histoire de Léo racontée par Cléo (narratrice, ne parle pas à la place de Clipper). Partie 1 : il cherche de quoi se faire de l'argent, « je n'arrive pas à découper mes vidéos » → « Et si une IA pouvait faire ça ? » → logo Clipper sur fond noir → démo. Partie 2 (~15 s) : « je n'ai pas d'argent pour commencer » → programme ambassadeur. « texte » = bulle ; « dit » = orthographe pour la voix ; « min » = durée minimale de la scène.",
+ "scenes": [
+  {
+   "id": "p0",
+   "min": 3.0,
+   "phrases": [
+    {
+     "texte": "Lui, c'est Léo. Il cherche de quoi se faire de l'argent."
+    }
+   ]
+  },
+  {
+   "id": "p1",
+   "min": 3.6,
+   "phrases": [
+    {
+     "texte": "Son idée : poster des clips. Mais il bloque :"
+    },
+    {
+     "texte": "« Je n'arrive pas à découper mes vidéos. »",
+     "dit": "je n'arrive pas à découper mes vidéos."
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "min": 3.0,
+   "phrases": [
+    {
+     "texte": "Il coupe, il recommence… une soirée, et toujours aucun clip."
+    }
+   ]
+  },
+  {
+   "id": "q",
+   "min": 2.2,
+   "phrases": [
+    {
+     "texte": "Et si une IA pouvait faire ça ?",
+     "dit": "Et si une I.A. pouvait faire ça ?"
+    }
+   ]
+  },
+  {
+   "id": "rev",
+   "min": 2.2,
+   "phrases": []
+  },
+  {
+   "id": "s5",
+   "min": 3.4,
+   "phrases": [
+    {
+     "texte": "Léo importe sa vidéo dans Clipper.",
+     "dit": "Léo importe sa vidéo dans Clipeur."
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "min": 4.2,
+   "phrases": [
+    {
+     "texte": "L'IA écoute tout, du début à la fin,",
+     "dit": "L'I.A. écoute tout, du début à la fin,"
+    },
+    {
+     "texte": "et garde les moments qui accrochent."
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "min": 5.6,
+   "phrases": [
+    {
+     "texte": "Et voilà : ses clips sont prêts, cadrés et sous-titrés."
+    },
+    {
+     "texte": "Il n'a plus qu'à publier."
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "min": 3.6,
+   "phrases": [
+    {
+     "texte": "Mais Léo a un autre souci :"
+    },
+    {
+     "texte": "« Je n'ai pas d'argent pour commencer. »",
+     "dit": "je n'ai pas d'argent pour commencer."
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "min": 9.0,
+   "phrases": [
+    {
+     "texte": "Avec le programme ambassadeur, c'est gratuit."
+    },
+    {
+     "texte": "Il partage son lien,"
+    },
+    {
+     "texte": "et il touche 25 % de chaque paiement des abonnés qui viennent par lui.",
+     "dit": "et il touche vingt-cinq pour cent de chaque paiement des abonnés qui viennent par lui."
+    },
+    {
+     "texte": "Ça peut même lui payer son abonnement."
+    }
+   ]
+  },
+  {
+   "id": "s14",
+   "min": 4.2,
+   "phrases": [
+    {
+     "texte": "Et toi, c'est quoi ton blocage ?"
+    },
+    {
+     "texte": "Dis-le moi en commentaire !"
+    }
+   ]
+  }
+ ]
 }
