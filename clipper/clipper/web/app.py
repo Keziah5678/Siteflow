@@ -973,6 +973,12 @@ def create_app(cfg: Config) -> FastAPI:
     def run_pipeline(c: Config, d: DB) -> None:
         pipeline.run(c, d)
 
+    def clips_after_live(video_id: str) -> None:
+        """Fin d'un live : travail propre à cette vidéo, pour qu'elle ne soit jamais écartée parce qu'un
+        autre traitement est déjà en cours (la clé « pipeline » serait refusée en doublon)."""
+        runner.submit(f"pipeline:{video_id}", "Création des clips du live",
+                      lambda c, d: pipeline.run(c, d, only=video_id))
+
     CLIENT_FORMATS = ("paysage", "vertical")  # clips courts ; le 16:9 long (2 à 5 min) reste réservé à l'admin
 
     def pick_format(value, user=None) -> str:
@@ -1005,7 +1011,7 @@ def create_app(cfg: Config) -> FastAPI:
             try:
                 vid = await run_in_threadpool(
                     live.start, cfg, db(), url, user, fmt,
-                    lambda: runner.submit("pipeline", "Traitement des vidéos", run_pipeline))
+                    clips_after_live)
             except (ValueError, PermissionError) as exc:
                 raise HTTPException(400, str(exc))
             track(request, "video_importee", {"source": "live", "format": fmt})

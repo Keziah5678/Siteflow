@@ -83,7 +83,7 @@ def _ts_path(cfg: Config, video_id: str) -> Path:
 
 
 def start(cfg: Config, db: DB, url: str, user=None, fmt: str = "vertical",
-          on_done: Callable[[], None] | None = None) -> str:
+          on_done: Callable[[str], None] | None = None) -> str:
     """Démarre l'enregistrement d'un live dans un fil à part. Renvoie l'identifiant de la vidéo."""
     from . import accounts
 
@@ -128,7 +128,7 @@ def start(cfg: Config, db: DB, url: str, user=None, fmt: str = "vertical",
         try:
             finish(cfg, d, video_id)
             if on_done:
-                on_done()
+                on_done(video_id)  # lance la création des clips de CE live
         except Exception as exc:  # noqa: BLE001
             detail = (err or b"").decode(errors="replace").strip()[-300:]
             log.error("[%s] Live non enregistré : %s %s", video_id, exc, detail)
@@ -150,6 +150,8 @@ def _command(info: dict[str, Any], ts: Path, limit: int, proxy: str = "") -> lis
             cmd += ["-headers", extra]
         if proxy:
             cmd += ["-http_proxy", proxy]
+        # Fin du direct sans fermeture propre de la connexion : 30 s sans données = live terminé.
+        cmd += ["-rw_timeout", "30000000"]
     return cmd + ["-i", info["stream"], "-t", str(limit), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
                   "-f", "mpegts", str(ts)]
 
