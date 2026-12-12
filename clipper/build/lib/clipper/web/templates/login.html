@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#5b21d6">
+  <title>{{ 'Créer un compte' if mode == 'signup' else 'Connexion' }} · Clipper</title>
+  <link rel="stylesheet" href="/static/style.css?v=38">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Clipper">
+</head>
+<body class="login-body">
+  <main class="login-wrap">
+    <a href="/" aria-label="Clipper, accueil"><img class="login-logo" src="/static/logo.svg" alt="" width="84" height="84"></a>
+    {% if mode == 'device' %}
+    <h1>Compte déjà utilisé ailleurs</h1>
+    <p class="login-sub">Votre abonnement Clipper est personnel : il fonctionne sur un seul appareil à la fois.</p>
+    <div class="card login-card">
+      <p>Votre compte est actuellement lié à :</p>
+      <ul class="device-list">
+        {% for dv in devices %}<li><strong>{{ dv.label or 'Appareil' }}</strong><small>depuis le {{ dv.created_at[8:10] }}/{{ dv.created_at[5:7] }}/{{ dv.created_at[:4] }}</small></li>{% endfor %}
+      </ul>
+      {% if swaps_left > 0 %}
+      <p>Vous avez changé de téléphone, ou vous venez d'installer l'appli ? Utilisez Clipper ici : l'autre appareil sera déconnecté.</p>
+      <form method="post" action="/appareil">
+        <input type="hidden" name="pending" value="{{ pending }}">
+        <button class="btn primary big" type="submit">Utiliser Clipper sur cet appareil ({{ here }})</button>
+      </form>
+      <p class="hint">Possible encore {{ swaps_left }} fois ce mois-ci.</p>
+      {% else %}
+      <p class="error-line" role="alert">Vous avez déjà changé d'appareil plusieurs fois ce mois-ci : pour utiliser Clipper ici, l'équipe doit valider le changement.</p>
+      <a class="btn primary big" href="/assistant?sujet={{ 'Je veux utiliser Clipper sur un nouvel appareil'|urlencode }}">Contacter l'assistant</a>
+      {% endif %}
+      <p class="switch-line"><a href="/login">Retour à la connexion</a></p>
+    </div>
+    {% elif mode == 'forgot' %}
+    <h1>Mot de passe oublié</h1>
+    {% if sent %}
+    <div class="card login-card">
+      <p role="status">Si un compte Clipper existe avec l'adresse <strong>{{ email }}</strong>, un e-mail vient de partir avec un lien pour choisir un nouveau mot de passe (valable 1 heure).</p>
+      <p class="hint">Rien reçu après quelques minutes ? Regardez dans les courriers indésirables, ou écrivez à l'<a href="/assistant?sujet={{ 'J\'ai oublié mon mot de passe'|urlencode }}">assistant</a>.</p>
+      <p class="switch-line"><a href="/login">Retour à la connexion</a></p>
+    </div>
+    {% else %}
+    <p class="login-sub">Indiquez l'adresse de votre compte : vous recevez un lien pour choisir un nouveau mot de passe.</p>
+    <form class="card login-card" method="post" action="/mot-de-passe-oublie">
+      <label class="field-label" for="email">Adresse e-mail</label>
+      <input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required autofocus>
+      <button class="btn primary big" type="submit">Recevoir le lien</button>
+      <p class="switch-line"><a href="/login">Retour à la connexion</a></p>
+    </form>
+    {% endif %}
+    {% elif mode == 'reset' %}
+    <h1>Nouveau mot de passe</h1>
+    {% if expired %}
+    <div class="card login-card">
+      <p class="error-line" role="alert">{{ error }}</p>
+      <a class="btn primary big" href="/mot-de-passe-oublie">Recevoir un nouveau lien</a>
+    </div>
+    {% else %}
+    <form class="card login-card" method="post" action="/reinitialiser">
+      <input type="hidden" name="t" value="{{ token }}">
+      <label class="field-label" for="password">Nouveau mot de passe <span class="counter">8 caractères minimum</span></label>
+      <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required autofocus
+             {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
+      {% if error %}<p class="error-line" id="form-error" role="alert">{{ error }}</p>{% endif %}
+      <button class="btn primary big" type="submit">Enregistrer le mot de passe</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <h1>{{ 'Créez votre compte' if mode == 'signup' else 'Bon retour !' }}</h1>
+    <p class="login-sub">{{ 'Votre e-mail, un mot de passe, et vos premiers clips dans quelques minutes.' if mode == 'signup' else 'Connectez-vous pour retrouver vos clips.' }}</p>
+    <form class="card login-card" method="post" action="{{ '/inscription' if mode == 'signup' else '/login' }}">
+      <label class="field-label" for="email">Adresse e-mail</label>
+      <input id="email" name="email" type="{{ 'email' if mode == 'signup' else 'text' }}" autocomplete="{{ 'email' if mode == 'signup' else 'username' }}"
+             value="{{ email or '' }}" inputmode="email" autocapitalize="none" required autofocus
+             {% if error %}aria-invalid="true" aria-describedby="form-error"{% endif %}>
+      <label class="field-label" for="password">Mot de passe{% if mode == 'signup' %} <span class="counter">8 caractères minimum</span>{% endif %}</label>
+      <input id="password" name="password" type="password" minlength="{{ 8 if mode == 'signup' else 1 }}"
+             autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}" required>
+      {% if mode == 'signup' %}
+        {% if amb_signup %}
+        <input type="hidden" name="amb" value="1">
+        <p class="hint">Compte gratuit pour devenir ambassadeur : aucun paiement.</p>
+        {% elif PLANS %}
+        {% set chosen = plan if plan in PLANS else ((PLANS.items()|selectattr('1.popular')|map('first')|list) or (PLANS.keys()|list))[0] %}
+        <fieldset class="period-choice">
+          <legend class="field-label">Votre formule</legend>
+          {% for key, p in PLANS.items() %}
+          <label class="period-opt"><input type="radio" name="plan" value="{{ key }}" {{ 'checked' if key == chosen }}>
+            <span><strong>{{ p.name }} · {{ p.monthly }} € / mois</strong><small>{{ p.hours }} h de vidéo par mois{% if p.popular %} · le plus choisi{% endif %}</small></span></label>
+          {% endfor %}
+        </fieldset>
+        <fieldset class="period-choice">
+          <legend class="field-label">Paiement</legend>
+          <label class="period-opt"><input type="radio" name="interval" value="month" {{ 'checked' if interval != 'year' }}>
+            <span><strong>Chaque mois</strong><small>sans engagement</small></span></label>
+          <label class="period-opt"><input type="radio" name="interval" value="year" {{ 'checked' if interval == 'year' }}>
+            <span><strong>Chaque année</strong><small>2 mois offerts ({% for p in PLANS.values() %}{{ p.yearly }} €{{ ' ou ' if not loop.last }}{% endfor %} / an)</small></span></label>
+        </fieldset>
+        {% endif %}
+        <label class="check consent">
+          <input type="checkbox" name="cgv" value="1" required>
+          <span>J'accepte les <a href="/cgv" target="_blank">conditions générales</a> et je n'importe que des vidéos dont j'ai les droits ou l'autorisation.</span>
+        </label>
+      {% endif %}
+      {% if notice %}<p class="hint" role="status">✓ {{ notice }}</p>{% endif %}
+      {% if error %}<p class="error-line" id="form-error" role="alert">{{ error }}</p>{% endif %}
+      <button class="btn primary big" type="submit">{{ ('Créer mon compte' if amb_signup else 'Continuer vers le paiement') if mode == 'signup' else 'Se connecter' }}</button>
+      <p class="switch-line">
+        {% if mode == 'signup' %}Déjà un compte ? <a href="/login">Se connecter</a>
+        {% else %}Pas encore de compte ? <a href="/inscription">Créer un compte</a>{% endif %}
+      </p>
+      {% if mode == 'login' %}<p class="switch-line"><a href="/mot-de-passe-oublie">Mot de passe oublié ?</a></p>{% endif %}
+    </form>
+    {% endif %}
+  </main>
+</body>
+</html>

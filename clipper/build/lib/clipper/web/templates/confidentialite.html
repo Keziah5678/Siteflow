@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Confidentialité · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact"><h1>Politique de confidentialité</h1>
+  <p class="hero-sub">Ce que Clipper garde, pourquoi, et comment tout effacer.</p></div>
+{% endblock %}
+{% block content %}
+<article class="card section-card legal">
+  <h2>Qui est responsable</h2>
+  <p>{% if legal.editor %}{{ legal.editor }}, éditeur de Clipper{% else %}L'éditeur de Clipper{% endif %}{% if legal.contact %}. Pour toute question : <a href="mailto:{{ legal.contact }}">{{ legal.contact }}</a>{% endif %}.</p>
+
+  <h2>Les données que nous gardons</h2>
+  <ul>
+    <li><strong>Votre compte</strong> : adresse e-mail, mot de passe chiffré (jamais lisible), formule et dates d'abonnement.</li>
+    <li><strong>Vos vidéos et vos clips</strong> : les fichiers que vous importez, leur transcription, les clips, titres et hashtags produits. Les vidéos sources sont effacées automatiquement après traitement.</li>
+    <li><strong>Le paiement</strong> : traité par Stripe. Nous ne voyons jamais votre numéro de carte.</li>
+    <li><strong>Les notifications</strong> : si vous les activez, l'adresse technique de votre téléphone pour vous les envoyer.</li>
+  </ul>
+
+  <h2>Pourquoi</h2>
+  <p>Uniquement pour faire fonctionner le service : créer vos clips, vous les montrer, gérer votre abonnement et vous prévenir. Aucune donnée n'est vendue ni utilisée pour de la publicité.</p>
+
+  <h2>Les services qui nous aident</h2>
+  <p>Pour transformer vos vidéos, Clipper envoie le son à un service de transcription (Deepgram) et le texte à un service d'intelligence artificielle (Anthropic, Claude), qui ne s'en servent pas pour entraîner leurs modèles. Le site est hébergé par Railway ; les paiements passent par Stripe. Nos e-mails (bienvenue, clips prêts, mot de passe oublié) partent de notre boîte Gmail (Google) par l'intermédiaire de Composio, ou par Resend.</p>
+
+  <h2 id="mesure">Mesure d'audience</h2>
+  <p>Pour savoir quelles pages sont utiles et où le parcours bloque, Clipper compte les visites et les grandes étapes (inscription, abonnement, vidéo importée, clips prêts) avec PostHog, hébergé dans l'Union européenne. Cette mesure se fait depuis notre serveur, <strong>sans cookie ni script dans votre navigateur</strong> :</p>
+  <ul>
+    <li>un visiteur non connecté est compté avec un code qui change chaque jour, calculé à partir de son adresse IP et de son navigateur, sans qu'on puisse retrouver l'adresse ;</li>
+    <li>un client est compté avec un numéro de compte, jamais avec son e-mail ni le contenu de ses vidéos ou de ses messages ;</li>
+    <li>l'adresse IP sert seulement à connaître le pays, puis elle est effacée.</li>
+  </ul>
+  <p>Vous pouvez vous y opposer en écrivant à l'assistant : votre compte sera retiré de la mesure.</p>
+
+  <h2 id="youtube">Votre chaîne YouTube (offre Pro)</h2>
+  <p>Clipper utilise les <strong>services d'API de YouTube</strong>. Si vous connectez votre chaîne, Clipper peut :</p>
+  <ul>
+    <li>lire la liste de vos vidéos et le nom de votre chaîne, pour repérer vos nouvelles vidéos ;</li>
+    <li>publier sur votre chaîne les clips que vous choisissez (avec titre, description et hashtags) ;</li>
+    <li>lire les vues, « j'aime » et commentaires de ces clips, pour la page Résultats.</li>
+  </ul>
+  <p>Le jeton d'accès donné par Google est gardé sur notre serveur et n'est jamais partagé. En connectant votre chaîne, vous acceptez les <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">conditions d'utilisation de YouTube</a> ; Google traite ces données selon sa <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">règle de confidentialité</a>.</p>
+  <p><strong>Retirer l'accès</strong> : page Compte → « Déconnecter la chaîne », ou à tout moment depuis votre compte Google : <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener">security.google.com/settings/security/permissions</a>. Les données lues sur YouTube sont effacées à la déconnexion ou, au plus tard, 30 jours après.</p>
+
+  <h2>Combien de temps</h2>
+  <p>Tant que votre compte existe. Quand vous le supprimez, votre compte, vos vidéos, vos clips, vos notifications et l'accès à votre chaîne sont effacés tout de suite. Les factures restent chez Stripe, comme la loi l'impose.</p>
+
+  <h2>Vos droits</h2>
+  <p>Vous pouvez consulter, corriger ou effacer vos données, et supprimer votre compte vous-même depuis la page Compte. Vous pouvez aussi vous adresser à la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener">cnil.fr</a>).</p>
+
+  <h2>Cookies</h2>
+  <p>Un cookie est un petit fichier que le site enregistre dans votre navigateur pour se souvenir de vous. Clipper n'utilise que des cookies indispensables, sans publicité ni cookie de mesure d'audience :</p>
+  <ul>
+    <li><strong>Connexion</strong> : vous garde connecté pendant 30 jours.</li>
+    <li><strong>Appareil</strong> : reconnaît l'appareil lié à votre abonnement, pour que votre compte ne puisse pas être utilisé ailleurs.</li>
+    <li><strong>Assistant</strong> : retrouve votre conversation avec l'assistant si vous n'avez pas encore de compte.</li>
+  </ul>
+  <p>Vous pouvez les effacer à tout moment dans les réglages de votre navigateur : vous serez simplement déconnecté, et il faudra confirmer l'appareil à la prochaine connexion.</p>
+</article>
+{% endblock %}

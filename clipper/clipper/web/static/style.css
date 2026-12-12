@@ -379,6 +379,7 @@ summary { cursor: pointer; color: var(--violet); font-weight: 600; font-size: 15
 .share-btn { width: 100%; }
 .share-btn.pulse { animation: pulse-gold 1.2s ease-in-out infinite; }
 @keyframes pulse-gold { 50% { box-shadow: 0 0 0 8px rgba(255,181,71,.35); } }
+.dl-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border: 1.5px solid var(--gold, #ffc23d); color: var(--gold, #ffc23d); background: transparent; }
 .platforms { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .platforms .btn { width: 100%; }
 .clip-edit summary { cursor: pointer; color: var(--muted); font-size: 14px; min-height: 32px; }

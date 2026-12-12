@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Coller un lien · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Accueil</a>
+  <h1>Coller un lien</h1>
+  <p class="hero-sub">Le lien de votre vidéo suffit : Clipper la récupère et prépare vos clips.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card" aria-labelledby="t-link">
+  <h2 id="t-link">Votre lien</h2>
+  {% if not links_ok %}
+  <p class="soon-banner" role="status"><strong>Bientôt disponible.</strong> La lecture des liens ouvre très prochainement. En attendant, importez le fichier de votre vidéo depuis l'accueil.</p>
+  {% if user.is_admin %}
+  <div class="admin-note">
+    <p><strong>Pour ouvrir cette page aux clients</strong> (visible par vous seul) :</p>
+    <ol class="steps">
+      <li><span><strong>Gratuit :</strong> déposez les cookies d'un compte YouTube secondaire (<a href="/aide/cookies">marche à suivre</a>) dans <a href="/settings#cookies"><strong>Réglages → Liens YouTube et plateformes</strong></a>.</span></li>
+      <li><span><strong>En secours</strong> (TikTok, Instagram…) : collez l'adresse d'un proxy résidentiel au même endroit (essai gratuit chez plusieurs fournisseurs).</span></li>
+      <li><span>Touchez <strong>« Tester maintenant »</strong> : si le test passe, cette page s'ouvre toute seule pour tous les clients.</span></li>
+    </ol>
+  </div>
+  {% endif %}
+  {% elif not usage.active %}
+  <p class="hint">Choisissez d'abord une offre pour créer vos clips.</p>
+  <a class="btn gold big" href="/compte#offres">Choisir une offre</a>
+  {% endif %}
+
+  {% include "_link_form.html" %}
+</section>
+
+<section class="card section-card" aria-labelledby="t-platforms">
+  <h2 id="t-platforms">Liens acceptés</h2>
+  <ul class="platform-grid">
+    <li>YouTube</li><li>TikTok</li><li>Instagram</li><li>Facebook</li><li>X (Twitter)</li>
+    <li>Vimeo</li><li>Twitch <small>rediffusions</small></li><li>Dailymotion</li><li>Google Drive</li><li>Dropbox</li>
+  </ul>
+  <p class="hint small">Une vidéo à la fois (pas de playlist ni de chaîne entière), d'au moins 1 minute, publique ou « non répertoriée ». Pour Drive et Dropbox : lien de partage ouvert à « tous ceux qui ont le lien ».</p>
+  <p class="hint small"><strong>Spotify n'est pas pris en charge</strong> : ses contenus sont protégés et ne peuvent pas être récupérés.</p>
+  <p class="hint small">Une question ? <a href="/assistant">Demandez à l'assistant Clipper</a>.</p>
+</section>
+{% endblock %}
+
+

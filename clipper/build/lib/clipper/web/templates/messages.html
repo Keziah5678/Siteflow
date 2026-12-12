@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Messages · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Messages des clients</h1>
+  <p class="hero-sub">L'assistant répond seul ; les demandes qu'il vous transmet sont marquées « À traiter ». Votre réponse s'affiche dans la conversation du client, qui reçoit une notification.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if current %}
+<section class="card section-card" aria-labelledby="t-thread">
+  <a href="/messages" class="back-link dark">← Toutes les conversations</a>
+  <h2 id="t-thread">{{ current.email }}</h2>
+  <ol class="chat-log">
+    {% for m in current.thread %}
+    <li class="msg msg-{{ m.role }}"><span class="msg-who">{{ {'user': 'Client', 'assistant': 'Assistant', 'admin': 'Vous'}[m.role] }} · {{ m.at[:16]|replace('T', ' ') }}</span><p>{{ m.content }}</p></li>
+    {% endfor %}
+  </ol>
+  <form class="chat-form" id="reply-form" data-user="{{ current.user_id or '' }}" data-guest="{{ current.guest or '' }}">
+    <label for="reply-input" class="sr-only">Votre réponse</label>
+    <textarea id="reply-input" rows="2" placeholder="Votre réponse au client…" required></textarea>
+    <button class="btn primary" type="submit">Répondre</button>
+  </form>
+  <details class="device-admin advanced">
+    <summary>Mot de passe oublié</summary>
+    <p class="hint small">Vérifiez d'abord que c'est bien le client (adresse du compte, offre, vidéos importées…). Un mot de passe provisoire remplace l'ancien ; il est ajouté à votre réponse.</p>
+    <form class="stack" data-pw-reset>
+      <label class="field-label" for="pw-reset-email">E-mail du compte</label>
+      <input id="pw-reset-email" type="email" autocapitalize="none" value="{{ current.email if current.user_id else '' }}" required>
+      <button class="btn" type="submit">Créer un mot de passe provisoire</button>
+    </form>
+  </details>
+  {% if current.user_id %}
+  <div class="device-admin">
+    <h3>Appareil du client</h3>
+    {% if current.devices %}
+    <ul class="device-list">{% for dv in current.devices %}<li><strong>{{ dv.label or 'Appareil' }}</strong><small>lié le {{ dv.created_at[:10] }} · vu le {{ dv.last_seen[:10] }}</small></li>{% endfor %}</ul>
+    {% else %}<p class="hint small">Aucun appareil lié : le prochain appareil qui se connecte deviendra le sien.</p>{% endif %}
+    <p class="hint small">Changements faits par le client ce mois-ci : il lui en reste {{ current.swaps_left }}.</p>
+    <button class="btn" type="button" data-devices-reset="{{ current.user_id }}">Autoriser un nouvel appareil</button>
+  </div>
+  {% endif %}
+  {% if not current.user_id %}<p class="hint small">Visiteur sans compte : il verra votre réponse s'il revient sur la page Assistant avec le même appareil. S'il a laissé son e-mail, écrivez-lui aussi.</p>{% endif %}
+</section>
+{% else %}
+<section class="card section-card" aria-labelledby="t-threads">
+  <h2 id="t-threads">Conversations</h2>
+  {% if threads %}
+  <ul class="thread-list">
+    {% for t in threads %}
+    <li><a href="/messages?{{ ('u=' ~ t.user_id) if t.user_id else ('g=' ~ t.guest) }}">
+      <span class="thread-head"><strong>{{ t.email or 'Visiteur sans compte' }}</strong>{% if t.pending %}<span class="pill pill-error">À traiter</span>{% endif %}</span>
+      <span class="thread-last">{{ t.last[:140] }}</span>
+      <span class="thread-meta">{{ t.n }} message{{ 's' if t.n > 1 }} · {{ t.last_at[8:10] }}/{{ t.last_at[5:7] }}/{{ t.last_at[:4] }} {{ t.last_at[11:16] }}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="hint">Aucune question pour l'instant.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script>
+const rf = document.getElementById("reply-form");
+if (rf) rf.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/messages/reply", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: rf.dataset.user, guest: rf.dataset.guest, text: document.getElementById("reply-input").value }) });
+  if (res.ok) location.reload(); else Clipper.toast((await res.json().catch(() => ({}))).error || "Erreur", true);
+});
+</script>{% endblock %}

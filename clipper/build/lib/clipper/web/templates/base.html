@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+{% from "_icons.html" import icon %}
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12052b">
+  <title>{% block title %}Clipper{% endblock %}</title>
+  {% set site = SITE_URL or (request.base_url|string).rstrip('/') %}
+  <meta name="description" content="Clipper transforme vos vidéos en clips TikTok, Reels et Shorts : l'IA trouve les meilleurs moments, ajoute les sous-titres et les titres.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Clipper">
+  <meta property="og:title" content="Clipper · Votre vidéo, découpée en clips">
+  <meta property="og:description" content="L'IA trouve les meilleurs moments de vos vidéos, les sous-titre et les prépare pour TikTok, YouTube Shorts et Reels.">
+  <meta property="og:image" content="{{ site }}/static/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:url" content="{{ site }}{{ request.url.path }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/static/style.css?v=38">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Clipper">
+</head>
+<body class="{% block body_class %}{% endblock %}" data-admin="{{ 1 if request.state.user and request.state.user.is_admin else 0 }}">
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand" aria-label="Clipper, accueil">
+        <img src="/static/logo.svg" alt="" width="34" height="34">
+        <span>Clipper</span>
+      </a>
+      {% set me = request.state.user %}
+      <nav class="nav" aria-label="Navigation principale">
+      {% if not me %}
+        <a href="/#tarifs" {% if nav == 'tarifs' %}aria-current="page"{% endif %}>
+          {{ icon('tarifs') }}<span>Tarifs</span></a>
+        <a href="/assistant" {% if nav == 'aide' %}aria-current="page"{% endif %}>
+          {{ icon('message') }}<span>Aide</span></a>
+        <a href="/login" {% if nav == 'login' %}aria-current="page"{% endif %}>
+          {{ icon('connexion') }}<span>Connexion</span></a>
+      {% else %}
+        <a href="/" {% if nav == 'home' %}aria-current="page"{% endif %}>
+          {{ icon('accueil') }}<span>Accueil</span></a>
+        <a href="/resultats" {% if nav == 'resultats' %}aria-current="page"{% endif %}>
+          {{ icon('resultats') }}<span>Résultats</span></a>
+        {% if me.is_admin %}
+        <a href="/messages" {% if nav == 'messages' %}aria-current="page"{% endif %}>
+          {{ icon('message') }}<span>Messages</span></a>
+        {% else %}
+        <a href="/assistant" {% if nav == 'aide' %}aria-current="page"{% endif %}>
+          {{ icon('message') }}<span>Aide</span></a>
+        {% endif %}
+        {% if me.is_admin %}
+        <a href="/createur" {% if nav == 'createur' %}aria-current="page"{% endif %}>
+          {{ icon('createur') }}<span>Créateur</span></a>
+        <a href="/settings" {% if nav == 'settings' %}aria-current="page"{% endif %}>
+          {{ icon('reglages') }}<span>Réglages</span></a>
+        {% else %}
+        <a href="/compte" {% if nav == 'compte' %}aria-current="page"{% endif %}>
+          {{ icon('compte') }}<span>Compte</span></a>
+        {% endif %}
+      {% endif %}
+      </nav>
+    </div>
+    {% block hero %}{% endblock %}
+  </header>
+  <main id="contenu" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <nav class="footer-links" aria-label="Liens utiles">
+      <a href="/assistant">{{ icon('message') }}Aide et contact</a><a href="/concours">{{ icon('concours') }}Concours</a><a href="/ambassadeurs">{{ icon('ambassadeurs') }}Ambassadeurs</a><a href="/telecharger">{{ icon('appli') }}L'appli</a>
+      <a href="/cgv">{{ icon('document') }}CGV</a><a href="/confidentialite">{{ icon('cadenas') }}Confidentialité</a><a href="/mentions-legales">{{ icon('balance') }}Mentions légales</a>{% if request.state.user %}<a href="/logout">{{ icon('deconnexion') }}Se déconnecter</a>{% endif %}
+    </nav>
+    <p class="footer-brand">© Clipper · des clips qui accrochent, sans montage</p>
+  </footer>
+  {# Barre d'onglets du téléphone : hors de l'en-tête, directement dans la page (Safari sur iPhone
+     n'affiche pas une barre fixe placée dans l'en-tête). Cachée sur ordinateur. #}
+  {% set me = request.state.user %}
+  {% set path = request.url.path %}
+  {% if not me %}
+    {% set tabs = [("tarifs", "Tarifs", "/#tarifs", nav == 'tarifs'), ("message", "Aide", "/assistant", nav == 'aide'),
+                   ("appli", "L'appli", "/telecharger", path == '/telecharger'), ("connexion", "Connexion", "/login", nav == 'login' or path == '/login')] %}
+  {% elif me.is_admin %}
+    {% set tabs = [("accueil", "Accueil", "/", nav == 'home' and path == '/'), ("resultats", "Résultats", "/resultats", nav == 'resultats'),
+                   ("message", "Messages", "/messages", nav == 'messages'), ("createur", "Créateur", "/createur", nav == 'createur'),
+                   ("reglages", "Réglages", "/settings", nav == 'settings')] %}
+  {% else %}
+    {% set tabs = [("accueil", "Accueil", "/", nav == 'home' and path == '/'), ("lien", "Lien", "/lien", path == '/lien'),
+                   ("resultats", "Résultats", "/resultats", nav == 'resultats'), ("message", "Aide", "/assistant", nav == 'aide'),
+                   ("compte", "Compte", "/compte", nav == 'compte')] %}
+  {% endif %}
+  <nav class="tabbar" aria-label="Menu">
+    {% for ico, label, href, on in tabs %}
+    <a href="{{ href }}" {% if on %}aria-current="page"{% endif %}>{{ icon(ico, "ico tab-ico") }}<span class="tab-label">{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/static/app.js?v=18"></script>
+  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

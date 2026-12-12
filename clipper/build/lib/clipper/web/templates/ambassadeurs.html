@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Devenez ambassadeur Clipper · {{ pct }} % de commission chaque mois{% endblock %}
+{% block hero %}
+<div class="hero landing-hero">
+  <h1>Recommandez Clipper.<br><span class="grad-text">Touchez {{ pct }} % chaque mois.</span></h1>
+  <p class="hero-sub">Vous créez du contenu et votre communauté fait des vidéos ? Partagez votre lien : vous touchez {{ pct }} % de chaque paiement des abonnés que vous amenez, {{ duration }}.</p>
+  <div class="cta-row">
+    <a class="btn gold big" href="{{ '/ambassadeurs/espace' if logged else '/inscription?ambassadeur=1' }}">Devenir ambassadeur</a>
+    <a class="btn glass big" href="/#tarifs">Voir les offres</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="section" aria-labelledby="t-how">
+  <h2 id="t-how" class="center-title">Comment ça marche</h2>
+  <ol class="steps card section-card">
+    <li><span><strong>Créez votre compte</strong> Clipper (gratuit) et donnez votre compte <strong>TikTok ou YouTube</strong>.</span></li>
+    <li><span>Collez le <strong>code de vérification</strong> dans votre bio : le robot Clipper vérifie en une minute que le compte est bien à vous ({{ rules.conditions }}).</span></li>
+    <li><span>Partagez votre <strong>lien personnel</strong>. Chaque créateur qui s'abonne avec lui a son <strong>2ᵉ mois offert</strong>, et vous touchez <strong>{{ pct }} %</strong> de chacun de ses paiements, {{ duration }} (exemple : abonnement à 19 € → 4,75 € pour vous).</span></li>
+    <li><span>Vos gains s'ajoutent tout seuls. Retirez-les <strong>quand vous voulez</strong>{% if rules.payout_min %} (dès {{ rules.payout_min|round|int }} €){% else %}, sans minimum{% endif %} : virement sur votre IBAN après validation par l'équipe.</span></li>
+  </ol>
+</section>
+
+<section class="section" aria-labelledby="t-calc">
+  <h2 id="t-calc" class="center-title">Combien ça rapporte ?</h2>
+  <div class="card section-card">
+    {% set crea = PLANS.get('clipper') %}
+    {% if crea %}
+    <p>Exemple : <strong>20 créateurs</strong> abonnés à l'offre {{ crea.name }} ({{ crea.monthly }} €/mois) grâce à vous =
+      <strong>{{ (20 * crea.monthly * pct / 100)|round|int|num }} € par mois</strong> pour vous, chaque mois où ils restent abonnés.</p>
+    {% endif %}
+    <p class="hint">La commission porte sur ce que votre filleul paie réellement : remise du tarif fondateur déduite, rien sur un mois offert, et un abonnement annuel rapporte sa commission en une fois au paiement.</p>
+  </div>
+</section>
+
+<section class="section faq" aria-labelledby="t-faq">
+  <h2 id="t-faq" class="center-title">Questions fréquentes</h2>
+  <details class="card"><summary>Faut-il être abonné pour être ambassadeur ?</summary><p>Non : un compte gratuit suffit pour avoir votre lien et suivre vos gains.</p></details>
+  <details class="card"><summary>Combien d'abonnés faut-il ?</summary><p>{% if rules.min_followers %}Au moins {{ "{:,}".format(rules.min_followers).replace(",", " ") }} abonnés{% else %}Aucun nombre d'abonnés n'est requis{% endif %}{% if rules.min_videos %} : il faut seulement {{ rules.min_videos }} vidéo{{ "s" if rules.min_videos > 1 }} publiée{{ "s" if rules.min_videos > 1 }} sur votre compte TikTok ou YouTube{% endif %}. Idéal pour une communauté qui crée des vidéos (créateurs, podcasteurs, coachs, formateurs, monteurs…).</p></details>
+  <details class="card"><summary>Pourquoi un code dans ma bio ?</summary><p>C'est la preuve que le compte est bien à vous : vous seul pouvez modifier votre bio. Vous pouvez le retirer dès que votre compte est vérifié.</p></details>
+  <details class="card"><summary>Quand suis-je payé ?</summary><p>Quand vous voulez : touchez « Retirer » dans votre espace ambassadeur{% if rules.payout_min %} dès {{ rules.payout_min|round|int }} € disponibles{% else %}, sans minimum{% endif %}. {% if rules.hold_days %}Une commission devient disponible {{ rules.hold_days }} jours après le paiement de votre filleul{% else %}Chaque commission est disponible dès le paiement de votre filleul{% endif %}, une fois vos coordonnées bancaires validées par l'équipe. L'équipe valide chaque retrait puis vire la somme sur votre IBAN (1 à 2 jours ouvrés).</p></details>
+  <details class="card"><summary>Et si mon filleul résilie ?</summary><p>Plus de paiement, plus de commission. Elle reprend s'il se réabonne. Un paiement remboursé ou contesté, même plus tard, annule sa commission (déduite de vos gains suivants si elle était déjà versée).</p></details>
+</section>
+{% endblock %}

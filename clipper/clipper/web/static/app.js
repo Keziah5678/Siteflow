@@ -741,6 +741,13 @@ const Clipper = (() => {
     }));
     const files = new Map();
     initTextEdit((tile, c) => { if (tile) { files.delete(tile); tile.dataset.url = c.clip_url + "?v=" + Date.now(); const b = tile.querySelector("[data-share] span"); if (b) b.textContent = "Publier"; } });
+    // « Tout télécharger » : un téléchargement par clip, espacés pour que le navigateur les accepte tous.
+    const all = document.querySelector("[data-download-all]");
+    if (all) all.onclick = () => {
+      const links = [...document.querySelectorAll("[data-download]")];
+      links.forEach((a, i) => setTimeout(() => a.click(), i * 900));
+      toast(`${links.length} clips en cours de téléchargement`);
+    };
     async function getFile(tile) {
       if (files.has(tile)) return files.get(tile);
       const res = await fetch(tile.dataset.url);

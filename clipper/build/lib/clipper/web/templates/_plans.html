@@ -1,0 +1,42 @@
+{# Cartes d'abonnement. Variables : PLANS (config), usage (page Compte). #}
+{% set me = request.state.user %}
+{% set current_active = usage.active if usage is defined else false %}
+<ul class="plan-grid">
+  {% for key, p in PLANS.items() %}
+  <li class="plan card {{ 'popular' if p.popular }} {{ 'current' if me and me.plan == key and current_active }}">
+    {% if p.popular %}<span class="plan-badge">Le plus choisi</span>{% endif %}
+    <h3>{{ p.name }}</h3>
+    <p class="plan-pitch">{{ p.pitch }}</p>
+    <p class="plan-price">
+      <span data-price-month><strong>{{ p.monthly }} €</strong> / mois</span>
+      <span data-price-year hidden><strong>{{ p.yearly }} €</strong> / an <small>soit {{ "%.2f"|format(p.yearly / 12) | replace('.', ',') }} € / mois</small></span>
+    </p>
+    {% set fo = founder_offer() %}
+    {% if fo.left > 0 and not (me and (me.is_admin or me.activated_at)) %}
+    <p class="founder-price">Tarif fondateur : <span data-price-month><strong>{{ "%.2f"|format(founder_price(p.monthly))|replace('.', ',')|replace(',00', '') }} €</strong> / mois</span><span data-price-year hidden><strong>{{ "%.2f"|format(founder_price(p.yearly))|replace('.', ',')|replace(',00', '') }} €</strong> / an</span> à vie</p>
+    {% endif %}
+    <ul class="plan-list">
+      <li><strong>{{ p.hours }} h de téléchargement</strong> par mois = <strong>{{ p.credits|credits }} crédits</strong> (environ {{ p.hours * 10 }} clips)</li>
+      <li>Clips 16:9 ou verticaux, sous-titrés automatiquement</li>
+      <li>Titres et hashtags écrits par l'IA</li>
+      {% if p.youtube %}
+      <li><strong>Publication directe sur votre chaîne YouTube</strong> en un bouton</li>
+      <li>Nouvelles vidéos de la chaîne clippées automatiquement</li>
+      {% else %}
+      <li>Publication TikTok, YouTube, Instagram en un geste</li>
+      {% endif %}
+      <li>Vidéo depuis le téléphone ou par lien</li>
+    </ul>
+    {% if me %}
+      {% if me.plan == key and current_active %}
+        <button class="btn big" type="button" data-portal>Gérer mon abonnement</button>
+      {% else %}
+        <button class="btn {{ 'primary' if p.popular else '' }} big" type="button" data-plan="{{ key }}">{{ 'Changer pour ' ~ p.name if current_active else 'Choisir ' ~ p.name }}</button>
+      {% endif %}
+    {% else %}
+      <a class="btn {{ 'primary' if p.popular else '' }} big" href="/inscription?offre={{ key }}">Choisir {{ p.name }}</a>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% include "_credits.html" %}

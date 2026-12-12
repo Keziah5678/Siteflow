@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Vos clips · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Accueil</a>
+  {% if not clips %}<h1 class="video-h1">{{ video.title }}</h1>
+  <p class="hero-sub">Aucun clip n'a pu être tiré de cette vidéo.</p>
+  {% else %}<h1 class="video-h1">Vos {{ clips|length }} clips sont prêts</h1>
+  <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller. Ou téléchargez vos clips pour les garder.</p>
+  {% if clips|length > 1 %}<p><button class="btn gold" type="button" data-download-all>Tout télécharger ({{ clips|length }} clips)</button></p>{% endif %}{% endif %}
+</div>
+{% endblock %}
+
+{% block content %}
+{% if not clips %}
+  <div class="empty-state card"><p><strong>Aucun clip dans cette vidéo.</strong><br>{{ video.note or "L'IA n'a trouvé aucun passage assez fort pour faire un clip." }}</p>
+  <p>Cette vidéo n'est décomptée ni de vos heures ni de vos crédits.</p>
+  <p><a class="btn primary" href="/">Importer une autre vidéo</a> <a class="btn" href="/assistant?sujet={{ ('Ma vidéo « ' ~ video.title ~ ' » n\'a donné aucun clip')|urlencode }}">Contacter l'assistant</a></p></div>
+{% endif %}
+<ul class="clip-grid">
+  {% for c in clips %}
+  <li class="clip-tile card" data-clip="{{ c.id }}" data-url="{{ c.clip_url or '' }}" data-caption="{{ c.caption }}" data-name="clip-{{ loop.index }}.mp4">
+    <video controls playsinline preload="metadata" src="{{ (c.clip_url ~ '#t=0.1') if c.clip_url else '' }}" class="{{ 'vertical' if vertical }}" aria-label="Clip {{ loop.index }}"></video>
+    <h2 class="clip-title">{{ c.title or c.topic }}</h2>
+    <p class="clip-meta">{{ c.duration_label }} · {{ c.credits|credits }} crédits{% if c.score >= 85 %} · <span class="hot">🔥 Fort potentiel</span>{% endif %}</p>
+    <a class="btn big dl-btn" href="/clip/{{ c.id }}/telecharger" download data-download>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+      <span>Télécharger le clip</span>
+    </a>
+    {% if yt.allowed %}
+      {% if c.status == 'programme' and c.youtube_id %}
+        <a class="btn big yt-done" href="https://youtu.be/{{ c.youtube_id }}" target="_blank" rel="noopener">✓ Publié sur YouTube · voir</a>
+      {% elif c.status in ('valide', 'upload_en_cours') %}
+        <p class="yt-pending" role="status">⏳ Envoi sur votre chaîne en cours…</p>
+      {% elif yt.connected %}
+        <button class="btn primary big yt-btn" type="button" data-yt-publish="{{ c.id }}">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8ZM9.8 15.1V8.9l5.7 3.1-5.7 3.1Z"/></svg>
+          <span>Publier sur YouTube</span>
+        </button>
+      {% else %}
+        <a class="btn primary big" href="/compte#youtube">Connecter ma chaîne YouTube</a>
+      {% endif %}
+    {% endif %}
+    <button class="btn {{ 'big' if yt.allowed else 'gold big' }} share-btn" type="button" data-share>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1Z"/></svg>
+      <span>{{ 'Partager (TikTok, Instagram…)' if yt.allowed else 'Publier' }}</span>
+    </button>
+    <div class="platforms" role="group" aria-label="Publier sur une plateforme">
+      <button class="btn small" type="button" data-platform="https://www.tiktok.com/upload">TikTok</button>
+      <button class="btn small" type="button" data-platform="https://www.youtube.com/upload">YouTube</button>
+      <button class="btn small" type="button" data-platform="https://www.instagram.com/">Instagram</button>
+    </div>
+    <details class="clip-edit">
+      <summary>Modifier le titre</summary>
+      <label class="field-label" for="t-{{ c.id }}">Titre</label>
+      <input id="t-{{ c.id }}" type="text" maxlength="60" value="{{ c.title }}" data-title-edit>
+      {% if c.titles|length > 1 %}
+      <div class="title-options">{% for t in c.titles %}<button type="button" class="title-option" data-pick="{{ t }}">{{ t }}</button>{% endfor %}</div>
+      {% endif %}
+    </details>
+    {% include "_text_edit.html" %}
+  </li>
+  {% endfor %}
+</ul>
+{% if ask_review %}
+<section class="card review-ask" aria-labelledby="t-review">
+  <h2 id="t-review">Vous aimez vos clips ?</h2>
+  <p>Donnez votre avis en 20 secondes : il aide d'autres créateurs à découvrir Clipper.</p>
+  <form class="stack" id="review-form">
+    <div class="star-input" role="radiogroup" aria-label="Note">
+      {% for n in range(1, 6) %}<button type="button" role="radio" aria-checked="false" aria-label="{{ n }} étoile{{ 's' if n > 1 }}" data-star="{{ n }}">★</button>{% endfor %}
+    </div>
+    <label class="field-label" for="rv-text">Votre avis</label>
+    <textarea id="rv-text" name="text" rows="3" maxlength="400" required placeholder="Ce que Clipper vous apporte…"></textarea>
+    <label class="field-label" for="rv-name">Votre prénom (affiché avec l'avis)</label>
+    <input id="rv-name" name="name" type="text" maxlength="30" required autocomplete="given-name">
+    <button class="btn primary" type="submit">Envoyer mon avis</button>
+  </form>
+</section>
+{% endif %}
+{% if invite_link and clips %}
+<aside class="card invite-card" aria-label="Parrainage">
+  <p><strong>🎁 Offrez 1 mois à un ami créateur</strong> (et recevez-en un) : il s'abonne avec votre lien, vous avez chacun un mois offert.</p>
+  <button class="btn" type="button" data-share-link="{{ invite_link }}" data-share-text="Je crée mes clips TikTok, Shorts et Reels avec Clipper : l'IA trouve les meilleurs moments de mes vidéos. Avec ce lien, ton 2ᵉ mois est offert 🎁">Partager mon lien</button>
+</aside>
+{% endif %}
+{% if clips and not request.state.user.is_admin %}{% set ci = contest_info() %}
+<a class="card contest-teaser" href="/concours{{ '#participer' if ci.open }}">
+  <span class="podium-medal" aria-hidden="true">🏆</span>
+  <span><strong>Concours de la semaine{% if not ci.open %} · <span class="pill">Prochainement</span>{% endif %}</strong>
+    <small>{% if ci.open %}Publiez un clip sur YouTube et inscrivez-le : les 3 qui font le plus de vues gagnent un lot.{% else %}Bientôt : vos clips les plus vus gagneront des lots chaque semaine.{% endif %}</small></span>
+</a>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script>Clipper.initClips();</script>{% endblock %}

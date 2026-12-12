@@ -1,0 +1,6 @@
+<fieldset class="format-choice">
+  <legend class="field-label">Format des clips</legend>
+  {% for key, f in FORMATS.items() if user.is_admin or key != 'horizontal' %}
+  <label class="format-opt"><input type="radio" name="format" value="{{ key }}" {{ 'checked' if key == 'paysage' }}><span>{{ f.label }}</span></label>
+  {% endfor %}
+</fieldset>

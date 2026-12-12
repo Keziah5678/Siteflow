@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Récupérer sa vidéo YouTube · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Accueil</a>
+  <h1>Récupérer votre vidéo YouTube</h1>
+  <p class="hero-sub">Gratuit, officiel, environ 1 minute. Ensuite, envoyez-la dans Clipper.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card" aria-labelledby="t-phone">
+  <h2 id="t-phone">Sur iPhone ou Android</h2>
+  <ol class="steps">
+    <li><span>Ouvrez <a href="https://studio.youtube.com" target="_blank" rel="noopener"><strong>studio.youtube.com</strong></a> dans <strong>Safari</strong> (ou Chrome), connecté au compte de votre chaîne.</span></li>
+    <li><span>Passez en version ordinateur : dans Safari, touchez <strong>aA</strong> dans la barre d'adresse, puis <strong>« Demander le site pour ordinateur »</strong>. Dans Chrome : menu <strong>⋮</strong> → <strong>« Version pour ordinateur »</strong>.</span></li>
+    <li><span>Dans le menu de gauche, touchez <strong>Contenu</strong>.</span></li>
+    <li><span>Sur la ligne de votre vidéo, touchez les <strong>⋮</strong> (Options), puis <strong>Télécharger</strong>. Le fichier arrive dans <strong>Fichiers → Téléchargements</strong>.</span></li>
+    <li><span>Revenez sur l'<a href="/"><strong>accueil de Clipper</strong></a>, touchez <strong>« Choisir une vidéo »</strong> et prenez ce fichier.</span></li>
+  </ol>
+  <p class="note">L'application YouTube Studio ne propose pas le téléchargement : il faut bien passer par le site en version ordinateur.</p>
+</section>
+
+<section class="card section-card" aria-labelledby="t-pc">
+  <h2 id="t-pc">Sur ordinateur</h2>
+  <ol class="steps">
+    <li><span>Ouvrez <a href="https://studio.youtube.com" target="_blank" rel="noopener"><strong>studio.youtube.com</strong></a> → <strong>Contenu</strong>.</span></li>
+    <li><span>Survolez la vidéo, cliquez sur <strong>⋮</strong> → <strong>Télécharger</strong>.</span></li>
+    <li><span>Dans Clipper, cliquez sur <strong>« Choisir une vidéo »</strong> et choisissez le fichier.</span></li>
+  </ol>
+  <p class="note">Ce téléchargement est réservé aux vidéos de votre propre chaîne : Clipper est fait pour découper vos propres contenus.</p>
+</section>
+
+<p style="text-align:center"><a class="btn primary big" href="/">J'ai ma vidéo, je l'envoie →</a></p>
+{% endblock %}

@@ -1,0 +1,9 @@
+{# Barème des crédits : un clip coûte selon sa durée. #}
+<div class="credit-grid card" id="credits">
+  <h3>Combien coûte un clip ?</h3>
+  <p class="hint">Vous ne payez que les clips générés, selon leur durée :</p>
+  <ul>
+    {% for label, n in CREDIT_GRID %}<li><span>Clip de {{ label }}</span><strong>{{ n|credits }} crédits</strong></li>{% endfor %}
+  </ul>
+  <p class="hint small">Une heure de vidéo donne en moyenne 10 clips d'environ 1 min : 1 h = 5&#8239;000 crédits. Les crédits repartent à zéro chaque mois.</p>
+</div>

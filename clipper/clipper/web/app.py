@@ -1060,6 +1060,16 @@ def create_app(cfg: Config) -> FastAPI:
     def api_clip(clip_id: int, request: Request):
         return clip_dict(get_clip(db(), clip_id, request))
 
+    @app.get("/clip/{clip_id}/telecharger")
+    def clip_download(clip_id: int, request: Request):
+        """Téléchargement direct du clip (fichier .mp4 enregistré, pas ouvert dans le lecteur)."""
+        c = get_clip(db(), clip_id, request)
+        p = Path(c["clip_path"]) if c["clip_path"] else None
+        if not p or not p.exists():
+            raise HTTPException(404, "Ce clip n'est plus disponible")
+        name = re.sub(r"[^\w\- ]+", "", (c["title"] or c["topic"] or "").strip(), flags=re.UNICODE)[:60].strip()
+        return FileResponse(p, media_type="video/mp4", filename=f"{name or 'clip'} - Clipper.mp4")
+
     @app.post("/api/clip/{clip_id}/decision")
     async def api_decision(clip_id: int, request: Request):
         d = db()

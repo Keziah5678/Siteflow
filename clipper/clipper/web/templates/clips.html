@@ -6,7 +6,8 @@
   {% if not clips %}<h1 class="video-h1">{{ video.title }}</h1>
   <p class="hero-sub">Aucun clip n'a pu être tiré de cette vidéo.</p>
   {% else %}<h1 class="video-h1">Vos {{ clips|length }} clips sont prêts</h1>
-  <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller.</p>{% endif %}
+  <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller. Ou téléchargez vos clips pour les garder.</p>
+  {% if clips|length > 1 %}<p><button class="btn gold" type="button" data-download-all>Tout télécharger ({{ clips|length }} clips)</button></p>{% endif %}{% endif %}
 </div>
 {% endblock %}
 
@@ -22,6 +23,10 @@
     <video controls playsinline preload="metadata" src="{{ (c.clip_url ~ '#t=0.1') if c.clip_url else '' }}" class="{{ 'vertical' if vertical }}" aria-label="Clip {{ loop.index }}"></video>
     <h2 class="clip-title">{{ c.title or c.topic }}</h2>
     <p class="clip-meta">{{ c.duration_label }} · {{ c.credits|credits }} crédits{% if c.score >= 85 %} · <span class="hot">🔥 Fort potentiel</span>{% endif %}</p>
+    <a class="btn big dl-btn" href="/clip/{{ c.id }}/telecharger" download data-download>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+      <span>Télécharger le clip</span>
+    </a>
     {% if yt.allowed %}
       {% if c.status == 'programme' and c.youtube_id %}
         <a class="btn big yt-done" href="https://youtu.be/{{ c.youtube_id }}" target="_blank" rel="noopener">✓ Publié sur YouTube · voir</a>
@@ -44,7 +49,6 @@
       <button class="btn small" type="button" data-platform="https://www.tiktok.com/upload">TikTok</button>
       <button class="btn small" type="button" data-platform="https://www.youtube.com/upload">YouTube</button>
       <button class="btn small" type="button" data-platform="https://www.instagram.com/">Instagram</button>
-      <a class="btn small" href="{{ c.clip_url or '#' }}" download="clip-{{ loop.index }}.mp4">Télécharger</a>
     </div>
     <details class="clip-edit">
       <summary>Modifier le titre</summary>

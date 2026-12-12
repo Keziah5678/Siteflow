@@ -286,6 +286,14 @@ def test_galerie_de_clips_pour_le_client(site, db, cfg):
     assert "Publier" in page and "TikTok" in page and "Le secret de la réussite" in page
     assert "#réussite #conseil" in page  # légende prête à coller
     assert "Valider" not in page and "−1 s" not in page  # pas de réglages compliqués
+    # Téléchargement direct de chaque clip (fichier enregistré, pas ouvert dans le lecteur)
+    assert f'href="/clip/{clip["id"]}/telecharger"' in page and "Télécharger le clip" in page
+    r = c.get(f"/clip/{clip['id']}/telecharger")
+    assert r.status_code == 200 and r.content == b"x"
+    assert r.headers["content-disposition"].startswith("attachment") and "Le%20secret%20de%20la%20r" in r.headers["content-disposition"]
+    autre = client(site)
+    signup(autre, "autre@exemple.fr")
+    assert autre.get(f"/clip/{clip['id']}/telecharger").status_code == 404  # pas le clip d'un autre client
 
 
 def test_page_telecharger_l_appli(site):

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Assistant · Clipper{% endblock %}
+{% block body_class %}page-assistant{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Assistant Clipper</h1>
+  <p class="hero-sub">Une question, un souci ? Écrivez ici : l'assistant connaît Clipper par cœur et, si besoin, l'équipe vous répond dans cette conversation.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card chat-card" aria-label="Conversation avec l'assistant Clipper">
+  <ol class="chat-log" id="chat-log" aria-live="polite">
+    <li class="msg msg-assistant"><span class="msg-who">Assistant Clipper</span><p>Bonjour 👋 Je réponds à toutes vos questions sur Clipper : importer une vidéo, crédits, abonnement, publication, chaîne YouTube… Que puis-je faire pour vous ?</p></li>
+    {% for m in thread %}
+    <li class="msg msg-{{ m.role }}"><span class="msg-who">{{ {'user': 'Vous', 'assistant': 'Assistant Clipper', 'admin': 'Équipe Clipper'}[m.role] }}</span><p>{{ m.content }}</p></li>
+    {% endfor %}
+  </ol>
+  {% if not thread %}
+  <div class="chat-suggest" id="chat-suggest">
+    {% for q in (["Comment marchent les crédits ?", "Combien de temps pour avoir mes clips ?", "Comment publier sur TikTok ?", "Ma vidéo est en « Problème »"] if user else ["Comment ça marche ?", "Quelle offre choisir ?", "Puis-je arrêter quand je veux ?", "Faut-il installer une appli ?"]) %}
+    <button type="button" class="chip-btn">{{ q }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form class="chat-form" id="chat-form">
+    <label for="chat-input" class="sr-only">Votre message</label>
+    <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Écrivez votre question…" required>{{ subject }}</textarea>
+    <button class="btn primary chat-send" type="submit" aria-label="Envoyer">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 20.5v-6.2L11 12 3 9.7V3.5L22 12 3 20.5Z"/></svg>
+    </button>
+  </form>
+</section>
+<p class="center-note small-note">Guides : <a href="/aide/recuperer-video">récupérer sa vidéo YouTube</a> · <a href="/telecharger">installer l'appli</a> · <a href="/cgv">conditions générales</a></p>
+{% endblock %}
+
+{% block scripts %}<script>Clipper.initAssistant();</script>{% endblock %}

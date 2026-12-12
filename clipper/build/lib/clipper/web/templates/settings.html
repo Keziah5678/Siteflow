@@ -1,0 +1,442 @@
+{% extends "base.html" %}
+{% block title %}Réglages · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/" class="back-link">← Accueil</a>
+  <h1>Réglages</h1>
+  <p class="hero-sub">Clés des services, chaîne YouTube et publication.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card">
+  <h2>Clés des services</h2>
+  <p class="hint">Les clés sont enregistrées sur {{ 'le serveur' if server else 'votre ordinateur' }} (fichier <code>.env</code>). Elles ne sont jamais réaffichées.</p>
+
+  <div class="setting">
+    <div>
+      <div class="name">Deepgram (transcription)</div>
+      <div class="state {{ 'ok' if keys.DEEPGRAM_API_KEY else 'missing' }}">{{ '✓ Clé enregistrée' if keys.DEEPGRAM_API_KEY else '✗ Clé manquante' }}</div>
+    </div>
+    <div>
+      <ol>
+        <li>Créez un compte sur <a href="https://console.deepgram.com" target="_blank">console.deepgram.com</a> (des crédits gratuits sont offerts).</li>
+        <li>Menu <em>API Keys</em> → <em>Create a new API key</em>, puis copiez la clé.</li>
+      </ol>
+      <form data-key="DEEPGRAM_API_KEY"><input type="password" placeholder="Collez la clé Deepgram ici" autocomplete="off" aria-label="Clé Deepgram"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+
+  <div class="setting">
+    <div>
+      <div class="name">Anthropic (choix des clips et titres)</div>
+      <div class="state {{ 'ok' if keys.ANTHROPIC_API_KEY else 'missing' }}">{{ '✓ Clé enregistrée' if keys.ANTHROPIC_API_KEY else ('Connexion « ant auth login » utilisée si elle existe' if ant_login else '✗ Clé manquante') }}</div>
+    </div>
+    <div>
+      <ol>
+        <li>Connectez-vous sur <a href="https://platform.claude.com" target="_blank">platform.claude.com</a>.</li>
+        <li>Menu <em>API Keys</em> → <em>Create Key</em>, puis copiez la clé (elle commence par <code>sk-ant-</code>).</li>
+      </ol>
+      <form data-key="ANTHROPIC_API_KEY"><input type="password" placeholder="Collez la clé Anthropic ici" autocomplete="off" aria-label="Clé Anthropic"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+
+  <div class="setting">
+    <div>
+      <div class="name">Stripe (paiement des abonnements)</div>
+      <div class="state {{ 'ok' if keys.STRIPE_SECRET_KEY else 'missing' }}">{{ '✓ Clé enregistrée : les clients peuvent payer' if keys.STRIPE_SECRET_KEY else '✗ Clé manquante : les clients ne peuvent pas encore payer' }}</div>
+    </div>
+    <div>
+      <ol>
+        <li>Sur <a href="https://dashboard.stripe.com/apikeys" target="_blank">dashboard.stripe.com</a> → <em>Développeurs</em> → <em>Clés API</em>.</li>
+        <li>Copiez la <em>clé secrète</em> (<code>sk_live_…</code> pour de vrais paiements, <code>sk_test_…</code> pour essayer).</li>
+        <li>Une clé restreinte (<code>rk_live_…</code>) marche aussi si elle a le droit <em>Écriture</em> sur : Products, Prices, Checkout Sessions, Customers, Subscriptions, Coupons et Customer portal.</li>
+      </ol>
+      <p class="hint small">Les offres (prix mensuels et annuels) se créent toutes seules dans Stripe au premier paiement.</p>
+      <form data-key="STRIPE_SECRET_KEY"><input type="password" placeholder="Collez la clé secrète Stripe ici" autocomplete="off" aria-label="Clé Stripe"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+</section>
+
+<section class="card section-card" id="emails" aria-labelledby="t-emails">
+  <h2 id="t-emails">E-mails aux clients</h2>
+  <div class="setting">
+    <div>
+      <div class="name">Gmail (par Composio)</div>
+      <div class="state {{ 'ok' if keys.COMPOSIO_API_KEY else 'missing' }}">{{ '✓ Les e-mails partent de votre Gmail' if keys.COMPOSIO_API_KEY else '✗ Gmail non relié' }}</div>
+    </div>
+    <div>
+      <p class="hint">Les e-mails de Clipper (bienvenue, clips prêts, ambassadeurs, mot de passe oublié, récap du soir) partent alors de votre vraie boîte Gmail, et les réponses des clients y arrivent. Prioritaire sur Resend.</p>
+      <ol>
+        <li>Sur <a href="https://dashboard.composio.dev" target="_blank" rel="noopener">dashboard.composio.dev</a> → votre projet → <em>Settings</em> → <em>API Keys</em> : copiez la clé (<code>ak_…</code>).</li>
+        <li>Collez-la ici. Gmail est déjà relié à ce projet (utilisateur Composio « clipper »).</li>
+      </ol>
+      <form data-key="COMPOSIO_API_KEY"><input type="password" placeholder="Collez la clé Composio ici" autocomplete="off" aria-label="Clé Composio"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
+  <div class="setting">
+    <div>
+      <div class="name">Resend</div>
+      <div class="state {{ 'ok' if keys.RESEND_API_KEY else 'missing' }}">{{ '✓ Clé enregistrée : Clipper envoie les e-mails' if keys.RESEND_API_KEY else '✗ Clé manquante : aucun e-mail n\'est envoyé' }}</div>
+    </div>
+    <div>
+      <p class="hint">Avec Resend, Clipper envoie tout seul : la bienvenue après le paiement, « vos clips sont prêts », et le lien « mot de passe oublié » (sans passer par vous).</p>
+      <ol>
+        <li>Sur <a href="https://resend.com/api-keys" target="_blank">resend.com</a> → <em>API Keys</em> → <em>Create API Key</em> (droit « Sending access »).</li>
+        <li>Copiez la clé (<code>re_…</code>) et collez-la ici.</li>
+      </ol>
+      <form data-key="RESEND_API_KEY"><input type="password" placeholder="Collez la clé Resend ici" autocomplete="off" aria-label="Clé Resend"><button class="btn primary">Enregistrer</button></form>
+      <form id="email-form" class="stack">
+        <label class="field-label" for="mail-from">Expéditeur</label>
+        <input id="mail-from" name="from" type="text" value="{{ mail_from }}" autocomplete="off">
+        <p class="hint small">Tant que votre nom de domaine n'est pas vérifié chez Resend (<em>Domains</em> → <em>Add Domain</em>), seule l'adresse de test <code>onboarding@resend.dev</code> marche, et elle n'écrit qu'à l'adresse de votre compte Resend. Une fois le domaine vérifié, mettez par exemple <code>Clipper &lt;bonjour@votre-domaine.fr&gt;</code>.</p>
+        <label class="field-label" for="mail-test">Envoyer un e-mail de test à</label>
+        <input id="mail-test" name="test_to" type="email" placeholder="votre@adresse.fr" autocomplete="email" inputmode="email">
+        <div class="row-actions"><button class="btn primary">Enregistrer{% if mail_via %} et tester{% endif %}</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="setting">
+    <div>
+      <div class="name">Récap du soir</div>
+      <div class="state {{ 'ok' if mail_via and daily_recap and (admin_to or mail_via == 'gmail') else 'missing' }}">{{ '✓ Envoyé chaque soir à 21 h' if mail_via and daily_recap and (admin_to or mail_via == 'gmail') else '✗ Pas de récap par e-mail' }}</div>
+    </div>
+    <form id="recap-form" class="stack">
+      <p class="hint">Chaque soir : inscriptions, nouveaux abonnés, vidéos, clips, revenu du mois, et ce qui attend votre action (ambassadeurs, retraits, questions de clients).</p>
+      <label class="check"><input type="checkbox" name="daily_recap" {{ 'checked' if daily_recap }}> Recevoir le récap par e-mail</label>
+      <label class="field-label" for="recap-to">Adresse qui reçoit le récap</label>
+      <input id="recap-to" name="admin_to" type="email" value="{{ admin_to }}" placeholder="{{ 'Votre boîte Gmail reliée' if mail_via == 'gmail' else 'votre@adresse.fr' }}" autocomplete="email" inputmode="email">
+      <div class="row-actions"><button class="btn primary">Enregistrer</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="card section-card" id="sheets" aria-labelledby="t-sheets">
+  <h2 id="t-sheets">Tableau Google Sheets</h2>
+  <p class="hint">Vos chiffres se mettent à jour tout seuls dans Google Sheets (environ toutes les heures). Dans une cellule A1, collez la formule de l'onglet voulu. Ces adresses sont secrètes : ne les partagez pas.</p>
+  {% for t in sheets %}
+  <div class="setting">
+    <div><div class="name">{{ t.label }}</div></div>
+    <div class="stack">
+      <input type="text" readonly value='=IMPORTDATA("{{ t.url }}")' aria-label="Formule pour {{ t.label }}" onclick="this.select()">
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card section-card">
+  <h2>Notifications</h2>
+  <p class="hint">Recevez une alerte sur votre téléphone quand des clips sont prêts. <a href="/compte#notif-box">Activer les notifications →</a></p>
+</section>
+
+<section class="card section-card" aria-labelledby="t-clients">
+  <h2 id="t-clients">Clients</h2>
+  {% if clients %}
+  <p class="hint">{% set na = clients|selectattr('active')|list|length %}{{ na }} abonné{{ 's' if na > 1 }} actif{{ 's' if na > 1 }} sur {{ clients|length }} compte{{ 's' if clients|length > 1 }}.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
+    <thead><tr><th scope="col">E-mail</th><th scope="col">Offre</th><th scope="col">Statut</th><th scope="col">Ce mois-ci</th><th scope="col">Inscrit le</th></tr></thead>
+    <tbody>{% for c in clients %}
+      <tr><td>{{ c.email }}</td><td>{{ c.plan }} {{ c.billing }}</td><td>{{ '✓ Actif' if c.active else 'Sans abonnement' }}</td>
+        <td>{{ "%.1f"|format(c.used_h)|replace(".", ",") }} h · {{ c.credits|credits }} crédit{{ "s" if c.credits > 1 }}</td><td>{{ c.created }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucun client pour l'instant. Partagez l'adresse du site : chacun crée son compte et choisit son offre.</p>{% endif %}
+</section>
+
+<section class="card section-card" id="legal" aria-labelledby="t-legal">
+  <h2 id="t-legal">Informations légales</h2>
+  <p class="hint">Obligatoires en France pour vendre en ligne : elles s'affichent dans les <a href="/mentions-legales" target="_blank">mentions légales</a>, les CGV et la page de confidentialité.</p>
+  <div class="state {{ 'ok' if legal.editor and legal.siret and legal.address else 'missing' }}">{{ '✓ Informations complètes' if legal.editor and legal.siret and legal.address else '✗ À compléter avant de vendre : nom, SIRET et adresse' }}</div>
+  <form id="legal-form" class="stack">
+    <label class="field-label" for="lg-editor">Nom ou raison sociale</label>
+    <input id="lg-editor" name="editor" type="text" value="{{ legal.editor or '' }}" placeholder="Prénom Nom, ou nom de la société" autocomplete="off">
+    <label class="field-label" for="lg-status">Statut</label>
+    <input id="lg-status" name="status" type="text" value="{{ legal.status or '' }}" placeholder="Entrepreneur individuel (micro-entreprise)" autocomplete="off">
+    <label class="field-label" for="lg-siret">SIRET</label>
+    <input id="lg-siret" name="siret" type="text" value="{{ legal.siret or '' }}" placeholder="14 chiffres" autocomplete="off">
+    <label class="field-label" for="lg-address">Adresse</label>
+    <input id="lg-address" name="address" type="text" value="{{ legal.address or '' }}" placeholder="Numéro, rue, code postal, ville" autocomplete="off">
+    <label class="field-label" for="lg-contact">E-mail de contact</label>
+    <input id="lg-contact" name="contact" type="text" value="{{ legal.contact or '' }}" placeholder="contact@votre-domaine.fr" autocomplete="off">
+    <label class="field-label" for="lg-phone">Téléphone (facultatif)</label>
+    <input id="lg-phone" name="phone" type="text" value="{{ legal.phone or '' }}" placeholder="" autocomplete="off">
+    <label class="field-label" for="lg-vat">TVA</label>
+    <input id="lg-vat" name="vat" type="text" value="{{ legal.vat or '' }}" placeholder="TVA non applicable, art. 293 B du CGI" autocomplete="off">
+    <label class="field-label" for="lg-director">Directeur de la publication (si différent)</label>
+    <input id="lg-director" name="director" type="text" value="{{ legal.director or '' }}" placeholder="" autocomplete="off">
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
+</section>
+
+<section class="card section-card" aria-labelledby="t-biz">
+  <h2 id="t-biz">Business</h2>
+  <p class="hint">Ces chiffres servent au tableau de bord de la page <a href="/resultats#business">Résultats</a> (revenus, coûts, marge).</p>
+  <form id="biz-form">
+    <div class="setting">
+      <div><div class="name">Hébergement</div><div class="state">€ par mois (Railway)</div></div>
+      <div><input type="number" name="hosting_eur" min="0" step="0.01" value="{{ biz.hosting_eur }}" aria-label="Hébergement en euros par mois"></div>
+    </div>
+    <div class="setting">
+      <div><div class="name">Proxy</div><div class="state">€ par mois</div></div>
+      <div><input type="number" name="proxy_eur" min="0" step="0.01" value="{{ biz.proxy_eur }}" aria-label="Proxy en euros par mois"></div>
+    </div>
+    <div class="setting">
+      <div><div class="name">TVA</div><div class="state">%</div></div>
+      <div><input type="number" name="vat_pct" min="0" max="30" step="0.1" value="{{ biz.vat_pct }}" aria-label="Taux de TVA"><p class="hint small">0 en micro-entreprise (franchise de TVA), 20 sinon. Les prix affichés sont TTC.</p></div>
+    </div>
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
+</section>
+
+<section class="card section-card">
+  <h2>Chaîne YouTube</h2>
+  <div class="setting">
+    <div>
+      <div class="name">1. Fichier d'accès Google</div>
+      <div class="state {{ 'ok' if youtube_secret else 'missing' }}">{{ '✓ Fichier enregistré' if youtube_secret else '✗ Fichier manquant' }}</div>
+    </div>
+    <div>
+      <p class="hint">À faire une seule fois : la procédure pas à pas est dans le README, section « Connecter YouTube ».
+      {% if server %}Type d'ID client : <strong>Application Web</strong>. Adresse de redirection autorisée à recopier :{% endif %}</p>
+      {% if server %}<div class="copy-row"><code id="redirect-uri">{{ redirect_uri }}</code><button class="btn small" type="button" data-copy="redirect-uri">Copier</button></div>{% endif %}
+      <label class="btn" for="secret-file">Choisir le fichier JSON</label><input type="file" id="secret-file" class="sr-only" accept=".json,application/json">
+    </div>
+  </div>
+  <div class="setting">
+    <div>
+      <div class="name">2. Autoriser Clipper</div>
+      <div class="state {{ 'ok' if youtube_connected else 'missing' }}">{{ '✓ Chaîne connectée' if youtube_connected else '✗ Pas encore connectée' }}</div>
+    </div>
+    <div>
+      <p class="hint">Une page Google s'ouvre : choisissez la chaîne de clips, puis acceptez. Si Google affiche « Google n'a pas validé cette application », touchez <em>Paramètres avancés → Accéder à Clipper</em> : c'est votre propre application.</p>
+      <button class="btn primary" id="yt-connect" {{ 'disabled' if not youtube_secret }}>{{ 'Reconnecter' if youtube_connected else 'Connecter ma chaîne' }}</button>
+    </div>
+  </div>
+</section>
+
+<section class="card section-card" aria-labelledby="t-watch">
+  <h2 id="t-watch">Nouvelles vidéos automatiques</h2>
+  <p class="hint">Clipper regarde votre chaîne principale toutes les heures. Dès qu'une vidéo sort, elle apparaît sur l'accueil{{ '' if links_ok else ' : il ne reste qu\'à envoyer le fichier' }}, puis l'IA propose les clips toute seule.</p>
+  <form id="watch-form">
+    <div class="setting">
+      <div><div class="name">Chaîne à surveiller</div><div class="state {{ 'ok' if watch_on else '' }}">{{ '✓ Surveillance active' if watch_on else 'Désactivée' }}</div></div>
+      <div>
+        <input type="text" name="channel" value="{{ watch_channel }}" aria-label="Lien de la chaîne à surveiller" placeholder="https://www.youtube.com/@votrechaine">
+        <label class="check" style="margin-top:10px"><input type="checkbox" name="enabled" {{ 'checked' if watch_on }}> Surveiller cette chaîne (seules les vidéos publiées à partir de maintenant sont prises)</label>
+        <p class="hint small">Nécessite la chaîne YouTube connectée ci-dessus. Coût : 2 unités de quota par heure, sur 10 000.</p>
+      </div>
+    </div>
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
+</section>
+
+<section class="card section-card">
+  <h2>Publication</h2>
+  <form id="publish-form">
+    <div class="setting">
+      <div><div class="name">Heures de publication</div><div class="state">Chaque jour, heure de Paris</div></div>
+      <div><input type="text" aria-label="Heures de publication" name="slots" value="{{ slots }}" placeholder="18:00"><p class="hint small">Plusieurs heures possibles, séparées par des virgules : <code>12:00, 18:00</code></p></div>
+    </div>
+    <div class="setting">
+      <div><div class="name">Playlist</div><div class="state">Facultatif</div></div>
+      <div><input type="text" aria-label="Playlist" name="playlist_id" value="{{ playlist_id }}" placeholder="Collez le lien de la playlist ou son identifiant (PL…)"></div>
+    </div>
+    <div class="setting">
+      <div><div class="name">Envoi automatique</div></div>
+      <div><label class="check"><input type="checkbox" name="auto" {{ 'checked' if auto_publish }}> Envoyer les clips validés sur YouTube toutes les heures, sans avoir à appuyer sur « Envoyer la file »</label></div>
+    </div>
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
+</section>
+
+<section class="card section-card" id="cookies" aria-labelledby="t-dl">
+  <h2 id="t-dl">Liens YouTube et plateformes</h2>
+  <p class="hint">YouTube bloque les téléchargements venant d'un serveur. Deux solutions : les <strong>cookies</strong> d'un compte YouTube (gratuit), et un <strong>proxy</strong> en secours (payant, essai gratuit possible). Clipper essaie d'abord les cookies et ne passe par le proxy que si c'est bloqué, pour économiser son crédit.</p>
+  <div class="setting">
+    <div><div class="name">Page « Coller un lien »</div><div class="state {{ 'ok' if links_ok else 'missing' }}" id="links-state">{{ '✓ Ouverte aux clients' if links_ok else 'Fermée (« Bientôt disponible »)' }}</div></div>
+    <div><button class="btn primary" type="button" id="yt-test">Tester maintenant</button>
+      <p class="state" id="yt-test-state" role="status"></p></div>
+  </div>
+  <div class="setting">
+    <div><div class="name">Cookies YouTube <small>(gratuit)</small></div>
+      <div class="state {{ 'ok' if ck.set and not ck.expired and ck.ok is not sameas false else ('missing' if ck.set else '') }}">
+        {% if not ck.set %}Aucun
+        {% elif ck.expired %}✗ Expirés{% if ck.expires_label %} le {{ ck.expires_label }}{% endif %} : à renouveler
+        {% elif ck.ok is sameas false %}✗ Refusés par YouTube : à renouveler
+        {% else %}✓ Enregistrés ({{ ck.count }}){% if ck.expires_label %} · valables jusqu'au {{ ck.expires_label }}{% endif %}{% if ck.last_ok %} · dernier succès le {{ ck.last_ok[8:10] }}/{{ ck.last_ok[5:7] }}{% endif %}{% endif %}
+      </div></div>
+    <div>
+      <p class="hint">Les cookies d'un compte YouTube connecté (prenez un <strong>compte secondaire</strong>, pas votre compte principal). Il faut un ordinateur pour les exporter : <a href="/aide/cookies">marche à suivre pas à pas</a>. Clipper les teste chaque jour et vous prévient s'ils ne marchent plus.</p>
+      <div class="row-actions">
+        <label class="btn" for="cookies-file">Choisir le fichier</label><input type="file" id="cookies-file" class="sr-only" accept=".txt,.json,text/plain,application/json">
+        {% if ck.set %}<button class="btn" type="button" id="cookies-remove">Supprimer</button>{% endif %}
+      </div>
+      <details class="advanced">
+        <summary>Ou coller les cookies</summary>
+        <form class="stack" id="cookies-form">
+          <label class="field-label" for="cookies-text">Contenu exporté (cookies.txt, JSON ou en-tête « Cookie »)</label>
+          <textarea id="cookies-text" rows="4" autocomplete="off" spellcheck="false" required></textarea>
+          <button class="btn primary" type="submit">Enregistrer les cookies</button>
+        </form>
+      </details>
+    </div>
+  </div>
+  <div class="setting">
+    <div><div class="name">Proxy résidentiel <small>(secours)</small></div><div class="state {{ 'ok' if proxy_set else '' }}">{{ '✓ Proxy enregistré' if proxy_set else 'Aucun' }}</div></div>
+    <div><p class="hint">Pour TikTok, Instagram… et si YouTube refuse les cookies. Créez un compte « proxy résidentiel » chez un fournisseur qui offre un essai (Decodo, Bright Data, Oxylabs, IPRoyal…), puis collez l'adresse qu'il vous donne. Les vidéos lues par le proxy sont limitées à {{ proxy_max_height }}p pour ménager le crédit.</p>
+      <form id="proxy-form" class="stack">
+        <input type="password" aria-label="Adresse du proxy" name="proxy" placeholder="http://identifiant:motdepasse@hote:port" autocomplete="off">
+        <label class="field-label" for="proxy-mode">Quand l'utiliser</label>
+        <select id="proxy-mode" name="proxy_mode">
+          <option value="secours" {{ 'selected' if proxy_mode != 'toujours' }}>Si c'est bloqué (économique)</option>
+          <option value="toujours" {{ 'selected' if proxy_mode == 'toujours' }}>Toujours</option>
+        </select>
+        <div class="row-actions"><button class="btn primary">Enregistrer</button>{% if proxy_set %}<button class="btn" type="button" id="proxy-remove">Retirer le proxy</button>{% endif %}</div>
+      </form></div>
+  </div>
+  <div class="setting">
+    <div><div class="name">Envoyer le fichier</div><div class="state ok">Gratuit, marche toujours</div></div>
+    <div><p class="hint">Sans lien : la vidéo est téléchargée depuis YouTube Studio puis importée depuis l'accueil.</p></div>
+  </div>
+</section>
+
+<section class="card section-card" id="photos" aria-labelledby="t-photos">
+  <h2 id="t-photos">Photos de la page d'accueil</h2>
+  <p class="hint">Les grandes images de la page de vente. Mettez vos propres photos, lumineuses et de bonne qualité, en paysage, d'au moins 1600 pixels de large. Par exemple votre studio, votre micro ou votre caméra, ou une vue qui vous ressemble. Sur téléphone, Clipper garde le centre de la photo.</p>
+  <ul class="scene-slots">
+    {% for sc in scenes %}
+    <li>
+      <img src="{{ sc.url }}" alt="" width="90" height="160" data-scene-img="{{ sc.slot }}">
+      <div><strong>{{ sc.label }}</strong>
+        <span class="state {{ 'ok' if sc.custom }}" data-scene-state="{{ sc.slot }}">{{ '✓ Votre photo' if sc.custom else 'Image fournie par Clipper' }}</span>
+        <div class="row-actions">
+          <label class="btn" for="scene-{{ sc.slot }}">Choisir une photo</label><input type="file" id="scene-{{ sc.slot }}" class="sr-only" accept="image/jpeg,image/png,image/webp" data-scene="{{ sc.slot }}">
+          <button class="btn" type="button" data-scene-reset="{{ sc.slot }}" {% if not sc.custom %}hidden{% endif %}>Remettre l'image fournie</button>
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint"><a href="/" target="_blank" rel="noopener">Voir la page d'accueil →</a></p>
+</section>
+
+<section class="card section-card">
+  <h2>Espace disque</h2>
+  <p class="hint">Clipper utilise {{ "%.1f"|format(disk_used_gb)|replace(".", ",") }} Go · {{ "%.1f"|format(disk_free_gb)|replace(".", ",") }} Go libres. Les vidéos sources sont supprimées une fois tous leurs clips décidés, et les clips une fois envoyés sur YouTube.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}<script>
+async function post(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  return data;
+}
+function done(msg) { Clipper.toast(msg); setTimeout(() => location.reload(), 900); }
+const params = new URLSearchParams(location.search);
+if (params.get("youtube") === "ok") Clipper.toast("Chaîne YouTube connectée ✓");
+if (params.get("youtube") === "erreur") Clipper.toast("La connexion YouTube a échoué : vérifiez l'adresse de redirection et réessayez", true);
+if (params.get("youtube") === "refuse") Clipper.toast("Autorisation refusée sur la page Google", true);
+
+document.querySelectorAll("form[data-key]").forEach((form) => {
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await post("/api/settings/key", { name: form.dataset.key, value: form.querySelector("input").value }); done("Clé enregistrée"); }
+    catch (err) { Clipper.toast(err.message, true); }
+  });
+});
+document.getElementById("secret-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  try { await post("/api/settings/youtube-secret", { content: await file.text() }); done("Fichier enregistré"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+async function saveCookies(content) {
+  try { await post("/api/settings/cookies", { content }); done("Cookies enregistrés : test en cours…"); setTimeout(() => location.reload(), 900); }
+  catch (err) { Clipper.toast(err.message, true); }
+}
+document.getElementById("cookies-file").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; if (file) await saveCookies(await file.text());
+  e.target.value = "";
+});
+document.getElementById("cookies-form").addEventListener("submit", async (e) => {
+  e.preventDefault(); await saveCookies(document.getElementById("cookies-text").value);
+});
+const ckRemove = document.getElementById("cookies-remove");
+if (ckRemove) ckRemove.onclick = async () => {
+  if (!confirm("Supprimer les cookies YouTube ?")) return;
+  try { await post("/api/settings/cookies", { remove: true }); location.reload(); } catch (err) { Clipper.toast(err.message, true); }
+};
+const pxRemove = document.getElementById("proxy-remove");
+if (pxRemove) pxRemove.onclick = async () => {
+  if (!confirm("Retirer le proxy ?")) return;
+  try { await post("/api/settings/publish", { proxy: "" }); location.reload(); } catch (err) { Clipper.toast(err.message, true); }
+};
+document.getElementById("yt-connect").onclick = async () => {
+  try {
+    const r = await post("/api/settings/youtube-connect", {});
+    if (r.redirect) location.href = r.redirect;
+    else Clipper.toast("Une page Google va s'ouvrir dans votre navigateur…");
+  } catch (err) { Clipper.toast(err.message, true); }
+};
+document.getElementById("publish-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await post("/api/settings/publish", { slots: f.slots.value, playlist_id: f.playlist_id.value, auto: f.auto.checked }); done("Réglages enregistrés"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("biz-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await post("/api/settings/business", { hosting_eur: f.hosting_eur.value, proxy_eur: f.proxy_eur.value, vat_pct: f.vat_pct.value }); done("Réglages enregistrés"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("watch-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await post("/api/settings/watch", { channel: f.channel.value, enabled: f.enabled.checked }); done("Surveillance enregistrée"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("legal-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  try { await post("/api/settings/legal", body); done("Informations légales enregistrées"); } catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("email-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await post("/api/settings/email", { from: f.from.value, test_to: f.test_to.value });
+    done(f.test_to.value.trim() ? "E-mail de test envoyé : regardez votre boîte" : "Expéditeur enregistré");
+  } catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("recap-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await post("/api/settings/email", { admin_to: f.admin_to.value, daily_recap: f.daily_recap.checked }); done("Récap enregistré"); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("proxy-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = { proxy_mode: e.target.proxy_mode.value };
+  if (e.target.proxy.value.trim()) body.proxy = e.target.proxy.value;
+  try { await post("/api/settings/publish", body); done("Proxy enregistré"); setTimeout(() => location.reload(), 900); }
+  catch (err) { Clipper.toast(err.message, true); }
+});
+document.getElementById("yt-test").onclick = async (e) => {
+  const state = document.getElementById("yt-test-state");
+  e.target.disabled = true; state.className = "state"; state.textContent = "Test en cours…";
+  try {
+    const r = await post("/api/settings/test-youtube", {});
+    state.className = "state " + (r.ok ? "ok" : "missing"); state.textContent = r.message;
+    const ls = document.getElementById("links-state");
+    ls.className = "state " + (r.links_ok ? "ok" : "missing");
+    ls.textContent = r.links_ok ? "✓ Ouverte aux clients" : "Fermée (« Bientôt disponible »)";
+  } catch (err) { state.className = "state missing"; state.textContent = err.message; }
+  e.target.disabled = false;
+};
+document.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = async () => {
+  await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);
+  Clipper.toast("Copié");
+}));
+</script>{% endblock %}

@@ -1,0 +1,22 @@
+{% from "_icons.html" import icon %}
+{# Texte sur la vidéo : position des sous-titres et du titre, ou rien du tout (c = clip_dict) #}
+<details class="clip-edit text-edit" data-text-edit="{{ c.id }}">
+  <summary>{{ icon('crayon') }}Texte sur la vidéo</summary>
+  <p class="muted small">Choisissez où placer le texte, ou retirez-le pour ajouter le vôtre dans TikTok ou YouTube.</p>
+  <fieldset class="pos-pick">
+    <legend class="field-label">Sous-titres</legend>
+    {% for k, lbl in [('haut', 'En haut'), ('milieu', 'Au milieu'), ('bas', 'En bas'), ('aucun', 'Aucun')] %}
+    <label class="pos-opt"><input type="radio" name="sub-{{ c.id }}" value="{{ k }}" {{ 'checked' if c.sub_pos == k }}><span>{{ lbl }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="pos-pick">
+    <legend class="field-label">Titre sur la vidéo</legend>
+    {% for k, lbl in [('aucun', 'Aucun'), ('haut', 'En haut'), ('milieu', 'Au milieu'), ('bas', 'En bas')] %}
+    <label class="pos-opt"><input type="radio" name="tpos-{{ c.id }}" value="{{ k }}" {{ 'checked' if c.title_pos == k }}><span>{{ lbl }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <label class="field-label" for="ot-{{ c.id }}">Texte du titre</label>
+  <input id="ot-{{ c.id }}" type="text" maxlength="80" value="{{ c.overlay_title or c.title }}" data-overlay-title>
+  <button class="btn primary" type="button" data-text-apply>Appliquer au clip</button>
+  <p class="text-status muted small" role="status" hidden></p>
+</details>

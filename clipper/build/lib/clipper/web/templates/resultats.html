@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Résultats · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <h1>Vos résultats</h1>
+  <p class="hero-sub">Ce que vos clips ont déjà produit{% if r.published %}, et comment ils marchent sur YouTube{% endif %}.</p>
+  <ul class="kpi-grid kpi-hero" aria-label="Chiffres clés">
+    <li class="kpi"><span class="kpi-label">Clips créés</span><strong class="kpi-value">{{ r.clips|num }}</strong></li>
+    <li class="kpi"><span class="kpi-label">Montage économisé</span><strong class="kpi-value">≈ {{ "%.0f"|format(r.hours_saved) }} h</strong></li>
+    {% if r.published %}
+    <li class="kpi"><span class="kpi-label">Vues YouTube</span><strong class="kpi-value">{{ r.views|num }}</strong></li>
+    {% else %}
+    <li class="kpi"><span class="kpi-label">Vidéos importées</span><strong class="kpi-value">{{ r.videos|num }}</strong></li>
+    {% endif %}
+  </ul>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if b %}
+<section class="card section-card" aria-labelledby="t-biz" id="business">
+  <h2 id="t-biz">Business</h2>
+  <ul class="kpi-grid">
+    <li class="kpi light"><span class="kpi-label">Abonnés actifs</span><strong class="kpi-value">{{ b.active|num }}</strong></li>
+    <li class="kpi light"><span class="kpi-label">Revenu mensuel (TTC)</span><strong class="kpi-value">{{ "%.0f"|format(b.mrr_ttc) }} €</strong></li>
+    <li class="kpi light"><span class="kpi-label">Coûts du mois</span><strong class="kpi-value">{{ "%.0f"|format(b.total_costs) }} €</strong></li>
+    <li class="kpi light"><span class="kpi-label">Marge du mois</span><strong class="kpi-value">{{ "%.0f"|format(b.margin) }} €{% if b.margin_pct is not none %} <small>({{ "%.0f"|format(b.margin_pct) }} %)</small>{% endif %}</strong></li>
+  </ul>
+  <p class="hint">Sur un an : <strong>{{ b.arr_ttc|round|int|num }} € TTC</strong>{% if b.settings.vat_pct %} ({{ b.mrr_ht|round|int|num }} € HT par mois){% endif %}. Nouveaux comptes ce mois-ci : {{ b.new_month }}.{% if b.cancelling %} Résiliations prévues en fin de période : {{ b.cancelling }}.{% endif %}
+  Rentable dès <strong>{{ b.break_even }} abonné{{ 's' if b.break_even > 1 }}</strong> pour couvrir les frais fixes.</p>
+
+  <h3 class="chart-title">Détail des coûts du mois</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data biz-costs">
+    <tbody>
+      <tr><th scope="row">IA et transcription (clients)</th><td class="money">{{ "%.2f"|format(b.variable - b.admin_cost)|replace(".", ",") }} €</td></tr>
+      <tr><th scope="row">IA et transcription (votre chaîne)</th><td class="money">{{ "%.2f"|format(b.admin_cost)|replace(".", ",") }} €</td></tr>
+      <tr><th scope="row">Hébergement + proxy</th><td class="money">{{ "%.2f"|format(b.fixed)|replace(".", ",") }} €</td></tr>
+      <tr><th scope="row">Frais Stripe (estimés)</th><td class="money">{{ "%.2f"|format(b.stripe_fees)|replace(".", ",") }} €</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="chart-title">Abonnés par offre</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
+    <thead><tr><th scope="col">Offre</th><th scope="col">Abonnés</th><th scope="col">Revenu / mois</th></tr></thead>
+    <tbody>{% for key, p in b.by_plan.items() %}<tr><td>{{ p.name }}</td><td>{{ p.n }}</td><td class="money">{{ "%.0f"|format(p.mrr)|replace(".", ",") }} €</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  <h3 class="chart-title">Rentabilité par client (ce mois-ci)</h3>
+  {% if b.clients %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
+    <thead><tr><th scope="col">Client</th><th scope="col">Offre</th><th scope="col">Rapporte</th><th scope="col">Coûte</th><th scope="col">Marge</th><th scope="col">Crédits</th></tr></thead>
+    <tbody>{% for c in b.clients %}
+      <tr><td>{{ c.email }}{% if c.cancel %} <span class="pill">résilie</span>{% endif %}</td>
+        <td>{{ c.plan if c.active else 'Sans abonnement' }} {{ c.billing if c.active }}</td>
+        <td class="money">{{ "%.2f"|format(c.revenue)|replace(".", ",") }} €</td><td class="money">{{ "%.2f"|format(c.cost)|replace(".", ",") }} €</td>
+        <td class="money {{ 'neg' if c.margin < 0 }}">{{ "%.2f"|format(c.margin)|replace(".", ",") }} €</td>
+        <td>{{ c.credits|credits }}{% if c.credits_limit %} / {{ c.credits_limit|credits }}{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucun client pour l'instant.</p>{% endif %}
+  <p class="hint small">Coûts IA en dollars convertis à {{ b.settings.usd_eur|string|replace(".", ",") }} €. Frais fixes et TVA : <a href="/settings#t-biz">Réglages</a>.</p>
+</section>
+
+<section class="card section-card" aria-labelledby="t-growth" id="croissance">
+  <h2 id="t-growth">Croissance</h2>
+  <ul class="kpi-grid">
+    <li class="kpi light"><span class="kpi-label">Places fondateur</span><strong class="kpi-value">{{ g.founders }} / {{ g.founder_seats }}</strong><small>-{{ g.founder_percent|int }} % à vie · reste {{ g.seats_left }}</small></li>
+    <li class="kpi light"><span class="kpi-label">Inscrits par parrainage</span><strong class="kpi-value">{{ g.referred_signups }}</strong><small>dont {{ g.referred_subs }} abonné{{ 's' if g.referred_subs > 1 }}</small></li>
+    <li class="kpi light"><span class="kpi-label">Mois offerts</span><strong class="kpi-value">{{ g.months_offered }}</strong><small>{{ "%.2f"|format(g.offered_eur)|replace('.', ',') }} € de remises</small></li>
+    <li class="kpi light"><span class="kpi-label">Commissions dues</span><strong class="kpi-value">{{ "%.2f"|format(g.commissions_due)|replace('.', ',') }} €</strong><small>{{ g.ambassadors|length }} ambassadeur{{ 's' if g.ambassadors|length > 1 }}</small></li>
+  </ul>
+  {% if g.withdrawals %}
+  <h3 class="chart-title" id="retraits">Retraits à valider</h3>
+  <ul class="amb-queue">
+    {% for w in g.withdrawals %}
+    <li class="card">
+      <p><strong>{{ "%.2f"|format(w.amount)|replace('.', ',') }} €</strong> pour {{ w.email }}</p>
+      <p class="hint small">Titulaire : <strong>{{ w.holder }}</strong><br>IBAN : <span class="mono">{{ w.iban or 'illisible : demandez-le à nouveau' }}</span></p>
+      {% if w.referees %}<p class="hint small">Filleuls : {% for r in w.referees %}{{ r.email }} ({{ r.n }} paiement{{ 's' if r.n > 1 }}, {{ "%.2f"|format(r.total)|replace('.', ',') }} €){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+      <div class="cta-row">
+        {% if w.iban %}<button class="btn small" type="button" data-copy-iban="{{ w.iban }}">Copier l'IBAN</button>{% endif %}
+        <button class="btn small gold" type="button" data-withdrawal="{{ w.id }}" data-ok="1" data-amount="{{ '%.2f'|format(w.amount)|replace('.', ',') }} €">Virement fait ✓</button>
+        <button class="btn small" type="button" data-withdrawal="{{ w.id }}" data-ok="0">Refuser</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint small">Faites le virement depuis l'appli de votre banque, puis touchez « Virement fait » : l'ambassadeur est prévenu.</p>
+  {% endif %}
+
+  {% if g.payout_accounts %}
+  <h3 class="chart-title" id="comptes-bancaires">Coordonnées bancaires à valider</h3>
+  <ul class="amb-queue">
+    {% for p in g.payout_accounts %}
+    <li class="card">
+      <p><strong>{{ p.email }}</strong>{% if p.changed %} · <strong>changement d'IBAN</strong>{% endif %}</p>
+      <p class="hint small">Titulaire : <strong>{{ p.holder }}</strong><br>IBAN : <span class="mono">{{ p.iban or 'illisible' }}</span>{% if p.account %}<br>Compte vérifié : {{ p.account }}{% endif %}</p>
+      <div class="cta-row">
+        <button class="btn small gold" type="button" data-payout-account="{{ p.id }}" data-ok="1">Valider</button>
+        <button class="btn small" type="button" data-payout-account="{{ p.id }}" data-ok="0">Refuser</button>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint small">Vérifiez que le titulaire correspond à la personne (nom, compte TikTok/YouTube). Tant que ce n'est pas validé, ses gains restent en attente.</p>
+  {% endif %}
+
+  <h3 class="chart-title" id="ambassadeurs">Ambassadeurs</h3>
+  {% if g.apps %}
+  <p class="hint">Candidatures examinées par le robot : vous pouvez changer sa décision.</p>
+  <ul class="amb-queue">
+    {% for a in g.apps %}
+    <li class="card">
+      <p><strong>{{ a.email }}</strong> · <a href="{{ 'https://www.tiktok.com/@' ~ a.handle if a.platform == 'tiktok' else 'https://www.youtube.com/' ~ ('channel/' ~ a.handle if a.handle.startswith('UC') else a.handle) }}" target="_blank" rel="noopener">{{ g.platforms[a.platform] }} {{ a.handle }}</a></p>
+      <p class="hint small">{% if a.status == 'verif' %}À vérifier{% else %}Refusée par le robot{% endif %}{% if a.reason %} : {{ a.reason }}{% endif %}{% if a.followers is not none %} · {{ a.followers }} abonnés, {{ a.videos }} vidéos{% endif %}</p>
+      <div class="cta-row">
+        <button class="btn small gold" type="button" data-amb-app="{{ a.id }}" data-decision="accept">{{ 'Accepter' if a.status == 'verif' else 'Accepter quand même' }}</button>
+        {% if a.status == 'verif' %}<button class="btn small" type="button" data-amb-app="{{ a.id }}" data-decision="refuse">Refuser</button>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if g.ambassadors %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau, faites glisser pour voir la suite"><table class="data">
+    <thead><tr><th scope="col">Ambassadeur</th><th scope="col">Commission</th><th scope="col">Abonnés amenés</th><th scope="col">Gagné</th><th scope="col">Reste dû</th></tr></thead>
+    <tbody>{% for a in g.ambassadors %}
+      <tr><td>{{ a.email }}</td><td>{{ a.pct|round|int }} %</td><td>{{ a.referees }}</td>
+        <td class="money">{{ "%.2f"|format(a.earned)|replace('.', ',') }} €</td><td class="money">{{ "%.2f"|format(a.due)|replace('.', ',') }} €</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucun ambassadeur pour l'instant. Les créateurs postulent sur <a href="/ambassadeurs">/ambassadeurs</a> : le robot vérifie leur compte et vous prévient en cas de refus.</p>{% endif %}
+
+  <details class="card advanced">
+    <summary>Règles du robot</summary>
+    <form class="stack" id="amb-rules">
+      <label class="check"><input type="checkbox" name="ambassador_auto" {{ 'checked' if g.rules.auto }}>
+        <span>Accepter automatiquement les comptes qui remplissent les conditions (sinon, chaque candidature vous attend ici)</span></label>
+      <label class="field-label" for="r-pct">Commission (%)</label>
+      <input id="r-pct" name="ambassador_pct" type="number" min="0" max="60" step="1" value="{{ g.rules.pct|round|int }}">
+      <label class="field-label" for="r-fol">Abonnés minimum (TikTok ou YouTube)</label>
+      <input id="r-fol" name="ambassador_min_followers" type="number" min="0" step="1" value="{{ g.rules.min_followers }}">
+      <label class="field-label" for="r-vid">Vidéos publiées minimum</label>
+      <input id="r-vid" name="ambassador_min_videos" type="number" min="0" step="1" value="{{ g.rules.min_videos }}">
+      <label class="field-label" for="r-months">Durée des commissions par filleul (mois, 0 = tant qu'il reste abonné)</label>
+      <input id="r-months" name="ambassador_months" type="number" min="0" max="120" step="1" value="{{ g.rules.months }}">
+      <label class="field-label" for="r-min">Retrait minimum (€)</label>
+      <input id="r-min" name="payout_min_eur" type="number" min="0" step="1" value="{{ g.rules.payout_min|round|int }}">
+      <button class="btn primary" type="submit">Enregistrer</button>
+      <p class="hint small">Preuve du compte : le candidat colle un code dans sa bio TikTok ou la description de sa chaîne YouTube. Une commission par paiement réel du filleul ({{ g.duration }}), retirable {% if g.rules.hold_days %}{{ g.rules.hold_days }} jours après ce paiement{% else %}tout de suite{% endif %}, annulée s'il est remboursé ou contesté, même plus tard (déduite des gains suivants si déjà versée). Coordonnées bancaires et retraits toujours validés par vous.</p>
+    </form>
+  </details>
+
+  <form class="stack inline-form" id="amb-form">
+    <label class="field-label" for="amb-email">Nommer un ambassadeur à la main (il doit avoir créé son compte)</label>
+    <div class="copy-row"><input id="amb-email" type="email" placeholder="adresse e-mail du compte" required autocapitalize="none">
+      <input id="amb-pct" type="number" min="0" max="60" step="1" value="{{ g.default_pct }}" aria-label="Commission en pourcentage" style="max-width:90px">
+      <button class="btn primary" type="submit">Enregistrer</button></div>
+    <p class="hint small">0 % retire le statut d'ambassadeur.</p>
+  </form>
+  <p class="hint"><a href="/concours#gestion">🏆 Gérer le concours de la semaine →</a></p>
+</section>
+
+<section class="card section-card" aria-labelledby="t-reviews" id="avis">
+  <h2 id="t-reviews">Avis clients</h2>
+  <p class="hint">Les clients sont invités à donner leur avis après 3 clips. Publiez ceux que vous voulez montrer sur la page de vente (ni modifiés ni inventés).</p>
+  {% if reviews %}
+  <ul class="review-admin">
+    {% for rv in reviews %}<li class="card">
+      <p><span class="stars" aria-label="{{ rv.rating }} sur 5">{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</span> <strong>{{ rv.name }}</strong> <small>{{ rv.email }}</small></p>
+      <p>« {{ rv.text }} »</p>
+      <p class="review-actions">{% if rv.status == 'publie' %}<span class="pill pill-ok">Publié</span> <button class="btn small" type="button" data-review="{{ rv.id }}" data-status="masque">Masquer</button>
+        {% else %}<span class="pill">{{ 'Masqué' if rv.status == 'masque' else 'En attente' }}</span> <button class="btn small primary" type="button" data-review="{{ rv.id }}" data-status="publie">Publier</button>{% endif %}</p>
+    </li>{% endfor %}
+  </ul>
+  {% else %}<p>Aucun avis pour l'instant.</p>{% endif %}
+</section>
+{% endif %}
+<section class="card section-card" aria-labelledby="t-prod">
+  <h2 id="t-prod">Production</h2>
+  <ul class="kpi-grid">
+    <li class="kpi light"><span class="kpi-label">Vidéos importées</span><strong class="kpi-value">{{ r.videos|num }}</strong></li>
+    <li class="kpi light"><span class="kpi-label">Clips créés</span><strong class="kpi-value">{{ r.clips|num }}</strong></li>
+    <li class="kpi light"><span class="kpi-label">Minutes de clips</span><strong class="kpi-value">{{ "%.0f"|format(r.clip_minutes) }}</strong></li>
+    {% if r.credits_month is not none %}
+    <li class="kpi light"><span class="kpi-label">Crédits utilisés ce mois-ci</span><strong class="kpi-value">{{ r.credits_month|num }}</strong></li>
+    {% endif %}
+  </ul>
+  <p class="hint small">Montage économisé : estimation de {{ r.minutes_per_clip }} min de travail à la main par clip (repérage, découpe, cadrage, sous-titres, titre).</p>
+
+  <h3 class="chart-title" id="t-month">Clips créés par mois</h3>
+  <div class="colchart" role="img" aria-labelledby="t-month" aria-describedby="month-table">
+    {% for m in r.monthly %}
+    <div class="col" tabindex="0" title="{{ m.label }} : {{ m.n }} clip{{ "s" if m.n > 1 }}" aria-label="{{ m.label }} : {{ m.n }} clip{{ "s" if m.n > 1 }}">
+      <span class="col-value">{{ m.n }}</span>
+      <span class="col-bar" style="height: {{ (100 * m.n / r.monthly_max)|round(1) if m.n else 0 }}%"></span>
+      <span class="col-label">{{ m.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <table class="sr-only" id="month-table"><caption>Clips créés par mois</caption>
+    <tr><th>Mois</th><th>Clips</th></tr>
+    {% for m in r.monthly %}<tr><td>{{ m.label }}</td><td>{{ m.n }}</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="card section-card" aria-labelledby="t-yt-res">
+  <h2 id="t-yt-res">Sur YouTube</h2>
+  {% if r.published %}
+    <ul class="kpi-grid">
+      <li class="kpi light"><span class="kpi-label">Clips publiés</span><strong class="kpi-value">{{ r.published|num }}</strong></li>
+      <li class="kpi light"><span class="kpi-label">Vues</span><strong class="kpi-value">{{ r.views|num }}</strong></li>
+      <li class="kpi light"><span class="kpi-label">J'aime</span><strong class="kpi-value">{{ r.likes|num }}</strong></li>
+      <li class="kpi light"><span class="kpi-label">Commentaires</span><strong class="kpi-value">{{ r.comments|num }}</strong></li>
+    </ul>
+    {% if r.top %}
+    <h3 class="chart-title" id="t-top">Vos clips les plus vus</h3>
+    <ol class="barlist" aria-labelledby="t-top">
+      {% for c in r.top %}
+      <li tabindex="0" title="{{ c.title }} : {{ c.views|num }} vues · {{ c.likes|num }} j'aime · {{ c.comments|num }} commentaires">
+        <div class="barlist-head">
+          <a href="https://youtu.be/{{ c.youtube_id }}" target="_blank" rel="noopener" class="barlist-name">{{ c.title }}</a>
+          <span class="barlist-value">{{ c.views|num }} vues</span>
+        </div>
+        <span class="barlist-track"><span class="barlist-bar" style="width: {{ (100 * c.views / r.top_max)|round(1) if c.views else 0 }}%"></span></span>
+        <span class="barlist-sub">{{ c.likes|num }} j'aime · {{ c.comments|num }} commentaires</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <p class="hint small">
+      {% if refreshing %}Mise à jour des vues en cours…{% elif stats_at %}Chiffres relevés le {{ stats_at }}, mis à jour toutes les 3 heures.{% else %}Les vues apparaissent quelques heures après la publication.{% endif %}
+    </p>
+  {% elif yt.allowed and not yt.connected %}
+    <p class="hint">Connectez votre chaîne pour publier vos clips en un bouton et suivre ici leurs vues, j'aime et commentaires.</p>
+    <a class="btn primary" href="/compte#youtube">Connecter ma chaîne YouTube</a>
+  {% elif yt.allowed or admin_connected %}
+    <p class="hint">Publiez un clip sur YouTube depuis Clipper : ses vues, j'aime et commentaires s'afficheront ici.</p>
+  {% elif user.is_admin %}
+    <p class="hint">Connectez votre chaîne dans Réglages pour suivre ici les vues de vos clips publiés.</p>
+  {% else %}
+    <p class="hint">Les clips que vous publiez vous-même sur TikTok, YouTube ou Instagram n'envoient pas leurs vues à Clipper. Avec l'<strong>offre Pro</strong>, vos clips partent sur votre chaîne YouTube en un bouton et leurs vues s'affichent ici.</p>
+    <a class="btn primary" href="/compte#offres">Découvrir l'offre Pro</a>
+  {% endif %}
+</section>
+{% endblock %}
