@@ -22,11 +22,17 @@ def client(cfg, db, monkeypatch):
     return TestClient(webapp.create_app(cfg)), clip["id"]
 
 
-def test_pages(client):
+def test_pages(client, cfg, db):
     c, _ = client
     assert "Ma vidéo" in c.get("/").text
     page = c.get("/video/v1").text
     assert "Sujet" in page and "Valider" in page
+    assert f"/clip/{_}/telecharger" not in page  # fichier hors du dossier des clips : pas de bouton cassé
+    clip_file = cfg.subdir("clips") / "v1.mp4"
+    clip_file.write_bytes(b"x")
+    db.update_clip(_, clip_path=str(clip_file))
+    page = c.get("/video/v1").text
+    assert f"/clip/{_}/telecharger" in page and "Télécharger le clip" in page  # aussi pour l'admin
     assert c.get("/video/inconnue").status_code == 404
 
 

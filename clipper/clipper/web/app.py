@@ -863,7 +863,9 @@ def create_app(cfg: Config) -> FastAPI:
             "titles": json.loads(c["titles_json"] or "[]"), "title": c["title"] or "",
             "description": c["description"] or "", "tags": json.loads(c["tags_json"] or "[]"),
             "thumb_text": c["thumb_text"] or "",
-            "clip_url": media(c["clip_path"], "clips"), "thumb_url": media(c["thumb_path"], "thumbs"),
+            "clip_url": media(c["clip_path"], "clips") if c["clip_path"] and Path(c["clip_path"]).exists() else None,
+            "clip_gone": bool(c["clip_path"]) and not Path(c["clip_path"]).exists(),
+            "thumb_url": media(c["thumb_path"], "thumbs"),
             "frames": [{"url": media(f["path"], "frames"), "face": f["face"] > 0} for f in frames],
             "thumb_frame": c["thumb_frame"],
             "recut_pending": bool(c["clip_path"]) and c["cut_sig"] != cut.clip_signature(c),
@@ -1343,7 +1345,7 @@ def create_app(cfg: Config) -> FastAPI:
             "redirect_uri": public_base(request) + "/oauth/callback",
             "slots": ", ".join(cfg.get("publish.slots", ["18:00"])),
             "playlist_id": cfg.get("publish.playlist_id") or "",
-            "auto_publish": cfg.get("publish.auto", True),
+            "auto_publish": cfg.get("publish.auto_admin", False),
             "proxy_set": bool(cfg.get("ingest.proxy") or os.environ.get("CLIPPER_PROXY")),
             "ck": cookie_store.status(cfg),
             "proxy_mode": cfg.get("ingest.proxy_mode", "secours"),
@@ -1686,7 +1688,7 @@ def create_app(cfg: Config) -> FastAPI:
                 raise HTTPException(400, "Identifiant de playlist invalide")
             cfg.save_override("publish.playlist_id", pid)
         if "auto" in body:
-            cfg.save_override("publish.auto", bool(body["auto"]))
+            cfg.save_override("publish.auto_admin", bool(body["auto"]))
         if "proxy" in body:
             proxy = str(body["proxy"]).strip()
             if proxy and not re.match(r"^(https?|socks5h?)://\S+:\d+/?$", proxy):

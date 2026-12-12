@@ -94,6 +94,14 @@
       <input id="tags-{{ c.id }}" type="text" value="{{ c.tags|join(', ') }}" data-save="tags">
     </details>
 
+    {% if c.clip_gone %}
+    <p class="note" role="status">Le fichier de ce clip a été effacé par l'ancien ménage automatique du serveur : il ne peut plus être lu ni téléchargé ici{{ ' (il reste sur YouTube)' if c.status == 'programme' else '' }}. Les nouveaux clips sont désormais toujours conservés.</p>
+    {% endif %}
+    {% if c.clip_url %}
+    <a class="btn big dl-btn" href="/clip/{{ c.id }}/telecharger" download data-download>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M11 4h2v8.2l3.6-3.6L18 10l-6 6-6-6 1.4-1.4 3.6 3.6V4ZM5 18h14v2H5v-2Z"/></svg>
+      Télécharger le clip</a>
+    {% endif %}
     {% if user.is_admin %}
     <div class="decision">
       <button class="btn primary" type="button" data-decision="valide">✓ Valider <kbd>V</kbd></button>
@@ -103,9 +111,6 @@
     </div>
     {% else %}
     <div class="decision">
-      <a class="btn primary" href="{{ c.clip_url or '#' }}" download="clip-{{ c.id }}.mp4" data-download>
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M11 4h2v8.2l3.6-3.6L18 10l-6 6-6-6 1.4-1.4 3.6 3.6V4ZM5 18h14v2H5v-2Z"/></svg>
-        Télécharger le clip</a>
       <button class="btn" type="button" data-copy-text>Copier titre + description</button>
       <a class="btn ghost" href="{{ c.thumb_url or '#' }}" download="miniature-{{ c.id }}.jpg">Miniature</a>
       <button class="btn danger" type="button" data-decision="rejete">✕ Écarter</button>

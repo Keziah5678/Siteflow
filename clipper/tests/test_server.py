@@ -73,7 +73,7 @@ def test_reglages_publication_persistants(server, cfg):
     assert cfg.get("publish.playlist_id") == "PLabcdefghij123"
     # Relu au redémarrage depuis data/overrides.yaml
     reloaded = load_config(cfg.root / "config.yaml")
-    assert reloaded.get("publish.auto") is False and reloaded.get("publish.slots") == ["12:00", "09:30"]
+    assert reloaded.get("publish.auto_admin") is False and reloaded.get("publish.slots") == ["12:00", "09:30"]
     assert server.post("/api/settings/publish", json={"slots": "25:00"}).status_code == 400
 
 
@@ -146,8 +146,11 @@ def test_menage_du_disque(cfg, db, tmp_path):
     # Tous décidés : la source part.
     db.update_clip(b["id"], status="rejete")
     assert maintenance.cleanup(cfg, db) == 100 and not src.exists()
-    # Clip envoyé (miniature faite) : son fichier part aussi.
+    # Clip envoyé : par défaut son fichier est gardé (lecture + téléchargement).
     db.update_clip(a["id"], status="programme", thumb_done=1)
+    assert maintenance.cleanup(cfg, db) == 0 and clip_file.exists()
+    # Effacé seulement si l'admin le demande.
+    cfg.data.setdefault("storage", {})["delete_clip_after_upload"] = True
     assert maintenance.cleanup(cfg, db) == 50 and not clip_file.exists()
 
 
