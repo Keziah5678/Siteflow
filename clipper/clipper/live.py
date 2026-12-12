@@ -24,6 +24,7 @@ log = get_logger("live")
 STATUS = "enregistrement"
 _LIVE_RE = re.compile(r"tiktok\.com/@[^/?#]+/live", re.I)
 _running: dict[str, subprocess.Popen] = {}
+_stopped: set[str] = set()
 _lock = threading.Lock()
 
 
@@ -46,8 +47,16 @@ def stream_info(cfg: Config, url: str) -> dict[str, Any]:
     """Lit le live (sans rien télécharger). ValueError claire si le compte n'est pas en direct."""
     from . import ingest
 
+    opts = {"skip_download": True, "format": "best"}
     try:
-        info = ingest.extract(cfg, url, {"skip_download": True, "format": "best"}, download=False)
+        try:
+            info = ingest.extract(cfg, url, opts, download=False)
+        except Exception:  # noqa: BLE001
+            # TikTok répond parfois « pas en live » à un serveur bloqué : on revérifie par le proxy s'il y en a un.
+            if not ingest.proxy_url(cfg):
+                raise
+            with ingest._ydl(cfg, opts, use_proxy=True) as ydl:
+                info = ydl.extract_info(url, download=False)
     except Exception as exc:  # noqa: BLE001
         text = str(exc).lower()
         if "not currently live" in text or "is offline" in text or "not live" in text:
@@ -89,26 +98,30 @@ def start(cfg: Config, db: DB, url: str, user=None, fmt: str = "vertical",
     db.add_video(video_id, url, url, title, None, user_id=user["id"] if user is not None else None, fmt=fmt)
     db.update_video(video_id, status=STATUS, meta={"title": title, "channel": info["channel"], "live": True,
                                                     "max_s": limit, "started": time.time()})
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
-    headers = info["headers"]
-    if headers.get("User-Agent"):
-        cmd += ["-user_agent", headers["User-Agent"]]
-    extra = "".join(f"{k}: {v}\r\n" for k, v in headers.items() if k.lower() not in ("user-agent", "accept-encoding"))
-    if extra and info["stream"].startswith("http"):
-        cmd += ["-headers", extra]
     from . import ingest
-    proxy = ingest.proxy_url(cfg)
-    if proxy and info["stream"].startswith("http") and cfg.get("ingest.proxy_mode", "secours") == "toujours":
-        cmd += ["-http_proxy", proxy]
-    cmd += ["-i", info["stream"], "-t", str(limit), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
-            "-f", "mpegts", str(_ts_path(cfg, video_id))]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    with _lock:
-        _running[video_id] = proc
+    proxy = ingest.proxy_url(cfg) if info["stream"].startswith("http") else ""
+    always = proxy and cfg.get("ingest.proxy_mode", "secours") == "toujours"
+    ts = _ts_path(cfg, video_id)
+
+    def launch(via_proxy: bool) -> subprocess.Popen:
+        proc = subprocess.Popen(_command(info, ts, limit, proxy if via_proxy else ""), stdin=subprocess.PIPE,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        with _lock:
+            _running[video_id] = proc
+        return proc
+
+    proc = launch(bool(always))
     log.info("[%s] Enregistrement du live : %s (%d min max)", video_id, url, limit // 60)
 
     def wait() -> None:
+        nonlocal proc
+        began = time.time()
         _, err = proc.communicate()
+        # La plateforme refuse le flux au serveur (rien d'enregistré, échec immédiat) : on recommence par le proxy.
+        if video_id not in _stopped and proxy and not always and time.time() - began < 60 and (not ts.exists() or ts.stat().st_size < 10_000):
+            log.info("[%s] Flux refusé sans proxy, nouvel essai par le proxy", video_id)
+            proc = launch(True)
+            _, err = proc.communicate()
         with _lock:
             _running.pop(video_id, None)
         d = DB(cfg.db_path)
@@ -125,12 +138,29 @@ def start(cfg: Config, db: DB, url: str, user=None, fmt: str = "vertical",
     return video_id
 
 
+def _command(info: dict[str, Any], ts: Path, limit: int, proxy: str = "") -> list[str]:
+    """Commande ffmpeg qui enregistre le flux tel quel (sans réencodage) dans un .ts."""
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    headers = info.get("headers") or {}
+    if info["stream"].startswith("http"):
+        if headers.get("User-Agent"):
+            cmd += ["-user_agent", headers["User-Agent"]]
+        extra = "".join(f"{k}: {v}\r\n" for k, v in headers.items() if k.lower() not in ("user-agent", "accept-encoding"))
+        if extra:
+            cmd += ["-headers", extra]
+        if proxy:
+            cmd += ["-http_proxy", proxy]
+    return cmd + ["-i", info["stream"], "-t", str(limit), "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
+                  "-f", "mpegts", str(ts)]
+
+
 def stop(video_id: str) -> bool:
     """Arrête proprement l'enregistrement (« q » à ffmpeg). Le fichier est gardé et traité."""
     with _lock:
         proc = _running.get(video_id)
     if not proc or proc.poll() is not None:
         return False
+    _stopped.add(video_id)
     try:
         proc.stdin.write(b"q")
         proc.stdin.flush()

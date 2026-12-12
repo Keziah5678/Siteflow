@@ -52,3 +52,12 @@ def test_live_vide_signale_une_erreur(cfg, db):
     db.update_video("live-y", status=live.STATUS)
     assert live.recover(cfg, db) == 0
     assert "Live interrompu" in db.video("live-y")["error"]
+
+
+def test_commande_par_le_proxy():
+    info = {"stream": "https://pull.example/live.flv", "headers": {"User-Agent": "UA", "Referer": "https://www.tiktok.com/"}}
+    from pathlib import Path
+    cmd = live._command(info, Path("/tmp/x.ts"), 600, "http://u:p@proxy:8000")
+    assert cmd[cmd.index("-http_proxy") + 1] == "http://u:p@proxy:8000"
+    assert cmd[cmd.index("-user_agent") + 1] == "UA" and "Referer: https://www.tiktok.com/" in cmd[cmd.index("-headers") + 1]
+    assert "-http_proxy" not in live._command(info, Path("/tmp/x.ts"), 600)
