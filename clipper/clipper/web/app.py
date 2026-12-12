@@ -29,7 +29,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import (accounts, ambassador, analytics, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
                watch, websub, youtube)
 from .. import cookies as cookie_store
-from .. import scenes, sheets
+from .. import live, scenes, sheets
 from ..bounds import fmt_duration
 from ..config import Config, ConfigError
 from ..db import DB, now
@@ -44,6 +44,7 @@ STATUS_LABELS = {
     "ajoutee": "En attente", "telechargee": "Téléchargée", "transcrite": "Transcrite",
     "selectionnee": "Clips choisis", "bornee": "Bornes calées", "titree": "Titres écrits",
     "decoupee": "Clips découpés", "en_revue": "À revoir", "attente_fichier": "Nouvelle vidéo",
+    "enregistrement": "🔴 Live en cours",
 }
 CLIP_LABELS = {"candidat": "À décider", "valide": "Validé · en file", "rejete": "Rejeté",
                "hors_duree": "Rejet auto", "upload_en_cours": "Envoi en cours", "programme": "Programmé"}
@@ -791,6 +792,17 @@ def create_app(cfg: Config) -> FastAPI:
         return templates.TemplateResponse(request, "confidentialite.html",
                                           {"nav": "", "legal": cfg.get("legal", {}) or {}})
 
+    if cfg.server_mode:
+        # Un live coupé par un redémarrage du serveur est terminé avec ce qui a été enregistré.
+        def recover_lives() -> None:
+            time.sleep(5)  # laisse l'application finir de se monter
+            try:
+                if live.recover(cfg, DB(cfg.db_path)):
+                    runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
+            except Exception as exc:  # noqa: BLE001
+                get_logger("web").error("Reprise des lives : %s", exc)
+        threading.Thread(target=recover_lives, daemon=True, name="clipper-lives").start()
+
     if cfg.server_mode or cfg.get("scheduler.enabled", False):
         # Travaux automatiques : traitement, publication, statistiques, ménage.
         def schedule_loop() -> None:
@@ -988,6 +1000,16 @@ def create_app(cfg: Config) -> FastAPI:
                                      "En attendant, importez le fichier de la vidéo depuis l'accueil.")
         if "spotify.com" in url:
             raise HTTPException(400, "Spotify n'est pas pris en charge : ses contenus sont protégés.")
+        if live.is_live_url(url):
+            # Live TikTok : enregistré jusqu'à la fin du direct (ou « Arrêter »), puis clips comme d'habitude.
+            try:
+                vid = await run_in_threadpool(
+                    live.start, cfg, db(), url, user, fmt,
+                    lambda: runner.submit("pipeline", "Traitement des vidéos", run_pipeline))
+            except (ValueError, PermissionError) as exc:
+                raise HTTPException(400, str(exc))
+            track(request, "video_importee", {"source": "live", "format": fmt})
+            return {"ok": True, "added": 1, "live": vid}
         if ingest.is_share_link(url):
             try:
                 ingest.direct_link(url)
@@ -1013,6 +1035,16 @@ def create_app(cfg: Config) -> FastAPI:
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
         track(request, "video_importee", {"source": "lien", "format": fmt})
         return {"ok": True, "added": added}
+
+    @app.post("/api/video/{video_id}/live/stop")
+    def api_live_stop(request: Request, video_id: str):
+        d = db()
+        v = own_video(d, request, video_id)
+        if v["status"] != live.STATUS:
+            raise HTTPException(409, "Ce live n'est plus en cours d'enregistrement")
+        if not live.stop(video_id):
+            raise HTTPException(409, "L'enregistrement est déjà terminé : les clips arrivent")
+        return {"ok": True}
 
     @app.post("/api/run")
     def api_run():

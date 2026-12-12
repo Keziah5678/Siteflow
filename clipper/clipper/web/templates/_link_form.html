@@ -8,6 +8,7 @@
     <input id="link-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off"
            {% if not links_ok or not usage.active %}disabled{% endif %}>
     <p class="link-platform" id="link-platform" aria-live="polite"></p>
+    <p class="hint small">Live TikTok : collez le lien du direct (<code>tiktok.com/@pseudo/live</code>) pendant qu'il est en cours. Clipper l'enregistre jusqu'à la fin, puis crée les clips.</p>
     {% include "_format_choice.html" %}
     <label class="check rights">
       <input type="checkbox" id="link-rights" required {% if not links_ok or not usage.active %}disabled{% endif %}>
@@ -20,7 +21,7 @@
   const form = document.getElementById("link-form");
   const input = document.getElementById("link-url");
   const label = document.getElementById("link-platform");
-  const platforms = [[/youtu\.?be/, "YouTube"], [/tiktok\.com/, "TikTok"], [/instagram\.com/, "Instagram"],
+  const platforms = [[/tiktok\.com\/@[^/]+\/live/, "live TikTok"], [/youtu\.?be/, "YouTube"], [/tiktok\.com/, "TikTok"], [/instagram\.com/, "Instagram"],
     [/facebook\.com|fb\.watch/, "Facebook"], [/(twitter|x)\.com/, "X"], [/vimeo\.com/, "Vimeo"], [/twitch\.tv/, "Twitch"],
     [/dailymotion\.com|dai\.ly/, "Dailymotion"], [/drive\.google\.com/, "Google Drive"], [/dropbox\.com/, "Dropbox"],
     [/spotify\.com/, "spotify"]];
@@ -49,6 +50,7 @@
     const hit = platforms.find(([re]) => re.test(input.value));
     if (!input.value.trim()) { label.textContent = ""; label.className = "link-platform"; return; }
     if (hit && hit[1] === "spotify") { label.textContent = "Spotify n'est pas pris en charge (contenus protégés)."; label.className = "link-platform warn"; }
+    else if (hit && hit[1] === "live TikTok") { label.textContent = "🔴 Live TikTok reconnu : Clipper l'enregistre jusqu'à la fin du direct, puis crée les clips."; label.className = "link-platform ok"; }
     else if (hit) { label.textContent = "✓ Lien " + hit[1] + " reconnu"; label.className = "link-platform ok"; }
     else { label.textContent = "Plateforme non reconnue : essayez quand même, ou demandez à l'assistant."; label.className = "link-platform"; }
   });
@@ -62,7 +64,7 @@
         body: JSON.stringify({ url: input.value.trim(), format: fmt, rights: document.getElementById("link-rights").checked }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Erreur " + res.status);
-      Clipper.toast("C'est parti : l'IA prépare vos clips");
+      Clipper.toast(data.live ? "🔴 Enregistrement du live lancé" : "C'est parti : l'IA prépare vos clips");
       setTimeout(() => (location.href = "/"), 900);
     } catch (err) {
       Clipper.toastHelp(err.message);

@@ -121,6 +121,7 @@
           {% elif v.error %}<span class="pill pill-error">Problème</span>
           {% elif v.status == 'en_revue' and not v.n_total %}<span class="pill pill-error">Aucun clip</span>
           {% elif v.status == 'en_revue' %}<span class="pill pill-ok">✓ Clips prêts</span>
+          {% elif v.status == 'enregistrement' %}<span class="pill pill-error">🔴 Live en cours d'enregistrement</span>
           {% elif v.paused %}<span class="pill pill-en_revue">En file d'attente</span>
           {% else %}<span class="pill pill-en_revue">L'IA prépare vos clips…</span>{% endif %}
           <span>{{ v.duration|ts }}</span>
@@ -136,7 +137,9 @@
         <p class="pause-note">{{ v.note or "Pas de clip : l'IA n'a trouvé aucun passage assez fort pour faire un clip dans cette vidéo." }}
         {% if not user.is_admin %}Non décomptée de vos crédits. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » n\'a donné aucun clip')|urlencode }}">Une question ?</a>{% endif %}</p>
         {% endif %}
-        {% if v.status == 'attente_fichier' %}
+        {% if v.status == 'enregistrement' %}
+        <p class="new-video-note">Clipper enregistre le live. Les clips seront créés tout seuls à la fin du direct, ou dès que vous touchez « Arrêter l'enregistrement ».</p>
+        {% elif v.status == 'attente_fichier' %}
         <p class="new-video-note">Nouvelle vidéo sur votre chaîne ! Envoyez son fichier et l'IA prépare les clips. <a href="/aide/recuperer-video">Comment le récupérer ?</a></p>
         {% elif v.status != 'en_revue' and not v.error and not v.paused %}
         <ol class="steps-track" aria-label="Avancement : {{ PROGRESS_STEPS[v.step] }}">
@@ -148,6 +151,9 @@
         {% elif v.error %}<p class="error-line">La création des clips a échoué pour cette vidéo. Touchez « Réessayer » ; si le problème revient, <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en « Problème »')|urlencode }}">contactez l'assistant</a> : l'équipe regarde votre vidéo.</p>{% endif %}
       </div>
       <div class="video-actions">
+        {% if v.status == 'enregistrement' and not v.error %}
+          <button class="btn primary" type="button" data-live-stop="{{ v.id }}">Arrêter l'enregistrement</button>
+        {% endif %}
         {% if v.status == 'attente_fichier' %}
           <label class="btn primary" for="attach-{{ v.id }}">Envoyer le fichier</label>
           <input id="attach-{{ v.id }}" type="file" accept="video/*" class="sr-only" data-attach="{{ v.id }}">

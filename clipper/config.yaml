@@ -178,3 +178,6 @@ devices:
 analytics:                 # mesure d'audience sans cookie (analytics.py) : PostHog, hébergé en Europe
   posthog_key: phc_zKVAZswPi8pLoaS9ju6MCKvdXkVBB25jtccQGz9ZBtS4   # jeton public du projet (fait pour être publié)
   posthog_host: https://eu.i.posthog.com
+
+live:
+  max_minutes: 180       # durée maximale d'enregistrement d'un live TikTok (le forfait du client compte aussi)

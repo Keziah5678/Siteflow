@@ -133,6 +133,12 @@ const Clipper = (() => {
     on("stats-btn", () => safe(() => api("/api/stats", {}), "Relevé lancé").then(poll));
     document.querySelectorAll("[data-retry]").forEach((b) =>
       (b.onclick = () => safe(() => api(`/api/video/${b.dataset.retry}/retry`, {}), "Nouvel essai lancé").then(poll)));
+    document.querySelectorAll("[data-live-stop]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        if (await safe(() => api(`/api/video/${b.dataset.liveStop}/live/stop`, {}), "Enregistrement arrêté : l'IA prépare vos clips")) setTimeout(() => location.reload(), 1500);
+        else b.disabled = false;
+      }));
     document.querySelectorAll("[data-delete-video]").forEach((b) =>
       (b.onclick = async () => {
         if (!confirm("Retirer cette vidéo de la liste ?")) return;
