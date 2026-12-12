@@ -1616,3 +1616,9 @@ body.lp #tarifs > h2, body.lp #tarifs > .lp-kicker { text-align: center; }
 .live-help summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .live-help ol { margin: 6px 0 8px; padding-left: 20px; line-height: 1.5; }
 .live-help li { margin-bottom: 6px; }
+
+/* Le résultat (12/12/2026) : l'écran du téléphone est au format exact d'un clip (9:16) et montre
+   le clip en entier, sans rogner les côtés ni le cacher sous un faux titre. */
+.lp-phone { aspect-ratio: auto; height: auto; }
+.lp-phone .phone-screen { aspect-ratio: 9 / 16; height: auto; background: #000; }
+.lp-phone .phone-screen .lp-img img, .lp-phone .phone-screen video { object-fit: contain; }
