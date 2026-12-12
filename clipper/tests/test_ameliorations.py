@@ -119,7 +119,8 @@ def test_page_de_vente_animee(site):
     assert 'class="phone' in page and "lp-phone-bg" in page and "footer-links" in page
     # style cinéma : héros plein écran, séquence épinglée en trois chapitres, images de scène servies
     assert 'class="lp"' in page and "chain.js" not in page and "Clipper.initCine()" not in page
-    assert all(f"scene-{n}" in page for n in ("ouverture", "importer", "ia", "publier"))
+    assert all(f"scene-{n}" in page for n in ("importer", "publier"))
+    assert page.count("/static/demo/clip") >= 6  # 3 vrais clips (vidéo + image d'attente)
     client = TestClient(site, base_url="https://testserver")
     assert client.get("/static/img/scene-ia-m.jpg").status_code == 200
 
@@ -128,7 +129,7 @@ def test_photos_de_la_page_d_accueil(site, cfg):
     import io
     from PIL import Image
     visitor = TestClient(site, base_url="https://testserver")
-    assert "/static/img/scene-ia.jpg" in visitor.get("/").text
+    assert "/static/img/scene-importer.jpg" in visitor.get("/").text
     admin = TestClient(site, base_url="https://testserver")
     admin.post("/login", data={"email": "admin", "password": "secret-test"})
     assert "Photos de la page d&#39;accueil" in admin.get("/settings").text or "Photos de la page d'accueil" in admin.get("/settings").text
@@ -139,9 +140,12 @@ def test_photos_de_la_page_d_accueil(site, cfg):
     assert admin.put("/api/admin/scene/inconnu", content=buf.getvalue()).status_code == 400
     r = admin.put("/api/admin/scene/ia", content=buf.getvalue())
     assert r.status_code == 200 and r.json()["url"].startswith("/scene/ia-m.jpg")
-    assert "/scene/ia.jpg?v=" in visitor.get("/").text
+    admin.put("/api/admin/scene/importer", content=buf.getvalue())
+    assert "/scene/importer.jpg?v=" in visitor.get("/").text
     phone = visitor.get("/scene/ia-m.jpg")
     assert phone.status_code == 200 and Image.open(io.BytesIO(phone.content)).size[0] < 600  # recadré en vertical
     assert visitor.get("/scene/ia.jpg").status_code == 200
     assert admin.post("/api/admin/scene/ia/delete").status_code == 200
-    assert visitor.get("/scene/ia.jpg").status_code == 404 and "/static/img/scene-ia.jpg" in visitor.get("/").text
+    assert visitor.get("/scene/ia.jpg").status_code == 404
+    assert admin.post("/api/admin/scene/importer/delete").status_code == 200
+    assert "/static/img/scene-importer.jpg" in visitor.get("/").text

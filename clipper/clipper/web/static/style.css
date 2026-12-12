@@ -1490,6 +1490,8 @@ body.lp .topbar { background: transparent; }
 .lp-clips li { display: grid; gap: 6px; justify-items: center; }
 .lp-clip { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #120a20; border: 1px solid rgba(255,255,255,.12); }
 .lp-clip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(7,5,15,.8)); }
+.lp-clip.is-video::after { display: none; }  /* vrais clips : sous-titres incrustés, pas de voile */
+.lp-clip video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .lp-cap { position: absolute; z-index: 1; left: 6px; right: 6px; bottom: 22%; text-align: center; font-family: var(--display); font-weight: 900;
   font-size: clamp(10px, 1.1vw, 14px); line-height: 1.1; color: #fff; }
 .lp-cap em, .lp-caps-demo em { font-style: normal; color: var(--gold, #ffc23d); }

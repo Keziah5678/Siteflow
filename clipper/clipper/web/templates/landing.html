@@ -39,10 +39,11 @@
     <div class="lp-track"><i style="--a:12%;--w:7%"></i><i style="--a:41%;--w:9%"></i><i style="--a:74%;--w:6%"></i></div>
     <p class="lp-demo-step">{{ icon('ciseaux') }}L'IA garde le meilleur</p>
     <ul class="lp-clips">
-      <li><div class="lp-clip">{{ scene("ia") }}<span class="lp-score">🔥 94</span></div><span class="lp-mono">0:42</span></li>
-      <li><div class="lp-clip">{{ scene("publier") }}<span class="lp-score">🔥 88</span></div><span class="lp-mono">1:05</span></li>
-      <li><div class="lp-clip">{{ scene("ouverture") }}<span class="lp-score">🔥 81</span></div><span class="lp-mono">0:37</span></li>
+      {% for n, score, dur in [(1, 94, "0:19"), (2, 88, "0:11"), (3, 81, "0:09")] %}
+      <li><div class="lp-clip is-video"><video src="/static/demo/clip{{ n }}.mp4" poster="/static/demo/clip{{ n }}.jpg" autoplay muted loop playsinline preload="metadata" data-demo-clip></video><span class="lp-score">🔥 {{ score }}</span></div><span class="lp-mono">{{ dur }}</span></li>
+      {% endfor %}
     </ul>
+    <script>if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelectorAll("[data-demo-clip]").forEach((v) => { v.removeAttribute("autoplay"); v.pause(); });</script>
   </div>
 </section>
 {% endblock %}
