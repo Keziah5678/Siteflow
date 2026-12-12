@@ -1486,7 +1486,7 @@ body.lp .topbar { background: transparent; }
 .lp-demo-step { display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; font-family: var(--mono); font-size: 12.5px; letter-spacing: .12em;
   text-transform: uppercase; color: var(--cyan, #50dcff); }
 .lp-demo-step .ico { width: 18px; height: 18px; }
-.lp-clips { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; }
+.lp-clips { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; }
 .lp-clips li { display: grid; gap: 6px; justify-items: center; }
 .lp-clip { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #120a20; border: 1px solid rgba(255,255,255,.12); }
 .lp-clip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(7,5,15,.8)); }

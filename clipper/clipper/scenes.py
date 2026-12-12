@@ -15,6 +15,7 @@ SLOTS = {
     "importer": "Chapitre 01 · Importez",
     "ia": "Chapitre 02 · L'IA écoute",
     "publier": "Chapitre 03 · Publiez",
+    "clip4": "Aperçu · 4ᵉ clip",
 }
 MAX_BYTES = 20 * 1024 * 1024
 SIZES = {"": 2000, "-m": 1000}  # largeur maximale de chaque version
