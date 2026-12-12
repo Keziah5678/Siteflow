@@ -407,6 +407,7 @@ def create_app(cfg: Config) -> FastAPI:
         token = request.cookies.get(devices.COOKIE) or devices.new_token()
         d = DB(cfg.db_path)
         growth.attach_referrer(cfg, d, uid, request.cookies.get(growth.REF_COOKIE), request.cookies.get(devices.COOKIE))
+        growth.ref_code(d, d.user(uid))  # chaque compte a son propre lien de parrainage dès l'inscription
         devices.register(d, uid, token, request.headers.get("user-agent", ""))
         resp = set_device(set_session(RedirectResponse(target, status_code=303), uid), token)
         resp.delete_cookie(growth.REF_COOKIE)
@@ -1342,6 +1343,24 @@ def create_app(cfg: Config) -> FastAPI:
         get_logger("web").info("Mot de passe provisoire posé pour %s", body.get("email"))
         return {"ok": True, "password": temp}
 
+    @app.post("/api/admin/gift")
+    async def api_admin_gift(request: Request):
+        """L'équipe offre une offre (Pro 12 mois par défaut) ; crée le compte si besoin et renvoie
+        le mot de passe provisoire à donner au client."""
+        need_admin(request)
+        body = await request.json()
+        d = db()
+        try:
+            uid, password = accounts.gift_plan(cfg, d, str(body.get("email", "")), str(body.get("plan", "pro")),
+                                               int(body.get("months", 12) or 12))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        user = d.user(uid)
+        growth.ref_code(d, user)  # lien de parrainage personnel prêt tout de suite
+        get_logger("web").info("Offre %s offerte à %s jusqu'au %s", user["plan"], user["email"], user["period_end"][:10])
+        return {"ok": True, "email": user["email"], "password": password,
+                "until": local_dt(user["period_end"])[:10], "plan": accounts.plans(cfg)[user["plan"]].get("name", user["plan"])}
+
     @app.post("/api/admin/user/{user_id}/devices/reset")
     def api_devices_reset(request: Request, user_id: int):
         """L'équipe autorise le client à se connecter sur un nouvel appareil."""
@@ -1375,7 +1394,7 @@ def create_app(cfg: Config) -> FastAPI:
         keys = {n: bool(os.environ.get(n, "").strip()) for n in secret_names}
         d = db()
         clients = [{"email": u["email"], "plan": (accounts.plans(cfg).get(u["plan"] or "", {}) or {}).get("name", "—"),
-                    "billing": {"month": "mensuel", "year": "annuel"}.get(u["billing"] or "", ""),
+                    "billing": {"month": "mensuel", "year": "annuel", accounts.GIFT: "offert"}.get(u["billing"] or "", ""),
                     "active": accounts.is_active(u), "used_h": accounts.used_seconds(d, u["id"]) / 3600,
                     "credits": accounts.used_credits(cfg, d, u["id"]),
                     "created": local_dt(u["created_at"])} for u in d.users() if not u["is_admin"]]
@@ -1398,6 +1417,7 @@ def create_app(cfg: Config) -> FastAPI:
             "proxy_mode": cfg.get("ingest.proxy_mode", "secours"),
             "proxy_max_height": int(cfg.get("ingest.proxy_max_height", 720)),
             "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
+            "plans": accounts.plans(cfg),
             "biz": business.settings(cfg), "scenes": scenes.state(cfg),
         })
 

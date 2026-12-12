@@ -171,17 +171,50 @@ def change_password(db: DB, user, old: str, new: str) -> None:
     db.update_user(user["id"], pw_hash=hash_password(new))
 
 
-def reset_password(db: DB, email: str) -> str:
-    """Mot de passe oublié (fait par l'équipe) : pose un mot de passe provisoire et le renvoie."""
+def _temp_password() -> str:
     import secrets
 
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"  # sans caractères ambigus (l, 1, o, 0)
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
+
+
+GIFT = "offert"  # users.billing d'un abonnement offert par l'équipe (sans Stripe, rien à payer)
+
+
+def gift_plan(cfg: Config, db: DB, email: str, plan: str, months: int) -> tuple[int, str | None]:
+    """L'équipe offre une offre pendant `months` mois. Crée le compte s'il n'existe pas (mot de passe
+    provisoire renvoyé, à donner au client). Renvoie (id du compte, mot de passe ou None).
+    Sans abonnement Stripe (`stripe_sub` vide), la synchronisation Stripe n'y touche jamais."""
+    email = (email or "").strip().lower()
+    if plan not in plans(cfg):
+        raise ValueError("Offre inconnue")
+    if not 1 <= months <= 36:
+        raise ValueError("Durée : de 1 à 36 mois")
+    user = db.user_by_email(email)
+    password = None
+    if user is None:
+        password = _temp_password()
+        uid = create_user(db, email, password)
+    elif user["is_admin"]:
+        raise ValueError("L'administrateur a déjà tout Clipper")
+    elif user["stripe_sub"] and user["sub_status"] in ACTIVE:
+        raise ValueError("Ce client a déjà un abonnement payant : résiliez-le d'abord dans Stripe")
+    else:
+        uid = user["id"]
+    end = datetime.now(timezone.utc) + timedelta(days=round(months * 30.44))
+    db.update_user(uid, plan=plan, sub_status="active", billing=GIFT, stripe_sub=None, cancel_at_end=0,
+                   period_end=end.isoformat(timespec="seconds"))
+    return uid, password
+
+
+def reset_password(db: DB, email: str) -> str:
+    """Mot de passe oublié (fait par l'équipe) : pose un mot de passe provisoire et le renvoie."""
     user = db.user_by_email((email or "").strip().lower())
     if user is None:
         raise ValueError("Aucun compte avec cette adresse e-mail")
     if user["is_admin"]:
         raise ValueError("Le mot de passe administrateur se change dans les variables du serveur")
-    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"  # sans caractères ambigus (l, 1, o, 0)
-    temp = "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
+    temp = _temp_password()
     db.update_user(user["id"], pw_hash=hash_password(temp))
     return temp
 

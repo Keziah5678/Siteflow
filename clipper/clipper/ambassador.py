@@ -51,6 +51,7 @@ log = get_logger("ambassadeurs")
 
 PLATFORMS = {"tiktok": "TikTok", "youtube": "YouTube"}
 CHECKS_PER_DAY = 10
+REVIEW_AFTER = 3  # code toujours invisible après 3 essais : l'équipe vérifie à la main (jamais bloqué)
 RETRY_DAYS = 30  # après un refus, nouvelle candidature possible au bout de 30 jours
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
@@ -80,7 +81,7 @@ def rules(cfg: Config) -> dict:
         "pct": float(g("ambassador_pct", 25) or 0),
         "months": int(g("ambassador_months", 0) or 0),  # 0 = tant que le filleul reste abonné
         "min_followers": int(g("ambassador_min_followers", 0) or 0),  # 0 = aucun minimum
-        "min_videos": int(g("ambassador_min_videos", 5) or 0),
+        "min_videos": int(g("ambassador_min_videos", 0) or 0),  # 0 = aucun minimum
         "payout_min": float(g("payout_min_eur", 0) or 0),  # 0 = pas de minimum
         "hold_days": int(g("payout_hold_days", 0) or 0),  # 0 = retirable tout de suite
         "change_hold_hours": int(g("payout_change_hold_hours", 72) or 0),
@@ -140,7 +141,7 @@ def fetch_tiktok(cfg: Config, db: DB, handle: str) -> dict:
                              "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
                "Accept-Language": "fr-FR,fr;q=0.9"}
     try:
-        r = httpx.get(f"https://www.tiktok.com/@{handle}", headers=headers, timeout=25, follow_redirects=True,
+        r = httpx.get(f"https://www.tiktok.com/@{handle}?lang=fr&_={int(time.time())}", headers=headers, timeout=25, follow_redirects=True,
                       proxy=proxy_url(cfg) or None)
     except httpx.HTTPError as exc:
         raise ProfileUnavailable(f"TikTok injoignable : {exc}") from exc
@@ -209,6 +210,14 @@ def application(db: DB, user_id: int):
                            (user_id,)).fetchone()
 
 
+def code_in_bio(code: str, bio: str) -> bool:
+    """Le code est-il dans la bio ? Tolérant : majuscules, espaces, tirets, emoji, « CLIPPER » oublié
+    (TikTok et YouTube réécrivent parfois la ponctuation ; les 6 caractères suffisent à prouver)."""
+    flat = re.sub(r"[^a-z0-9]", "", (bio or "").lower())
+    tail = re.sub(r"[^a-z0-9]", "", (code or "").lower()).removeprefix("clipper")
+    return len(tail) >= 6 and tail in flat
+
+
 def _new_code() -> str:
     return "CLIPPER-" + "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
 
@@ -264,10 +273,10 @@ def check(cfg: Config, db: DB, user) -> dict:
     if app is None or app["status"] != "code":
         raise AmbassadorError("Aucune candidature à vérifier")
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    checks = app["checks"] if (app["checks_day"] or "") == today else 0
-    if checks >= CHECKS_PER_DAY:
-        raise AmbassadorError("Trop de vérifications aujourd'hui : réessayez demain")
-    _set(db, app["id"], checks=checks + 1, checks_day=today)
+    tries = (app["checks"] or 0) if (app["checks_day"] or "") == today else 0
+    if tries >= CHECKS_PER_DAY:  # on ne laisse jamais un candidat bloqué : l'équipe regarde son profil
+        return _to_review(cfg, db, app, user, f"Code non retrouvé après {tries} vérifications")
+    _set(db, app["id"], checks=tries + 1, checks_day=today)
     r = rules(cfg)
     label = PLATFORMS[app["platform"]]
     try:
@@ -277,10 +286,14 @@ def check(cfg: Config, db: DB, user) -> dict:
         return _to_review(cfg, db, app, user, f"Profil {label} illisible automatiquement ({exc})")
     if not prof.get("exists"):
         return {"status": "code", "message": f"Compte {label} introuvable : vérifiez le lien de votre profil."}
-    if app["code"].lower() not in (prof.get("bio") or "").lower():
+    if not code_in_bio(app["code"], prof.get("bio") or ""):
+        if tries + 1 >= REVIEW_AFTER:  # TikTok met parfois plusieurs heures à montrer la nouvelle bio
+            return _to_review(cfg, db, app, user, f"Code non retrouvé dans la bio après {tries + 1} vérifications"
+                              f" (bio lue : « {(prof.get('bio') or '')[:120]} »)")
         where = "votre bio TikTok" if app["platform"] == "tiktok" else "la description de votre chaîne YouTube"
-        return {"status": "code", "message": f"Code {app['code']} introuvable dans {where}. Ajoutez-le, enregistrez, "
-                                             "puis réessayez dans une minute."}
+        return {"status": "code", "message": f"Code {app['code']} pas encore visible dans {where}. Enregistrez-le, "
+                                             "attendez 2 minutes puis réessayez (au bout de 3 essais, l'équipe "
+                                             "vérifie à la main)."}
     account_id = str(prof.get("id") or "")[:80]
     _set(db, app["id"], followers=prof.get("followers", 0), videos=prof.get("videos", 0),
          name=(prof.get("name") or "")[:120], account_id=account_id)

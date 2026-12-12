@@ -28,6 +28,8 @@ def settings(cfg: Config) -> dict:
 
 def monthly_price(cfg: Config, user) -> float:
     """Ce que rapporte un abonné par mois (TTC)."""
+    if user["billing"] == accounts.GIFT:
+        return 0.0  # abonnement offert par l'équipe : ne rapporte rien
     plan = accounts.plans(cfg).get(user["plan"] or "", {})
     price = float(plan.get("yearly", 0)) / 12 if user["billing"] == "year" else float(plan.get("monthly", 0))
     founder = user["founder"] if "founder" in user.keys() else 0

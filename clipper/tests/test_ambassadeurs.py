@@ -66,7 +66,7 @@ def test_robot_accepte_apres_preuve(site, cfg, db, profile, alerts):
     assert code.startswith("CLIPPER-") and code in c.get("/ambassadeurs/espace").text
     # Code absent de la bio : pas de refus, il peut réessayer.
     r = c.post("/api/ambassador/check").json()
-    assert r["status"] == "code" and "introuvable" in r["message"]
+    assert r["status"] == "code" and "pas encore visible" in r["message"]
     profile["bio"] = f"Créatrice 🎬 {code.lower()}"
     r = c.post("/api/ambassador/check").json()
     assert r["status"] == "acceptee"
@@ -264,3 +264,44 @@ def test_retrait_immediat_et_remboursement_deduit(cfg, db, stripe):
     growth.accrue_commissions(cfg, db)
     b = ambassador.balance(cfg, db, amb["id"])
     assert b["earned"] == 4.75 and b["paid"] == 24.75 and b["available"] == 0  # 4,75 € absorbés par la dette
+
+
+def test_code_tolerant_et_jamais_bloque(site, cfg, db, profile, alerts):
+    """Le code est reconnu même réécrit (espaces, sans tiret, sans « CLIPPER ») ; s'il reste invisible
+    (TikTok lent à montrer la nouvelle bio), l'équipe prend la main au 3ᵉ essai."""
+    assert ambassador.code_in_bio("CLIPPER-AB23CD", "Moi 🎬 clipper ab23cd")
+    assert ambassador.code_in_bio("CLIPPER-AB23CD", "code : AB23CD")
+    assert not ambassador.code_in_bio("CLIPPER-AB23CD", "CLIPPER-AB23")
+    c, user = candidate(site, db)
+    assert db.user(user["id"])["ref_code"]  # lien de parrainage personnel dès l'inscription
+    c.post("/api/ambassador/apply", json={"platform": "tiktok", "profile": "@lente"})
+    assert c.post("/api/ambassador/check").json()["status"] == "code"
+    assert c.post("/api/ambassador/check").json()["status"] == "code"
+    r = c.post("/api/ambassador/check").json()
+    assert r["status"] == "verif"
+    assert alerts[-1][1] == "👀 Candidature ambassadeur à vérifier"
+    profile.update(videos=0, bio=ambassador.application(db, user["id"])["code"])  # plus de minimum de vidéos
+    c2, u2 = candidate(site, db, "debut@exemple.fr")
+    code = c2.post("/api/ambassador/apply", json={"platform": "tiktok", "profile": "@debut"}).json()["code"]
+    profile["bio"] = code
+    assert c2.post("/api/ambassador/check").json()["status"] == "acceptee"
+
+
+def test_admin_offre_pro_un_an(site, cfg, db, stripe):
+    admin = device(site, ANDROID)
+    admin.post("/login", data={"email": "admin", "password": "secret-test"})
+    assert "Offrir un abonnement" in admin.get("/settings").text
+    r = admin.post("/api/admin/gift", json={"email": "Ami@Exemple.fr", "plan": "pro", "months": 12}).json()
+    assert r["plan"] == "Pro" and r["password"]
+    u = db.user_by_email("ami@exemple.fr")
+    assert accounts.is_active(u) and u["plan"] == "pro" and u["billing"] == "offert" and u["ref_code"]
+    end = datetime.fromisoformat(u["period_end"])
+    assert timedelta(days=360) < end - datetime.now(timezone.utc) < timedelta(days=370)
+    assert accounts.authenticate(db, "ami@exemple.fr", r["password"])
+    from clipper.business import monthly_price
+    assert monthly_price(cfg, u) == 0
+    # Compte existant : l'offre est posée, le mot de passe ne change pas.
+    r2 = admin.post("/api/admin/gift", json={"email": "ami@exemple.fr", "plan": "pro", "months": 12}).json()
+    assert r2["password"] is None
+    assert admin.post("/api/admin/gift", json={"email": "x@exemple.fr", "plan": "inconnue"}).status_code == 400
+    assert device(site).post("/api/admin/gift", json={"email": "y@exemple.fr"}).status_code in (401, 403)

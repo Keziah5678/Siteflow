@@ -141,6 +141,18 @@
     {% endfor %}</tbody>
   </table></div>
   {% else %}<p class="hint">Aucun client pour l'instant. Partagez l'adresse du site : chacun crée son compte et choisit son offre.</p>{% endif %}
+  <h3 id="offrir">Offrir un abonnement</h3>
+  <p class="hint">Pour un ambassadeur ou un partenaire : l'offre est active tout de suite, sans paiement, puis s'arrête seule à la date de fin. Si le compte n'existe pas, Clipper le crée et vous donne son mot de passe.</p>
+  <form id="gift-form" class="stack">
+    <label class="field-label" for="gift-email">E-mail de la personne</label>
+    <input id="gift-email" name="email" type="email" autocapitalize="none" autocomplete="off" required>
+    <label class="field-label" for="gift-plan">Offre</label>
+    <select id="gift-plan" name="plan">{% for k, p in plans.items() %}<option value="{{ k }}" {{ 'selected' if k == 'pro' }}>{{ p.name }} ({{ p.monthly|int }} €/mois)</option>{% endfor %}</select>
+    <label class="field-label" for="gift-months">Durée (mois)</label>
+    <input id="gift-months" name="months" type="number" min="1" max="36" value="12" required>
+    <button class="btn primary" type="submit">Offrir</button>
+  </form>
+  <div id="gift-out" class="state ok" hidden aria-live="polite"></div>
 </section>
 
 <section class="card section-card" id="legal" aria-labelledby="t-legal">
@@ -333,6 +345,17 @@ async function post(url, body) {
   if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
   return data;
 }
+document.getElementById("gift-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, out = document.getElementById("gift-out");
+  try {
+    const r = await post("/api/admin/gift", { email: f.email.value, plan: f.plan.value, months: Number(f.months.value) });
+    out.hidden = false;
+    out.textContent = `✓ ${r.plan} offerte à ${r.email} jusqu'au ${r.until}. ` + (r.password
+      ? `Compte créé : identifiant ${r.email}, mot de passe ${r.password} (notez-le, il ne sera plus affiché).`
+      : "Le compte existait déjà : la personne garde son mot de passe (sinon : Messages → « Mot de passe oublié »).");
+  } catch (err) { Clipper.toast(err.message, true); }
+});
 function done(msg) { Clipper.toast(msg); setTimeout(() => location.reload(), 900); }
 const params = new URLSearchParams(location.search);
 if (params.get("youtube") === "ok") Clipper.toast("Chaîne YouTube connectée ✓");
