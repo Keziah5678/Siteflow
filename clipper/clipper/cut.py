@@ -324,16 +324,19 @@ def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str
     return vf + ",format=yuv420p"
 
 
+TIKTOK_SUFFIX = "_9x16.mp4"  # version 9:16 en haute qualité (crf 14)
+
+
 def tiktok_version(clip: Path) -> Path:
     """Version 9:16 (1080 × 1920) d'un clip 16:9 pour TikTok / Reels / Shorts : l'image entière en pleine
     largeur sur un fond flou (sous-titres déjà incrustés). Gardée à côté du clip, refaite s'il change."""
-    out = clip.with_name(clip.stem + "_tiktok.mp4")
+    out = clip.with_name(clip.stem + TIKTOK_SUFFIX)
     if out.exists() and out.stat().st_mtime >= clip.stat().st_mtime:
         return out
     tmp = out.with_suffix(".tmp.mp4")
     proc = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(clip),
                            "-map", "0:v:0", "-map", "0:a:0?", "-vf", video_filter("vertical", layout="flou"),
-                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-profile:v", "high",
+                           "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-profile:v", "high",
                            "-c:a", "copy", "-movflags", "+faststart", str(tmp)], capture_output=True, text=True)
     if proc.returncode != 0:
         tmp.unlink(missing_ok=True)
@@ -368,7 +371,7 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
            "-vf", vf, "-af", audio_filter(duration, fade, target, measured),
            "-c:v", "libx264", "-preset", cfg.get("clips.x264_preset", "medium"),
            "-crf", str(cfg.get("clips.crf", 18)), "-profile:v", "high",
-           "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+           "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
            "-movflags", "+faststart", str(tmp)]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if ass:

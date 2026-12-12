@@ -7,7 +7,7 @@ paths:
   prompts_dir: prompts    # prompts modifiables sans toucher au code
 
 ingest:
-  max_height: 1080        # résolution max téléchargée (la sortie est en 1080p)
+  max_height: 1440        # résolution max téléchargée : 1440p si dispo, pour un recadrage vertical net (sortie 1080p)
   min_duration_s: 600     # ignore les vidéos de moins de 10 min (Shorts, bandes-annonces)
   cookies_from_browser:   # ex. "chrome" ou "firefox" si YouTube exige une connexion
   proxy_mode: secours     # secours = proxy seulement si le serveur est bloqué (économise le crédit) ; toujours
@@ -36,8 +36,8 @@ clips:
   margin_s: 0.3           # marge avant le premier mot et après le dernier
   fade_s: 0.3             # fondu audio en entrée et en sortie
   loudness_lufs: -14      # normalisation du volume (standard YouTube)
-  crf: 18                 # qualité vidéo x264 (plus bas = meilleur et plus lourd)
-  x264_preset: medium     # vitesse d'encodage : veryfast (rapide) … slow (meilleure compression)
+  crf: 16                 # qualité vidéo x264 (plus bas = meilleur et plus lourd ; 16 = qualité maximale visible)
+  x264_preset: slow       # vitesse d'encodage : veryfast (rapide) … slow (meilleure qualité à poids égal)
 
 titles:
   max_chars: 60           # longueur maximale d'un titre
@@ -87,12 +87,12 @@ pricing:
 formats:
   paysage:                # 16:9 plein cadre, clips courts : YouTube, TikTok, Instagram, Facebook
     label: "16:9 · Paysage, plein écran"
-    clips: {min_duration_s: 30, max_duration_s: 90, crf: 21}
+    clips: {min_duration_s: 30, max_duration_s: 90, crf: 16}
     ingest: {min_duration_s: 60}
     captions: true
   vertical:               # TikTok, Reels, Shorts : 9:16, cadré sur le visage, sous-titres incrustés
     label: "9:16 · Vertical TikTok, Reels, Shorts"
-    clips: {min_duration_s: 30, max_duration_s: 90, crf: 21}
+    clips: {min_duration_s: 30, max_duration_s: 90, crf: 16}
     ingest: {min_duration_s: 60}
     captions: true
   horizontal:             # YouTube : 16:9, 2 à 5 min

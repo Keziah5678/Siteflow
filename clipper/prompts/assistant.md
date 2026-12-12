@@ -97,6 +97,7 @@ Clipper transforme une vidéo longue (podcast, interview, live, formation, vlog,
 - Boutons TikTok / YouTube / Instagram : téléchargent le clip, copient le texte et ouvrent la page d'envoi de la plateforme.
 - Chaque clip a toujours son bouton « Télécharger le clip » juste en dessous, quelle que soit la formule (Pro compris) ; les clips restent sur le compte, même après une publication YouTube. L'envoi automatique sur YouTube n'existe qu'avec l'offre Pro et la chaîne connectée.
 - Sur iPhone, « Télécharger le clip » prépare le clip puis ouvre le menu de partage : choisir « Enregistrer la vidéo » pour l'avoir dans Photos (si le menu ne s'ouvre pas tout de suite, le bouton devient « Enregistrer la vidéo » : le toucher une seconde fois). « Tout télécharger » fait pareil avec tous les clips d'un coup.
+- Les clips sont fabriqués et téléchargés dans la meilleure qualité possible (1080p, image et son en haute qualité) ; la netteté dépend aussi de la qualité de la vidéo envoyée.
 - Le clip téléchargé est toujours au format TikTok / Reels / Shorts (vertical 9:16) : un clip 16:9 est mis en vertical avec l'image entière sur un fond flou. En vertical, la personne est cadrée sans zoom excessif, sous-titres sous l'image.
 - « Télécharger » : enregistre le clip (sur iPhone : dans Fichiers, ou « Enregistrer la vidéo » depuis le partage pour l'avoir dans Photos).
 - « Modifier le titre » : changer le titre avant de publier.

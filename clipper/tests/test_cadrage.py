@@ -60,7 +60,7 @@ def test_cadrage_visage_moins_zoome_et_net(tmp_path):
 def test_telechargement_en_format_tiktok(tmp_path):
     clip = make_video(tmp_path / "clip16x9.mp4", "1920x1080")
     out = cut.tiktok_version(clip)
-    assert out.name == "clip16x9_tiktok.mp4"
+    assert out.name == "clip16x9_9x16.mp4"
     dims = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height",
                            "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
     assert dims == "1080,1920"
