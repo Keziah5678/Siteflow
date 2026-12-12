@@ -39,9 +39,9 @@
     <div class="lp-track"><i style="--a:12%;--w:7%"></i><i style="--a:41%;--w:9%"></i><i style="--a:74%;--w:6%"></i></div>
     <p class="lp-demo-step">{{ icon('ciseaux') }}L'IA garde le meilleur</p>
     <ul class="lp-clips">
-      <li><div class="lp-clip">{{ scene("ia") }}<span class="lp-cap">LE <em>SECRET</em></span><span class="lp-score">🔥 94</span></div><span class="lp-mono">0:42</span></li>
-      <li><div class="lp-clip">{{ scene("publier") }}<span class="lp-cap">PERSONNE <em>N'EN</em> PARLE</span><span class="lp-score">🔥 88</span></div><span class="lp-mono">1:05</span></li>
-      <li><div class="lp-clip">{{ scene("ouverture") }}<span class="lp-cap">ÇA CHANGE <em>TOUT</em></span><span class="lp-score">🔥 81</span></div><span class="lp-mono">0:37</span></li>
+      <li><div class="lp-clip">{{ scene("ia") }}<span class="lp-score">🔥 94</span></div><span class="lp-mono">0:42</span></li>
+      <li><div class="lp-clip">{{ scene("publier") }}<span class="lp-score">🔥 88</span></div><span class="lp-mono">1:05</span></li>
+      <li><div class="lp-clip">{{ scene("ouverture") }}<span class="lp-score">🔥 81</span></div><span class="lp-mono">0:37</span></li>
     </ul>
   </div>
 </section>
@@ -74,7 +74,6 @@
         <video src="/exemples/{{ examples[0].id }}.mp4" autoplay muted loop playsinline preload="metadata" aria-label="{{ examples[0].title or examples[0].topic }}"></video>
         {% else %}
         <div class="lp-phone-bg" aria-hidden="true">{{ scene("publier") }}</div>
-        <div class="demo-caps" aria-hidden="true"><span>LE <em>SECRET</em></span><span>QUE <em>PERSONNE</em></span><span>NE VOUS <em>DIT</em></span></div>
         {% endif %}
         <span class="demo-score" aria-hidden="true">🔥 92</span>
         <span class="demo-title" aria-hidden="true">{{ examples[0].title if examples else "L'erreur qui coûte cher" }}</span>

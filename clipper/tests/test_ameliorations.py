@@ -116,7 +116,7 @@ def test_style_choisi_dans_le_compte(site, cfg, db):
 
 def test_page_de_vente_animee(site):
     page = TestClient(site, base_url="https://testserver").get("/").text
-    assert 'class="phone' in page and "demo-caps" in page and "footer-links" in page
+    assert 'class="phone' in page and "lp-phone-bg" in page and "footer-links" in page
     # style cinéma : héros plein écran, séquence épinglée en trois chapitres, images de scène servies
     assert 'class="lp"' in page and "chain.js" not in page and "Clipper.initCine()" not in page
     assert all(f"scene-{n}" in page for n in ("ouverture", "importer", "ia", "publier"))
