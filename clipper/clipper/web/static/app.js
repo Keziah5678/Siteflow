@@ -409,6 +409,57 @@ const Clipper = (() => {
     }
   }
 
+  // --- Téléchargement des clips -----------------------------------------------------
+  // Sur iPhone / iPad, un lien « download » ne fait rien dans l'appli installée (et rarement ce qu'on
+  // attend dans Safari) : on récupère le fichier puis on ouvre le partage d'iOS → « Enregistrer la vidéo »
+  // le range dans Photos. Ailleurs, le lien télécharge normalement.
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const canShareFiles = () => !!(navigator.canShare && navigator.share);
+  const dlCache = new Map();
+  async function fetchClip(a) {
+    if (dlCache.has(a.href)) return dlCache.get(a.href);
+    const res = await fetch(a.href, { credentials: "same-origin" });
+    if (!res.ok) throw new Error("Ce clip n'a pas pu être récupéré, rechargez la page");
+    const cd = res.headers.get("Content-Disposition") || "";
+    const m = cd.match(/filename\*=utf-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+    const name = m ? decodeURIComponent(m[1]) : "clip.mp4";
+    const file = new File([await res.blob()], name, { type: "video/mp4" });
+    dlCache.set(a.href, file);
+    return file;
+  }
+  async function shareFiles(files) {
+    try { await navigator.share({ files }); return true; }
+    catch (e) { if (e.name === "AbortError") return true; if (e.name === "NotAllowedError") return false; throw e; }
+  }
+  function setLabel(a, text) {
+    const svg = a.querySelector("svg");
+    a.textContent = text;
+    if (svg) a.prepend(svg);
+  }
+  if (isIOS && canShareFiles()) {
+    document.addEventListener("click", async (ev) => {
+      const a = ev.target.closest("a[data-download]");
+      if (!a) return;
+      ev.preventDefault();
+      if (a.dataset.busy) return;
+      const label = a.dataset.label || (a.dataset.label = a.textContent.trim());
+      const ready = dlCache.get(a.href);
+      if (ready) {  // 2e toucher : le fichier est prêt, le partage s'ouvre à coup sûr
+        try { await shareFiles([ready]); setLabel(a, label); a.classList.remove("pulse"); }
+        catch (e) { toast("Enregistrement impossible : réessayez", true); }
+        return;
+      }
+      a.dataset.busy = "1"; setLabel(a, "Préparation du clip…");
+      try {
+        const file = await fetchClip(a);
+        if (!navigator.canShare({ files: [file] })) throw new Error("Votre iPhone refuse ce fichier : mettez iOS à jour");
+        if (await shareFiles([file])) setLabel(a, label);
+        else { setLabel(a, "Enregistrer la vidéo"); a.classList.add("pulse"); toast("Clip prêt : touchez « Enregistrer la vidéo »"); }
+      } catch (e) { setLabel(a, label); toast(e.message, true); }
+      delete a.dataset.busy;
+    });
+  }
+
   // --- Page de revue ----------------------------------------------------------------
   function initVideo(limits) {
     initTextEdit();
@@ -425,8 +476,6 @@ const Clipper = (() => {
     function update(card, clip) {
       const vertical = card.classList.contains("is-vertical") ? " is-vertical" : "";
       card.className = `clip card status-${clip.status}${vertical}` + (cards.indexOf(card) === current ? " focused" : "");
-      const dl = card.querySelector("[data-download]");
-      if (dl && clip.clip_url) dl.href = clip.clip_url;
       card.querySelectorAll("[data-field]").forEach((el) => (el.textContent = clip[el.dataset.field] ?? ""));
       card.querySelector(".recut-note").hidden = !(clip.recut_pending || clip.busy);
       if (clip.thumb_url) card.querySelector("img.thumb").src = clip.thumb_url;
@@ -743,10 +792,27 @@ const Clipper = (() => {
     initTextEdit((tile, c) => { if (tile) { files.delete(tile); tile.dataset.url = c.clip_url + "?v=" + Date.now(); const b = tile.querySelector("[data-share] span"); if (b) b.textContent = "Publier"; } });
     // « Tout télécharger » : un téléchargement par clip, espacés pour que le navigateur les accepte tous.
     const all = document.querySelector("[data-download-all]");
-    if (all) all.onclick = () => {
-      const links = [...document.querySelectorAll("[data-download]")];
-      links.forEach((a, i) => setTimeout(() => a.click(), i * 900));
-      toast(`${links.length} clips en cours de téléchargement`);
+    let allFiles = null;
+    if (all) all.onclick = async () => {
+      const links = [...document.querySelectorAll("a[data-download]")];
+      if (!(isIOS && canShareFiles())) {
+        links.forEach((a, i) => setTimeout(() => a.click(), i * 900));
+        toast(`${links.length} clips en cours de téléchargement`);
+        return;
+      }
+      if (allFiles) {
+        try { await shareFiles(allFiles); } catch (e) { toast("Enregistrement impossible : réessayez", true); }
+        return;
+      }
+      const label = all.textContent; all.disabled = true;
+      try {
+        const out = [];
+        for (const a of links) { all.textContent = `Préparation ${out.length + 1}/${links.length}…`; out.push(await fetchClip(a)); }
+        allFiles = out;
+        if (await shareFiles(allFiles)) all.textContent = label;
+        else { all.textContent = `Enregistrer les ${out.length} vidéos`; all.classList.add("pulse"); }
+      } catch (e) { all.textContent = label; toast(e.message, true); }
+      all.disabled = false;
     };
     async function getFile(tile) {
       if (files.has(tile)) return files.get(tile);
