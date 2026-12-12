@@ -1610,3 +1610,9 @@ body.lp #tarifs > h2, body.lp #tarifs > .lp-kicker { text-align: center; }
 .amb-queue p { margin: 0 0 8px; }
 .amb-queue .cta-row { margin-top: 10px; gap: 8px; }
 .amb-queue .mono { font-family: var(--mono); word-break: break-all; }
+
+/* Mode d'emploi des lives TikTok (formulaire de lien) */
+.live-help { margin: 4px 0 8px; padding: 10px 14px; border: 1px solid var(--line, rgba(255,255,255,.14)); border-radius: 12px; font-size: 14px; }
+.live-help summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.live-help ol { margin: 6px 0 8px; padding-left: 20px; line-height: 1.5; }
+.live-help li { margin-bottom: 6px; }

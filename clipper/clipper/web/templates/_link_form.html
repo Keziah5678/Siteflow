@@ -8,7 +8,16 @@
     <input id="link-url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required autocomplete="off"
            {% if not links_ok or not usage.active %}disabled{% endif %}>
     <p class="link-platform" id="link-platform" aria-live="polite"></p>
-    <p class="hint small">Live TikTok : collez le lien du direct (<code>tiktok.com/@pseudo/live</code>) pendant qu'il est en cours. Clipper l'enregistre jusqu'à la fin, puis crée les clips.</p>
+    <details class="live-help" id="live-help">
+      <summary>🔴 Enregistrer un live TikTok : mode d'emploi</summary>
+      <ol>
+        <li><strong>Pendant le direct</strong>, ouvrez le live dans TikTok, touchez <strong>Partager</strong> puis <strong>Copier le lien</strong> (il ressemble à <code>tiktok.com/@pseudo/live</code>).</li>
+        <li>Collez-le ici, choisissez le format, cochez la case puis touchez <strong>« Enregistrer le live »</strong>.</li>
+        <li>La vidéo apparaît sur l'accueil avec <strong>« 🔴 Live en cours »</strong>. Clipper enregistre jusqu'à la fin du direct, jusqu'à 3 h au maximum (et dans la limite de votre forfait).</li>
+        <li>Vous pouvez arrêter plus tôt avec <strong>« Arrêter l'enregistrement »</strong>. Les clips se créent ensuite automatiquement.</li>
+      </ol>
+      <p class="hint small">Le lien ne marche que pendant que le live est en cours : un live terminé ne peut plus être enregistré. Vous pouvez fermer l'appli pendant l'enregistrement.</p>
+    </details>
     {% include "_format_choice.html" %}
     <label class="check rights">
       <input type="checkbox" id="link-rights" required {% if not links_ok or not usage.active %}disabled{% endif %}>
@@ -46,8 +55,13 @@
   };
   form.addEventListener("change", showFormat); showFormat();
   form.addEventListener("input", paint); form.addEventListener("change", paint); paint();
+  const liveHelp = document.getElementById("live-help");
+  const submitBtn = form.querySelector("button[type=submit]");
   input.addEventListener("input", () => {
     const hit = platforms.find(([re]) => re.test(input.value));
+    const isLive = !!(hit && hit[1] === "live TikTok");
+    if (liveHelp && isLive) liveHelp.open = true;
+    if (submitBtn) submitBtn.textContent = isLive ? "Enregistrer le live" : "Créer mes clips";
     if (!input.value.trim()) { label.textContent = ""; label.className = "link-platform"; return; }
     if (hit && hit[1] === "spotify") { label.textContent = "Spotify n'est pas pris en charge (contenus protégés)."; label.className = "link-platform warn"; }
     else if (hit && hit[1] === "live TikTok") { label.textContent = "🔴 Live TikTok reconnu : Clipper l'enregistre jusqu'à la fin du direct, puis crée les clips."; label.className = "link-platform ok"; }
@@ -68,7 +82,7 @@
       setTimeout(() => (location.href = "/"), 900);
     } catch (err) {
       Clipper.toastHelp(err.message);
-      btn.disabled = false; btn.textContent = "Créer mes clips";
+      btn.disabled = false; btn.textContent = /tiktok\.com\/@[^/]+\/live/.test(input.value) ? "Enregistrer le live" : "Créer mes clips";
     }
   });
 })();
