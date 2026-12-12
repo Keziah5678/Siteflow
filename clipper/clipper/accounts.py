@@ -216,6 +216,7 @@ def delete_video(cfg: Config, db: DB, video_id: str) -> None:
     def rm(path) -> None:
         if path:
             Path(path).unlink(missing_ok=True)
+            Path(path).with_name(Path(path).stem + "_tiktok.mp4").unlink(missing_ok=True)  # version 9:16 téléchargée
 
     v = db.video(video_id)
     if v is None:

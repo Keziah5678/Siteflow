@@ -12,6 +12,7 @@ import os
 import threading
 import time
 from urllib.parse import quote_plus
+import logging
 import re
 import shutil
 from datetime import datetime, timezone
@@ -1065,10 +1066,18 @@ def create_app(cfg: Config) -> FastAPI:
     @app.get("/clip/{clip_id}/telecharger")
     def clip_download(clip_id: int, request: Request):
         """Téléchargement direct du clip (fichier .mp4 enregistré, pas ouvert dans le lecteur)."""
-        c = get_clip(db(), clip_id, request)
+        d = db()
+        c = get_clip(d, clip_id, request)
         p = Path(c["clip_path"]) if c["clip_path"] else None
         if not p or not p.exists():
             raise HTTPException(404, "Ce clip n'est plus disponible")
+        v = d.video(c["video_id"])
+        if v and v["format"] != "vertical":
+            # Téléchargement toujours au format TikTok (9:16) : un clip 16:9 est mis en vertical sur fond flou.
+            try:
+                p = cut.tiktok_version(p)
+            except RuntimeError as exc:
+                logging.getLogger("clipper").error("Version TikTok du clip %s : %s", clip_id, exc)
         name = re.sub(r"[^\w\- ]+", "", (c["title"] or c["topic"] or "").strip(), flags=re.UNICODE)[:60].strip()
         return FileResponse(p, media_type="video/mp4", filename=f"{name or 'clip'} - Clipper.mp4")
 

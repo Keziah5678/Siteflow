@@ -133,7 +133,7 @@ def vertical_layout(src: Path, start: float, end: float) -> tuple[str, float]:
     Une source déjà verticale est simplement cadrée."""
     center, found, aspect = face_track(src, start, end)
     if aspect and aspect < 0.8:   # source verticale ou presque : rien à recadrer
-        return "visage", 0.5
+        return "plein", 0.5
     return ("visage", center) if found >= 0.5 else ("flou", 0.5)
 
 
@@ -304,12 +304,42 @@ def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str
         if ass:
             vf += f",subtitles=filename='{_filter_path(ass)}':fontsdir='{_filter_path(FONTS_DIR)}'"
         return vf + ",format=yuv420p"
-    vf = (f"crop=w='min(iw,trunc(ih*9/32)*2)':h=ih:x='min(max(0,{cx:.4f}*iw-ow/2),iw-ow)':y=0,"
-          "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,"
-          "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
+    if layout == "plein":
+        # Source déjà verticale : simple cadrage plein écran.
+        vf = (f"crop=w='min(iw,trunc(ih*9/32)*2)':h=ih:x='min(max(0,{cx:.4f}*iw-ow/2),iw-ow)':y=0,"
+              "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,"
+              "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
+    else:
+        # « visage » (12/12/2026) : un cadre 4:5 centré sur la personne (au lieu d'une bande 9:16 très
+        # zoomée et floue), agrandi d'à peine 1,25× en 1080 × 1350, sur un fond flou de la même vidéo ;
+        # les sous-titres tombent sous l'image, comme sur TikTok.
+        vf = ("split=2[fond][avant];"
+              "[fond]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=12:2,"
+              "eq=brightness=-0.12:saturation=1.15,scale=1080:1920:flags=bilinear[f];"
+              f"[avant]crop=w='min(iw,trunc(ih*4/10)*2)':h=ih:x='min(max(0,{cx:.4f}*iw-ow/2),iw-ow)':y=0,"
+              "scale=1080:-2:flags=lanczos,unsharp=5:5:0.5[a];"
+              "[f][a]overlay=(W-w)/2:(H-h)/2-120,setsar=1")
     if ass:
         vf += f",subtitles=filename='{_filter_path(ass)}':fontsdir='{_filter_path(FONTS_DIR)}'"
     return vf + ",format=yuv420p"
+
+
+def tiktok_version(clip: Path) -> Path:
+    """Version 9:16 (1080 × 1920) d'un clip 16:9 pour TikTok / Reels / Shorts : l'image entière en pleine
+    largeur sur un fond flou (sous-titres déjà incrustés). Gardée à côté du clip, refaite s'il change."""
+    out = clip.with_name(clip.stem + "_tiktok.mp4")
+    if out.exists() and out.stat().st_mtime >= clip.stat().st_mtime:
+        return out
+    tmp = out.with_suffix(".tmp.mp4")
+    proc = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(clip),
+                           "-map", "0:v:0", "-map", "0:a:0?", "-vf", video_filter("vertical", layout="flou"),
+                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-profile:v", "high",
+                           "-c:a", "copy", "-movflags", "+faststart", str(tmp)], capture_output=True, text=True)
+    if proc.returncode != 0:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"ffmpeg a échoué : {proc.stderr.strip()[-400:]}")
+    tmp.replace(out)
+    return out
 
 
 def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
