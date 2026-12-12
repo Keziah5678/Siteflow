@@ -150,6 +150,7 @@
     <select id="gift-plan" name="plan">{% for k, p in plans.items() %}<option value="{{ k }}" {{ 'selected' if k == 'pro' }}>{{ p.name }} ({{ p.monthly|int }} €/mois)</option>{% endfor %}</select>
     <label class="field-label" for="gift-months">Durée (mois)</label>
     <input id="gift-months" name="months" type="number" min="1" max="36" value="12" required>
+    <label class="check"><input id="gift-amb" name="ambassador" type="checkbox" checked> Le nommer aussi ambassadeur (commission sur ses filleuls)</label>
     <button class="btn primary" type="submit">Offrir</button>
   </form>
   <div id="gift-out" class="state ok" hidden aria-live="polite"></div>
@@ -349,9 +350,10 @@ document.getElementById("gift-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target, out = document.getElementById("gift-out");
   try {
-    const r = await post("/api/admin/gift", { email: f.email.value, plan: f.plan.value, months: Number(f.months.value) });
+    const r = await post("/api/admin/gift", { email: f.email.value, plan: f.plan.value, months: Number(f.months.value), ambassador: f.ambassador.checked });
     out.hidden = false;
-    out.textContent = `✓ ${r.plan} offerte à ${r.email} jusqu'au ${r.until}. ` + (r.password
+    out.textContent = `✓ ${r.plan} offerte à ${r.email} jusqu'au ${r.until}${r.ambassador ? ", compte passé ambassadeur" : ""}. `
+      + (r.mailed ? "Un e-mail de confirmation lui a été envoyé. " : "E-mail non envoyé (e-mails non réglés) : prévenez-la vous-même. ") + (r.password
       ? `Compte créé : identifiant ${r.email}, mot de passe ${r.password} (notez-le, il ne sera plus affiché).`
       : "Le compte existait déjà : la personne garde son mot de passe (sinon : Messages → « Mot de passe oublié »).");
   } catch (err) { Clipper.toast(err.message, true); }

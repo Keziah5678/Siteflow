@@ -338,6 +338,21 @@ def accept(cfg: Config, db: DB, app_id: int) -> dict:
     return {"status": "acceptee", "message": "Compte vérifié : vous êtes ambassadeur Clipper !"}
 
 
+def appoint(cfg: Config, db: DB, user_id: int) -> float:
+    """L'équipe nomme directement le compte ambassadeur (abonnement offert) : commission des règles,
+    candidature en cours marquée acceptée. Renvoie le pourcentage."""
+    user = db.user(user_id)
+    if user["is_admin"]:
+        raise AmbassadorError("L'administrateur ne peut pas être ambassadeur")
+    pct = float(user["affiliate_pct"] or rules(cfg)["pct"])
+    db.update_user(user_id, affiliate_pct=pct, affiliate_since=user["affiliate_since"] or now())
+    app = application(db, user_id)
+    if app and app["status"] != "acceptee":
+        _set(db, app["id"], status="acceptee", reason="Nommé par l'équipe")
+    growth.ref_code(db, db.user(user_id))
+    return pct
+
+
 def refuse(cfg: Config, db: DB, app_id: int, reason: str, by_robot: bool = False) -> dict:
     from . import notify
 

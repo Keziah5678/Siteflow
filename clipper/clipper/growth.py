@@ -102,6 +102,36 @@ def attach_referrer(cfg: Config, db: DB, new_user_id: int, code: str | None, dev
     return True
 
 
+def tell_referrer(cfg: Config, db: DB, referrer, title: str, message: str) -> None:
+    """Le parrain est prévenu (notification + e-mail) ; une panne d'envoi ne bloque jamais l'inscription."""
+    from . import mailer, notify
+
+    url = "/ambassadeurs/espace" if referrer["affiliate_pct"] else "/compte#parrainage"
+    try:
+        notify.notify(cfg, db, referrer["id"], title, message, url)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Notification de parrainage : %s", exc)
+    try:
+        mailer.referral_news(cfg, referrer, title, message, mailer.site_url() + url)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("E-mail de parrainage : %s", exc)
+
+
+def on_signup(cfg: Config, db: DB, new_user_id: int) -> None:
+    """Un filleul vient de créer son compte avec le lien : le parrain reçoit la validation."""
+    user = db.user(new_user_id)
+    referrer = db.user(user["referred_by"]) if user and user["referred_by"] else None
+    if referrer is None:
+        return
+    if referrer["affiliate_pct"]:
+        msg = ("Une personne vient de créer son compte Clipper avec votre lien : le parrainage est bien enregistré. "
+               "Vous toucherez votre commission à chacun de ses paiements.")
+    else:
+        msg = ("Une personne vient de créer son compte Clipper avec votre lien : le parrainage est bien enregistré. "
+               "Dès qu'elle s'abonne, vous recevez chacun 1 mois offert.")
+    tell_referrer(cfg, db, referrer, "✅ Parrainage validé : nouveau filleul inscrit", msg)
+
+
 def _credit_month(cfg: Config, db: DB, user, kind: str, other_id: int) -> float:
     """Un mois offert : crédit sur le solde Stripe du client, déduit de sa prochaine facture."""
     from . import billing
@@ -121,8 +151,6 @@ def _credit_month(cfg: Config, db: DB, user, kind: str, other_id: int) -> float:
 
 def on_activated(cfg: Config, db: DB, user) -> None:
     """Premier paiement d'un client : date d'activation, puis mois offerts du parrainage."""
-    from . import notify
-
     if not user["activated_at"]:
         db.update_user(user["id"], activated_at=now())
         user = db.user(user["id"])
@@ -137,15 +165,15 @@ def on_activated(cfg: Config, db: DB, user) -> None:
     if referrer is None:
         return
     if referrer["affiliate_pct"]:
-        notify.notify(cfg, db, referrer["id"], "💸 Nouveau filleul abonné !",
-                      "Vous toucherez votre commission à chacun de ses paiements.", "/ambassadeurs/espace")
+        tell_referrer(cfg, db, referrer, "💸 Nouveau filleul abonné !",
+                      "Un filleul vient de s'abonner grâce à votre lien : vous toucherez votre commission à chacun "
+                      "de ses paiements.")
         return  # un ambassadeur touche une commission à la place du mois offert
     if accounts.is_active(referrer):
         try:
             if _credit_month(cfg, db, referrer, "parrain", user["id"]):
-                notify.notify(cfg, db, referrer["id"], "🎁 1 mois offert !",
-                              "Un ami s'est abonné grâce à vous : votre prochain mois est offert.",
-                              "/compte#parrainage")
+                tell_referrer(cfg, db, referrer, "🎁 1 mois offert !",
+                              "Un ami s'est abonné grâce à vous : votre prochain mois est offert.")
         except Exception as exc:  # noqa: BLE001
             log.error("Mois offert au parrain %s : %s", referrer["id"], exc)
 

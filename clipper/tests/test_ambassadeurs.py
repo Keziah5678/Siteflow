@@ -287,7 +287,10 @@ def test_code_tolerant_et_jamais_bloque(site, cfg, db, profile, alerts):
     assert c2.post("/api/ambassador/check").json()["status"] == "acceptee"
 
 
-def test_admin_offre_pro_un_an(site, cfg, db, stripe):
+def test_admin_offre_pro_un_an(site, cfg, db, stripe, monkeypatch):
+    from clipper import mailer
+    mails = []
+    monkeypatch.setattr(mailer, "send", lambda cfg, to, subject, body, text, raise_errors=False: mails.append((to, subject, text)) or True)
     admin = device(site, ANDROID)
     admin.post("/login", data={"email": "admin", "password": "secret-test"})
     assert "Offrir un abonnement" in admin.get("/settings").text
@@ -298,6 +301,13 @@ def test_admin_offre_pro_un_an(site, cfg, db, stripe):
     end = datetime.fromisoformat(u["period_end"])
     assert timedelta(days=360) < end - datetime.now(timezone.utc) < timedelta(days=370)
     assert accounts.authenticate(db, "ami@exemple.fr", r["password"])
+    assert r["ambassador"] and r["mailed"] and u["affiliate_pct"] == 25
+    to, subject, text = mails[-1]
+    assert to == "ami@exemple.fr" and "ambassadeur" in subject and r["password"] in text and f"/r/{u['ref_code']}" in text
+    ami = device(site)
+    ami.post("/login", data={"email": "ami@exemple.fr", "password": r["password"]})
+    page = ami.get("/compte").text
+    assert "Offert" in page and "offerte par Clipper" in page and "data-portal" not in page
     from clipper.business import monthly_price
     assert monthly_price(cfg, u) == 0
     # Compte existant : l'offre est posée, le mot de passe ne change pas.

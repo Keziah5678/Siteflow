@@ -406,7 +406,8 @@ def create_app(cfg: Config) -> FastAPI:
                 get_logger("web").error("Paiement à l'inscription : %s", exc)
         token = request.cookies.get(devices.COOKIE) or devices.new_token()
         d = DB(cfg.db_path)
-        growth.attach_referrer(cfg, d, uid, request.cookies.get(growth.REF_COOKIE), request.cookies.get(devices.COOKIE))
+        if growth.attach_referrer(cfg, d, uid, request.cookies.get(growth.REF_COOKIE), request.cookies.get(devices.COOKIE)):
+            await run_in_threadpool(growth.on_signup, cfg, d, uid)  # le parrain reçoit la validation
         growth.ref_code(d, d.user(uid))  # chaque compte a son propre lien de parrainage dès l'inscription
         devices.register(d, uid, token, request.headers.get("user-agent", ""))
         resp = set_device(set_session(RedirectResponse(target, status_code=303), uid), token)
@@ -1355,11 +1356,25 @@ def create_app(cfg: Config) -> FastAPI:
                                                int(body.get("months", 12) or 12))
         except ValueError as exc:
             raise HTTPException(400, str(exc))
+        amb_pct = ambassador.appoint(cfg, d, uid) if body.get("ambassador", True) else 0.0
         user = d.user(uid)
-        growth.ref_code(d, user)  # lien de parrainage personnel prêt tout de suite
-        get_logger("web").info("Offre %s offerte à %s jusqu'au %s", user["plan"], user["email"], user["period_end"][:10])
-        return {"ok": True, "email": user["email"], "password": password,
-                "until": local_dt(user["period_end"])[:10], "plan": accounts.plans(cfg)[user["plan"]].get("name", user["plan"])}
+        code = growth.ref_code(d, user)  # lien de parrainage personnel prêt tout de suite
+        plan_name = accounts.plans(cfg)[user["plan"]].get("name", user["plan"])
+        until = local_dt(user["period_end"])[:10]
+        get_logger("web").info("Offre %s offerte à %s jusqu'au %s", user["plan"], user["email"], until)
+        title = f"🎁 Offre {plan_name} offerte jusqu'au {until}" + (" · vous êtes ambassadeur" if amb_pct else "")
+        try:
+            notify.notify(cfg, d, uid, title, "Elle est active dès maintenant, sans rien à payer.", "/compte")
+        except Exception as exc:  # noqa: BLE001
+            get_logger("web").warning("Notification d'abonnement offert : %s", exc)
+        mailed = False
+        try:
+            mailed = await run_in_threadpool(mailer.gift_welcome, cfg, user, plan_name, until, password,
+                                             f"{public_base(request)}/r/{code}", amb_pct)
+        except Exception as exc:  # noqa: BLE001
+            get_logger("web").warning("E-mail d'abonnement offert : %s", exc)
+        return {"ok": True, "email": user["email"], "password": password, "until": until, "plan": plan_name,
+                "ambassador": bool(amb_pct), "mailed": bool(mailed)}
 
     @app.post("/api/admin/user/{user_id}/devices/reset")
     def api_devices_reset(request: Request, user_id: int):

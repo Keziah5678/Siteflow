@@ -28,7 +28,9 @@
       <li>Vidéo depuis le téléphone ou par lien</li>
     </ul>
     {% if me %}
-      {% if me.plan == key and current_active %}
+      {% if me.plan == key and current_active and me.billing == 'offert' %}
+        <p class="pill pill-ok">🎁 Offerte par Clipper</p>
+      {% elif me.plan == key and current_active %}
         <button class="btn big" type="button" data-portal>Gérer mon abonnement</button>
       {% else %}
         <button class="btn {{ 'primary' if p.popular else '' }} big" type="button" data-plan="{{ key }}">{{ 'Changer pour ' ~ p.name if current_active else 'Choisir ' ~ p.name }}</button>

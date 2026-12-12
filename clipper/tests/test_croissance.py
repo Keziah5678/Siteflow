@@ -87,7 +87,11 @@ def test_offre_fondateur(site, cfg, db, stripe):
     assert "Offre de lancement" not in device(site).get("/").text
 
 
-def test_parrainage_un_mois_offert_a_chacun(site, cfg, db, stripe):
+def test_parrainage_un_mois_offert_a_chacun(site, cfg, db, stripe, monkeypatch):
+    from clipper import mailer, notify
+    told = []
+    monkeypatch.setattr(notify, "notify", lambda cfg, db, uid, title, body, url="/": told.append((uid, title)) or 1)
+    monkeypatch.setattr(mailer, "referral_news", lambda cfg, user, title, msg, url: told.append((user["email"], title)) or True)
     cfg.save_override("growth.founder_percent", 0)
     phone = device(site)
     parrain = subscribe(phone, db, "parrain@exemple.fr")
@@ -98,6 +102,10 @@ def test_parrainage_un_mois_offert_a_chacun(site, cfg, db, stripe):
     assert "Un ami vous invite" in ami.get("/").text
     filleul = subscribe(ami, db, "ami@exemple.fr")
     assert filleul["referred_by"] == parrain["id"] and filleul["referral_rewarded"] == 1
+    # Le parrain reçoit la validation à l'inscription du filleul, puis à son abonnement (notification + e-mail).
+    assert (parrain["id"], "✅ Parrainage validé : nouveau filleul inscrit") in told
+    assert ("parrain@exemple.fr", "✅ Parrainage validé : nouveau filleul inscrit") in told
+    assert ("parrain@exemple.fr", "🎁 1 mois offert !") in told
     assert sorted(stripe.credits()) == sorted([(f"cus_{parrain['id']}", -4900), (f"cus_{filleul['id']}", -4900)])
     assert growth.referral_stats(db, parrain) == {"signed_up": 1, "subscribed": 1, "months_offered": 1, "offered_eur": 49.0}
     # Un retour de paiement rejoué ne donne rien de plus.

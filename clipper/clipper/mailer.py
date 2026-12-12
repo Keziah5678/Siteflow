@@ -177,6 +177,39 @@ def ambassador_welcome(cfg: Config, user, platform: str, pct: float, duration: s
     return send(cfg, user["email"], "Vous êtes ambassadeur Clipper 🤝", body, text)
 
 
+def gift_welcome(cfg: Config, user, plan_name: str, until: str, password: str | None, ref_url: str,
+                 amb_pct: float = 0) -> bool:
+    """Abonnement offert par l'équipe (et titre d'ambassadeur s'il est nommé)."""
+    login = f"{site_url()}/login"
+    paras = [f"Bonne nouvelle : l'équipe Clipper vous offre l'offre <strong>{html.escape(plan_name)}</strong> "
+             f"jusqu'au <strong>{html.escape(until)}</strong>. Elle est active dès maintenant, sans rien à payer, "
+             "et s'arrêtera toute seule à cette date (aucun prélèvement ensuite)."]
+    if amb_pct:
+        paras.append(f"Votre compte est aussi passé <strong>ambassadeur Clipper</strong> 🤝 : vous touchez "
+                     f"<strong>{amb_pct:g} %</strong> de chaque paiement d'un créateur abonné grâce à votre lien.")
+    paras.append(f'Votre lien personnel : <a href="{html.escape(ref_url)}" style="color:#7B2FF7;font-weight:700">'
+                 f"{html.escape(ref_url)}</a>")
+    if password:
+        paras.append(f"Votre compte est prêt. Identifiant : <strong>{html.escape(user['email'])}</strong><br>"
+                     f"Mot de passe provisoire : <strong>{html.escape(password)}</strong><br>"
+                     "Changez-le après votre première connexion (Compte → Mot de passe).")
+    title = "Votre abonnement offert est actif 🎁" + (" · Bienvenue ambassadeur" if amb_pct else "")
+    body = layout(title, paras, ("Ouvrir Clipper", login))
+    text = (f"L'équipe Clipper vous offre l'offre {plan_name} jusqu'au {until}.\n"
+            + (f"Vous êtes aussi ambassadeur Clipper ({amb_pct:g} % de commission).\n" if amb_pct else "")
+            + f"Votre lien : {ref_url}\n"
+            + (f"Identifiant : {user['email']}\nMot de passe provisoire : {password}\n" if password else "")
+            + f"\n{login}")
+    subject = "🎁 Clipper vous offre l'offre " + plan_name + (" · vous êtes ambassadeur" if amb_pct else "")
+    return send(cfg, user["email"], subject, body, text)
+
+
+def referral_news(cfg: Config, user, title: str, message: str, url: str) -> bool:
+    """Parrainage : un filleul s'inscrit ou s'abonne grâce au lien du client."""
+    body = layout(title, [html.escape(message)], ("Voir mes parrainages", url))
+    return send(cfg, user["email"], title, body, f"{message}\n\n{url}")
+
+
 def password_reset(cfg: Config, user, link: str) -> bool:
     body = layout("Choisir un nouveau mot de passe", [
         "Vous avez demandé à changer le mot de passe de votre compte Clipper.",

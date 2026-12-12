@@ -16,8 +16,13 @@
   {% if user.is_admin %}
     <p class="hint">Compte administrateur : aucune limite, rien à payer.</p>
   {% elif usage.active %}
+    {% if user.billing == 'offert' %}
+    <p class="sub-line"><span class="pill pill-ok">Offert 🎁</span> Offre <strong>{{ plan.name }}</strong> offerte par Clipper{{ ' (vous êtes ambassadeur)' if user.affiliate_pct }}.
+      Active jusqu'au <strong>{{ period_end[:10] }}</strong> : rien à payer, elle s'arrête toute seule à cette date.</p>
+    {% else %}
     <p class="sub-line"><span class="pill pill-ok">Actif</span> Offre <strong>{{ plan.name }}</strong>, paiement {{ 'annuel' if user.billing == 'year' else 'mensuel' }}.
       {% if user.cancel_at_end %}Se termine le {{ period_end }}.{% else %}Prochain renouvellement le {{ period_end }}.{% endif %}</p>
+    {% endif %}
     <div class="usage">
       <div class="usage-bar" role="progressbar" aria-label="Crédits utilisés ce mois-ci" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ usage.credits_pct }}"><div style="width: {{ usage.credits_pct }}%"></div></div>
       <span><strong>{{ usage.credits_used|credits }} crédit{{ "s" if usage.credits_used > 1 }}</strong> utilisé{{ "s" if usage.credits_used > 1 }} sur {{ usage.credits_limit|credits }} · il en reste {{ usage.credits_left|credits }}</span>
@@ -26,7 +31,7 @@
       <div class="usage-bar" role="progressbar" aria-label="Heures de vidéo utilisées ce mois-ci" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ usage.pct }}"><div style="width: {{ usage.pct }}%"></div></div>
       <span><strong>{{ "%.1f"|format(usage.used_h)|replace('.', ',') }} h</strong> utilisées sur {{ usage.limit_h|int }} h ce mois-ci</span>
     </div>
-    <button class="btn" type="button" data-portal>Factures, carte bancaire, résiliation</button>
+    {% if user.billing != 'offert' %}<button class="btn" type="button" data-portal>Factures, carte bancaire, résiliation</button>{% endif %}
   {% else %}
     <p class="hint">Vous n'avez pas encore d'abonnement. Choisissez une offre pour créer vos clips : le paiement se fait en toute sécurité sur Stripe.</p>
   {% endif %}
