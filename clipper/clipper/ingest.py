@@ -129,14 +129,14 @@ def extract(cfg: Config, url: str, opts: dict[str, Any], download: bool) -> dict
     raise _friendly(last) from last
 
 
-BLOCKED_MSG = ("La plateforme refuse momentanément la lecture de ce lien. Réessayez un peu plus tard, "
-               "ou importez le fichier de la vidéo depuis l'accueil.")
+BLOCKED_MSG = ("La plateforme refuse momentanément de donner cette vidéo à Clipper. "
+               "Importez le fichier de la vidéo à la place.")
 
 
 def _friendly(exc: Exception) -> Exception:
     """Remplace l'erreur technique de yt-dlp par une explication claire quand YouTube bloque."""
     text = str(exc).lower()
-    if "not a bot" in text or "sign in to confirm" in text:
+    if "not a bot" in text or "sign in to confirm" in text or _blocked(exc):
         return RuntimeError(BLOCKED_MSG)
     return exc
 

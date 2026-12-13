@@ -1622,3 +1622,14 @@ body.lp #tarifs > h2, body.lp #tarifs > .lp-kicker { text-align: center; }
 .lp-phone { aspect-ratio: auto; height: auto; }
 .lp-phone .phone-screen { aspect-ratio: 9 / 16; height: auto; background: #000; }
 .lp-phone .phone-screen .lp-img img, .lp-phone .phone-screen video { object-fit: contain; }
+
+/* Lien refusé : encadré « Importer la vidéo » + marche à suivre (13/12/2026) */
+.import-help { margin: 16px 0 8px; padding: 16px; border-radius: 14px; border: 1px solid var(--line, rgba(255,255,255,.14)); background: var(--soft); }
+.import-help h3 { margin: 0 0 6px; font-size: 18px; }
+.import-help > p { margin: 0 0 12px; line-height: 1.5; }
+.import-help > .btn { width: 100%; margin-bottom: 12px; }
+.import-help:focus { outline: none; }
+.import-help:focus-visible { outline: 2px solid var(--gold, #FFC23D); outline-offset: 2px; }
+.import-line { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0 0; }
+.import-line a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+.import-help summary { color: inherit; }

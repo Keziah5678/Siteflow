@@ -129,3 +129,23 @@ def test_le_client_ne_voit_pas_d_erreur_technique(site, db, cfg):
     db.set_error("uc-err", "transcription : HTTP 500 Internal Server Error")
     page = c.get("/").text
     assert "HTTP 500" not in page and "La création des clips a échoué" in page and "/assistant?sujet=" in page
+
+
+def test_lien_refuse_propose_import(site, db, cfg, monkeypatch):
+    """13/12/2026 : lien refusé par la plateforme → « Importer la vidéo » + marche à suivre, sans détail technique."""
+    from clipper import ingest
+    c = client(site)
+    signup(c)
+    activate(db, "client@exemple.fr")
+    monkeypatch.setenv("CLIPPER_PROXY", "http://proxy.test:3128")
+    page = c.get("/lien").text
+    assert 'id="import-help"' in page and "studio.youtube.com" in page and "Enregistrer la vidéo" in page
+
+    def boom(*a, **k):
+        raise RuntimeError("ERROR: unable to download video data: HTTP Error 403: Forbidden")
+    monkeypatch.setattr(ingest, "add_url", boom)
+    r = c.post("/api/add", json={"url": "https://www.youtube.com/watch?v=abc", "rights": True})
+    assert r.status_code == 400 and r.json()["import"] is True
+    assert "403" not in r.json()["error"]
+    r = c.post("/api/add", json={"url": "https://www.youtube.com/watch?v=abc"})
+    assert "import" not in r.json()  # case non cochée : pas l'encadré

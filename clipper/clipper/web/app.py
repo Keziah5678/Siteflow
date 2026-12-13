@@ -1021,9 +1021,13 @@ def create_app(cfg: Config) -> FastAPI:
         need_active(user)
         if not user["is_admin"] and not body.get("rights"):
             raise HTTPException(400, "Cochez la case pour confirmer que la vidéo est à vous (ou que son auteur vous a autorisé)")
+        def link_failed(message: str) -> JSONResponse:
+            # « import » : la page affiche « Importer la vidéo » et la marche à suivre pour récupérer le fichier.
+            return JSONResponse({"error": message, "import": True}, status_code=400)
+
         if not ingest.is_share_link(url) and not watch.links_ok(cfg):
-            raise HTTPException(400, "La lecture des liens YouTube, TikTok… ouvre très bientôt. "
-                                     "En attendant, importez le fichier de la vidéo depuis l'accueil.")
+            return link_failed("La lecture des liens YouTube, TikTok… ouvre très bientôt. "
+                               "En attendant, importez le fichier de la vidéo.")
         if "spotify.com" in url:
             raise HTTPException(400, "Spotify n'est pas pris en charge : ses contenus sont protégés.")
         if live.is_live_url(url):
@@ -1051,10 +1055,15 @@ def create_app(cfg: Config) -> FastAPI:
         try:
             # Lecture du lien tout de suite : le client voit l'erreur (lien privé, forfait…) dans la page.
             added, dupes, short = await run_in_threadpool(ingest.add_url, cfg, db(), url, user, fmt)
-        except (ValueError, PermissionError) as exc:
+        except PermissionError as exc:
             raise HTTPException(400, str(exc))
+        except ValueError as exc:
+            return link_failed(str(exc))
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(400, f"Lien illisible : {exc}")
+            get_logger("web").warning("Lien illisible (%s) : %s", url, exc)
+            if user["is_admin"]:
+                return link_failed(f"Lien illisible : {exc}")
+            return link_failed("Clipper n'arrive pas à lire ce lien pour le moment.")
         get_logger("web").info("%d vidéo(s) ajoutée(s), %d déjà connue(s), %d trop courte(s)", added, dupes, short)
         if not added:
             raise HTTPException(400, "Cette vidéo est déjà dans votre liste" if dupes else "Vidéo trop courte pour en tirer des clips")

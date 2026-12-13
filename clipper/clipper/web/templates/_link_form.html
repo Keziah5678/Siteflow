@@ -25,6 +25,7 @@
     </label>
     <button class="btn gold big" type="submit" {% if not links_ok or not usage.active %}disabled{% endif %}>Créer mes clips</button>
   </form>
+  {% include "_import_help.html" %}
 <script>
 (() => {
   const form = document.getElementById("link-form");
@@ -68,6 +69,25 @@
     else if (hit) { label.textContent = "✓ Lien " + hit[1] + " reconnu"; label.className = "link-platform ok"; }
     else { label.textContent = "Plateforme non reconnue : essayez quand même, ou demandez à l'assistant."; label.className = "link-platform"; }
   });
+  // Lien refusé : encadré « Importer la vidéo » + marche à suivre de la plateforme collée (ouverte).
+  const help = document.getElementById("import-help");
+  const upload = document.getElementById("upload-file");
+  const helpBtn = document.getElementById("import-help-btn");
+  if (helpBtn && upload) helpBtn.addEventListener("click", (e) => { e.preventDefault(); upload.click(); });
+  function hideImportHelp() { if (help) help.hidden = true; }
+  function showImportHelp(msg) {
+    if (!help) { Clipper.toastHelp(msg); return; }
+    const hit = platforms.find(([re]) => re.test(input.value));
+    const name = hit ? hit[1].replace("live TikTok", "TikTok").replace("Facebook", "Instagram") : "autre";
+    let opened = false;
+    help.querySelectorAll("details[data-platform]").forEach((d) => {
+      d.open = d.dataset.platform === name; opened = opened || d.open;
+    });
+    if (!opened) help.querySelector('details[data-platform="autre"]').open = true;
+    help.hidden = false;
+    help.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    help.focus({ preventScroll: true });
+  }
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = form.querySelector("button");
@@ -77,11 +97,12 @@
       const res = await fetch("/api/add", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: input.value.trim(), format: fmt, rights: document.getElementById("link-rights").checked }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Erreur " + res.status);
+      if (!res.ok) { const er = new Error(data.error || "Erreur " + res.status); er.importHelp = !!data.import; throw er; }
+      hideImportHelp();
       Clipper.toast(data.live ? "🔴 Enregistrement du live lancé" : "C'est parti : l'IA prépare vos clips");
       setTimeout(() => (location.href = "/"), 900);
     } catch (err) {
-      Clipper.toastHelp(err.message);
+      if (err.importHelp) showImportHelp(err.message); else Clipper.toastHelp(err.message);
       btn.disabled = false; btn.textContent = /tiktok\.com\/@[^/]+\/live/.test(input.value) ? "Enregistrer le live" : "Créer mes clips";
     }
   });
