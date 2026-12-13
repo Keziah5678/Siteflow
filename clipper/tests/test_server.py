@@ -200,7 +200,7 @@ def test_ajustement_refuse_si_source_supprimee(server, cfg, db):
     db.save_candidates("v", [{"start": 0, "end": 150, "topic": "a", "score": 80}])
     cid = db.clips("v")[0]["id"]
     r = server.post(f"/api/clip/{cid}/adjust", json={"which": "end", "delta": 1})
-    assert r.status_code == 409 and "supprimée" in r.json()["error"]
+    assert r.status_code == 409 and "réimportez" in r.json()["error"]
 
 
 def test_blocage_youtube_explique_en_clair():

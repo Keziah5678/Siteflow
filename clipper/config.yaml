@@ -183,10 +183,11 @@ live:
   max_minutes: 180       # durée maximale d'enregistrement d'un live TikTok (le forfait du client compte aussi)
 
 storage:                    # ménage du disque (volume Railway limité à 5 Go), maintenance.cleanup
-  source_keep_hours: 48     # vidéo source effacée 48 h après la fin des clips (texte et bornes figés ensuite)
+  source_keep_hours: 48     # vidéo source effacée 48 h après la fin des clips (retéléchargée si on modifie un clip)
   failed_keep_hours: 24     # source d'une vidéo en erreur effacée au bout de 24 h (« Réessayer » la retélécharge)
   vertical_keep_days: 7     # versions 9:16 téléchargées, refaites à la demande
   min_free_gb: 3            # place libre exigée avant chaque téléchargement (sinon ménage d'urgence)
+  tick_min_free_gb: 1.5     # marge visée au passage horaire (sans téléchargement en vue)
 
 jobs:
   workers: 3                # traitements en parallèle (plusieurs clients servis en même temps)

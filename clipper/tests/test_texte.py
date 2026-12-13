@@ -83,3 +83,29 @@ def test_rendu_reel_avec_titre_en_haut(tmp_path):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-vf", cut.video_filter("paysage", 0.5, ass),
                     str(out)], check=True)
     assert out.stat().st_size > 1000
+
+
+def test_source_effacee_est_recuperee(client, db, cfg):
+    """13/12/2026 : la vidéo d'origine effacée par le ménage du disque est retéléchargée avant de refaire
+    le clip (avant : « ce clip ne peut plus être modifié »). Fichier envoyé depuis le téléphone : réimporter."""
+    c, cid, jobs = client
+    (cfg.subdir("videos") / "v1.mkv").unlink()
+    db.update_video("v1", url="https://www.youtube.com/watch?v=v1")
+    r = c.post(f"/api/clip/{cid}/text", json={"sub_pos": "haut", "title_pos": "aucun", "title": ""})
+    assert r.status_code == 200 and jobs == [f"recut:{cid}"]
+    db.update_video("v1", url="fichier:ma-video.mov")
+    r = c.post(f"/api/clip/{cid}/text", json={"sub_pos": "milieu", "title_pos": "aucun", "title": ""})
+    assert r.status_code == 409 and "réimportez" in r.json()["error"]
+
+
+def test_retelechargement_garde_le_statut(cfg, db, monkeypatch):
+    from clipper import ingest, pipeline
+    db.add_video("v2", "https://www.youtube.com/watch?v=v2", None, "V2", 600)
+    db.update_video("v2", status="en_revue", file_path=str(cfg.subdir("videos") / "absent.mkv"))
+
+    def fake(c, d, vid):
+        d.update_video(vid, status="telechargee", file_path="/dev/null")
+        return "/dev/null"
+    monkeypatch.setattr(ingest, "download", fake)
+    pipeline.refetch_source(cfg, db, "v2")
+    assert db.video("v2")["status"] == "en_revue" and db.video("v2")["file_path"] == "/dev/null"

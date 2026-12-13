@@ -1202,15 +1202,33 @@ def create_app(cfg: Config) -> FastAPI:
         thumbs.render_thumb(cfg, d, clip_id)
         return clip_dict(d.clip(clip_id))
 
+    def source_gone(d: DB, c) -> bool:
+        """Vidéo d'origine effacée par le ménage du disque : vrai s'il faut la retélécharger avant de
+        refaire le clip (13/12/2026 ; avant, le clip ne pouvait plus être modifié). Fichier envoyé
+        depuis l'appareil : impossible à récupérer, on demande de le réimporter."""
+        v = d.video(c["video_id"])
+        if v["file_path"] and Path(v["file_path"]).exists():
+            return False
+        if not pipeline.can_refetch(v):
+            raise HTTPException(409, "La vidéo d'origine a été effacée de nos serveurs pour faire de la place : "
+                                     "réimportez-la pour modifier ce clip")
+        return True
+
+    def refetch_or_explain(cf: Config, dd: DB, video_id: str) -> None:
+        try:
+            pipeline.refetch_source(cf, dd, video_id)
+        except Exception as exc:  # noqa: BLE001
+            get_logger("web").error("[%s] Source non récupérée : %s", video_id, exc)
+            raise RuntimeError("La vidéo d'origine n'a pas pu être récupérée (la plateforme refuse en ce moment) : "
+                               "réessayez plus tard, ou réimportez la vidéo") from exc
+
     @app.post("/api/clip/{clip_id}/adjust")
     async def api_adjust(clip_id: int, request: Request):
         d = db()
         c = get_clip(d, clip_id, request)
         if c["status"] in ("programme", "upload_en_cours"):
             raise HTTPException(409, "Ce clip est déjà envoyé sur YouTube")
-        src = d.video(c["video_id"])["file_path"]
-        if not src or not Path(src).exists():
-            raise HTTPException(409, "La vidéo source a été supprimée pour libérer de la place : ajustement impossible")
+        refetch = source_gone(d, c)
         body = await request.json()
         which, delta = body.get("which"), float(body.get("delta", 0))
         start, end = c["start"], c["end"]
@@ -1233,6 +1251,8 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(409, f"Bornes impossibles : {exc}")
 
         def job(cf: Config, dd: DB) -> None:
+            if refetch:
+                refetch_or_explain(cf, dd, c["video_id"])
             cut.cut_one(cf, dd, clip_id)
             thumbs.render_thumb(cf, dd, clip_id)
         runner.submit(f"recut:{clip_id}", f"Re-découpe du clip {clip_id}", job)
@@ -1254,15 +1274,15 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, "Écrivez le titre à afficher sur la vidéo")
         if runner.busy_with(f"recut:{clip_id}"):
             raise HTTPException(409, "Le clip est déjà en cours de modification : patientez quelques secondes")
-        src = d.video(c["video_id"])["file_path"]
-        if not src or not Path(src).exists():
-            raise HTTPException(409, "La vidéo d'origine n'est plus sur nos serveurs : ce clip ne peut plus être modifié")
+        refetch = source_gone(d, c)
         d.update_clip(clip_id, sub_pos=sub_pos, title_pos=title_pos, overlay_title=title or None)
         c = d.clip(clip_id)
         if c["clip_path"] and Path(c["clip_path"]).exists() and c["cut_sig"] == cut.clip_signature(c):
             return clip_dict(c)  # rien n'a changé
 
         def job(cf: Config, dd: DB) -> None:
+            if refetch:
+                refetch_or_explain(cf, dd, c["video_id"])
             cut.cut_one(cf, dd, clip_id)
         runner.submit(f"recut:{clip_id}", f"Texte du clip {clip_id}", job)
         return clip_dict(d.clip(clip_id))

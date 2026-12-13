@@ -47,6 +47,26 @@ def _source_lost(row) -> bool:
     return not p.exists() or _is_partial(p)
 
 
+def can_refetch(row) -> bool:
+    """La source peut-elle être retéléchargée ? Non pour un fichier envoyé depuis le téléphone."""
+    return str(row["url"] or "").startswith("http")
+
+
+def refetch_source(cfg: Config, db: DB, video_id: str) -> Path:
+    """Retélécharge la vidéo d'origine (effacée par le ménage du disque ou inachevée) sans toucher à son
+    avancement : le statut est remis tel quel. Lève une exception si c'est impossible."""
+    row = db.video(video_id)
+    if not can_refetch(row):
+        raise RuntimeError("fichier envoyé depuis l'appareil : à réimporter")
+    log.info("[%s] Vidéo source introuvable (%s) : nouveau téléchargement", video_id, row["file_path"])
+    db.update_video(video_id, file_path=None)
+    try:
+        path = ingest.download(cfg, db, video_id)
+    finally:
+        db.update_video(video_id, status=row["status"])
+    return path
+
+
 def process_video(cfg: Config, db: DB, video_id: str) -> bool:
     """Fait avancer une vidéo jusqu'au bout. Renvoie True si elle est arrivée au statut final."""
     advanced = False
@@ -59,16 +79,13 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
             refetched = True
             # Seul le fichier est refait : le statut est remis tel quel (refaire la sélection créait des
             # doublons de clips, 13/12/2026).
-            log.info("[%s] Vidéo source introuvable (%s) : nouveau téléchargement", video_id, row["file_path"])
-            db.update_video(video_id, file_path=None)
             try:
-                ingest.download(cfg, db, video_id)
+                refetch_source(cfg, db, video_id)
             except Exception as exc:  # noqa: BLE001
                 db.update_video(video_id, status="ajoutee")  # « Réessayer » repartira du téléchargement
                 db.set_error(video_id, f"téléchargement : {exc}")
                 log.error("[%s] Échec du nouveau téléchargement : %s", video_id, exc)
                 return False
-            db.update_video(video_id, status=row["status"])
             continue
         if row["status"] not in STEPS:
             if advanced and row["status"] == FINAL_STATUS:
