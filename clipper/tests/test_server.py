@@ -297,6 +297,7 @@ def test_tache_en_cours_remise_en_file(cfg):
     import threading
     import time as _t
     from clipper.web.jobs import JobRunner
+    cfg.data["jobs"] = {"workers": 1}
     runner = JobRunner(cfg)
     started, release, runs = threading.Event(), threading.Event(), []
 
@@ -316,3 +317,49 @@ def test_tache_en_cours_remise_en_file(cfg):
             break
         _t.sleep(0.05)
     assert len(runs) == 2 and runner.pending == []
+
+
+
+def test_plusieurs_clients_en_meme_temps(cfg, db):
+    """Plusieurs ouvriers : deux vidéos de deux clients avancent en même temps, jamais deux fois la même."""
+    import threading
+    from clipper import pipeline
+    from clipper.web.jobs import JobRunner
+    cfg.data["jobs"] = {"workers": 3}
+    for vid in ("a", "b"):
+        db.add_video(vid, "u", None, vid, 600)
+    inside, both, seen = set(), threading.Event(), []
+    lock = threading.Lock()
+
+    def fake_process(c, d, video_id):
+        with lock:
+            inside.add(video_id)
+            seen.append(video_id)
+            if len(inside) == 2:
+                both.set()
+        both.wait(5)
+        d.update_video(video_id, status="en_revue")
+        with lock:
+            inside.discard(video_id)
+        return True
+
+    import pytest as _pt
+    mp = _pt.MonkeyPatch()
+    mp.setattr(pipeline, "process_video", fake_process)
+    try:
+        runner = JobRunner(cfg)
+        runner.start()
+        for vid in ("a", "b", "a"):  # la 3ᵉ est un doublon (a déjà en file ou en cours)
+            runner.submit(f"pipeline:{vid}", "Traitement", lambda c, d, v=vid: pipeline.run(c, d, only=v))
+        runner.submit("pipeline-tout", "Traitement", lambda c, d: pipeline.run(c, d))  # passe générale
+        assert both.wait(5)  # les deux vidéos en même temps
+        import time as _t
+        for _ in range(100):
+            if not runner.pending:
+                break
+            _t.sleep(0.05)
+        assert sorted(seen) == ["a", "b"]  # chacune une seule fois
+        # Les tâches YouTube / planificateur restent une par une.
+        assert "tick" in __import__("clipper.web.jobs", fromlist=["SERIAL"]).SERIAL
+    finally:
+        mp.undo()

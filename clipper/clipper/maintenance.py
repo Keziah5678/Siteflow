@@ -116,7 +116,8 @@ def ensure_space(cfg: Config, db: DB, keep_id: str | None = None, strict: bool =
     free = lambda: shutil.disk_usage(cfg.data_dir).free  # noqa: E731
     if free() >= need:
         return
-    freed = cleanup(cfg, db) + _drop_partials(cfg, 0)  # un seul téléchargement à la fois : les restes ne servent plus
+    # Restes de téléchargements interrompus : pas modifiés depuis 15 min (ceux en cours, chez un autre ouvrier, le sont).
+    freed = cleanup(cfg, db) + _drop_partials(cfg, 0.25)
     done = [v for v in db.videos(["en_revue"]) if v["id"] != keep_id and v["file_path"] and Path(v["file_path"]).exists()]
     done.sort(key=lambda v: Path(v["file_path"]).stat().st_mtime)
     for v in done:

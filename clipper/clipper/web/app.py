@@ -985,7 +985,13 @@ def create_app(cfg: Config) -> FastAPI:
 
     # --- API : traitement ----------------------------------------------------------
     def run_pipeline(c: Config, d: DB) -> None:
-        pipeline.run(c, d)
+        """Une tâche par vidéo en attente : les ouvriers les traitent en parallèle (plusieurs clients
+        servis en même temps), chacune n'est prise qu'une fois (clé `pipeline:<id>` + `pipeline.claim`)."""
+        max_attempts = int(c.get("run.max_attempts", 3))
+        for v in d.videos(list(pipeline.STEPS)):
+            if v["attempts"] < max_attempts:
+                runner.submit(f"pipeline:{v['id']}", "Création des clips",
+                              lambda c2, d2, vid=v["id"]: pipeline.run(c2, d2, only=vid))
 
     def clips_after_live(video_id: str) -> None:
         """Fin d'un live : travail propre à cette vidéo, pour qu'elle ne soit jamais écartée parce qu'un
@@ -1038,7 +1044,7 @@ def create_app(cfg: Config) -> FastAPI:
 
             def job(c: Config, d: DB) -> None:
                 ingest.import_link(c, d, url, user=d.user(user["id"]), fmt=fmt)
-                pipeline.run(c, d)
+                run_pipeline(c, d)
             runner.submit(f"lien:{url}", "Import de la vidéo", job)
             track(request, "video_importee", {"source": "drive_dropbox", "format": fmt})
             return {"ok": True, "added": 1}
@@ -1884,7 +1890,7 @@ def create_app(cfg: Config) -> FastAPI:
 
         def job(c: Config, d: DB) -> None:
             ingest.import_link(c, d, url, credit=credit, user=d.user(user["id"]), fmt=fmt)
-            pipeline.run(c, d)
+            run_pipeline(c, d)
         runner.submit(f"lien:{url}", "Import de la vidéo du créateur", job)
         return {"ok": True}
 

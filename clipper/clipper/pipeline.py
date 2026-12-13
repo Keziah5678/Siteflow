@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import threading
+
 from typing import Callable
 
 from . import bounds, cut, ingest, selection, thumbs, titles, transcript
@@ -81,6 +83,25 @@ def _notify_ready(cfg: Config, db: DB, video_id: str) -> None:
         log.warning("[%s] Notification non envoyée : %s", video_id, exc)
 
 
+_claimed: set[str] = set()
+_claim_lock = threading.Lock()
+
+
+def claim(video_id: str) -> bool:
+    """Réserve une vidéo pour un ouvrier : plusieurs traitements tournent en parallèle (un par client),
+    jamais deux sur la même vidéo."""
+    with _claim_lock:
+        if video_id in _claimed:
+            return False
+        _claimed.add(video_id)
+        return True
+
+
+def release(video_id: str) -> None:
+    with _claim_lock:
+        _claimed.discard(video_id)
+
+
 def run(cfg: Config, db: DB, only: str | None = None, force: bool = False) -> tuple[int, int, int]:
     """Traite toutes les vidéos en attente. Renvoie (terminées, échouées, sautées)."""
     max_attempts = int(cfg.get("run.max_attempts", 3))
@@ -96,9 +117,17 @@ def run(cfg: Config, db: DB, only: str | None = None, force: bool = False) -> tu
                         row["id"], row["attempts"], row["error"])
             skipped += 1
             continue
-        log.info("[%s] Reprise à l'étape « %s » — %s", row["id"], row["status"], row["title"] or "")
-        if process_video(cfg, db, row["id"]):
-            done += 1
-        else:
-            failed += 1
+        if not claim(row["id"]):
+            continue  # un autre ouvrier s'en occupe déjà
+        try:
+            row = db.video(row["id"])  # état à jour : un autre ouvrier a pu la terminer entre-temps
+            if row["status"] not in STEPS:
+                continue
+            log.info("[%s] Reprise à l'étape « %s » — %s", row["id"], row["status"], row["title"] or "")
+            if process_video(cfg, db, row["id"]):
+                done += 1
+            else:
+                failed += 1
+        finally:
+            release(row["id"])
     return done, failed, skipped

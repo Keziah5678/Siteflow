@@ -187,3 +187,6 @@ storage:                    # ménage du disque (volume Railway limité à 5 Go)
   failed_keep_hours: 24     # source d'une vidéo en erreur effacée au bout de 24 h (« Réessayer » la retélécharge)
   vertical_keep_days: 7     # versions 9:16 téléchargées, refaites à la demande
   min_free_gb: 3            # place libre exigée avant chaque téléchargement (sinon ménage d'urgence)
+
+jobs:
+  workers: 3                # traitements en parallèle (plusieurs clients servis en même temps)
