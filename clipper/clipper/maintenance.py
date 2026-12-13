@@ -41,6 +41,30 @@ def _drop_source(db: DB, v, path: Path, why: str) -> int:
     return size
 
 
+def _is_partial(p: Path) -> bool:
+    return p.suffix in (".part", ".ytdl", ".temp") or ".part-" in p.name or any(
+        x.startswith(".f") and x[2:].isdigit() for x in p.suffixes)
+
+
+def _drop_partials(cfg: Config, min_age_h: float) -> int:
+    freed = 0
+    for p in cfg.subdir("videos").iterdir():
+        if p.is_file() and _is_partial(p) and _age_h(p) >= min_age_h:
+            freed += p.stat().st_size
+            p.unlink()
+    return freed
+
+
+def breakdown(cfg: Config) -> dict[str, float]:
+    """Place occupée par dossier de data/ (Go), pour le journal et le diagnostic."""
+    out: dict[str, float] = {}
+    for p in cfg.data_dir.rglob("*"):
+        if p.is_file():
+            top = p.relative_to(cfg.data_dir).parts[0]
+            out[top] = out.get(top, 0) + p.stat().st_size / 1e9
+    return {k: round(v, 2) for k, v in sorted(out.items(), key=lambda kv: -kv[1])}
+
+
 def cleanup(cfg: Config, db: DB) -> int:
     """Ménage du disque (volume Railway limité). Renvoie le nombre d'octets libérés :
     - téléchargements interrompus (`.part`, `.ytdl`, fragments) de plus de 2 h ;
@@ -52,12 +76,7 @@ def cleanup(cfg: Config, db: DB) -> int:
     - source d'une vidéo en erreur après `storage.failed_keep_hours` h.
     Les clips eux-mêmes sont gardés (lecture et téléchargement)."""
     freed = 0
-    videos_dir = cfg.subdir("videos")
-    for p in videos_dir.iterdir():
-        if p.is_file() and (p.suffix in (".part", ".ytdl", ".temp") or ".part-" in p.name
-                            or any(x.startswith(".f") and x[2:].isdigit() for x in p.suffixes)) and _age_h(p) > 2:
-            freed += p.stat().st_size
-            p.unlink()
+    freed += _drop_partials(cfg, 2)
     keep_days = float(cfg.get("storage.vertical_keep_days", 7))
     for p in cfg.subdir("clips").glob("*.mp4"):
         if p.name.endswith("_tiktok.mp4") or (p.name.endswith("_9x16.mp4") and _age_h(p) > keep_days * 24):
@@ -97,7 +116,7 @@ def ensure_space(cfg: Config, db: DB, keep_id: str | None = None) -> None:
     free = lambda: shutil.disk_usage(cfg.data_dir).free  # noqa: E731
     if free() >= need:
         return
-    freed = cleanup(cfg, db)
+    freed = cleanup(cfg, db) + _drop_partials(cfg, 0)  # un seul téléchargement à la fois : les restes ne servent plus
     done = [v for v in db.videos(["en_revue"]) if v["id"] != keep_id and v["file_path"] and Path(v["file_path"]).exists()]
     done.sort(key=lambda v: Path(v["file_path"]).stat().st_mtime)
     for v in done:

@@ -805,8 +805,9 @@ def create_app(cfg: Config) -> FastAPI:
                 get_logger("web").error("Reprise des lives : %s", exc)
             try:  # ménage du disque dès le démarrage (un disque plein bloque tous les téléchargements)
                 freed = maintenance.cleanup(cfg, DB(cfg.db_path))
-                if freed:
-                    get_logger("web").info("Ménage au démarrage : %.1f Go libérés", freed / 1e9)
+                get_logger("web").info("Ménage au démarrage : %.2f Go libérés, %.1f Go libres, occupé (Go) : %s",
+                                       freed / 1e9, shutil.disk_usage(cfg.data_dir).free / 1e9,
+                                       maintenance.breakdown(cfg))
             except Exception as exc:  # noqa: BLE001
                 get_logger("web").error("Ménage au démarrage : %s", exc)
         threading.Thread(target=recover_lives, daemon=True, name="clipper-lives").start()
