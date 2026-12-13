@@ -374,3 +374,42 @@ def test_fichier_temporaire_pas_pris_pour_la_video(cfg):
     assert ingest.find_downloaded(cfg, "v1") is None
     (vids / "v1.mkv").write_bytes(b"x")
     assert ingest.find_downloaded(cfg, "v1").name == "v1.mkv"
+
+
+def test_source_perdue_retelechargee(cfg, db, monkeypatch):
+    """13/12/2026 : une vidéo enregistrée avec un fichier inachevé (.temp.mkv) échouait à chaque découpe."""
+    from clipper import ingest, pipeline
+    db.add_video("v9", "https://www.youtube.com/watch?v=v9", None, "Vidéo v9", 600)
+    db.update_video("v9", status="titree", file_path=str(cfg.subdir("videos") / "v9.temp.mkv"))
+    calls = []
+
+    def fake_download(c, d, vid):
+        calls.append(vid)
+        d.update_video(vid, status="erreur_test")  # on s'arrête là : seul le retéléchargement compte
+
+    monkeypatch.setitem(pipeline.STEPS, "ajoutee", ("téléchargement", fake_download))
+    pipeline.process_video(cfg, db, "v9")
+    assert calls == ["v9"]
+    assert db.video("v9")["file_path"] is None
+
+
+def test_jeton_youtube_expire_affiche_deconnecte(cfg, monkeypatch):
+    import pytest
+    from google.auth.exceptions import RefreshError
+    from google.oauth2.credentials import Credentials
+    from clipper import youtube
+    from clipper.config import ConfigError
+    path = youtube.token_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}", encoding="utf-8")
+
+    class Fake:
+        valid, expired, refresh_token = False, True, "r"
+
+        def refresh(self, _):
+            raise RefreshError("invalid_grant: Token has been expired or revoked.")
+
+    monkeypatch.setattr(Credentials, "from_authorized_user_file", classmethod(lambda cls, *a, **k: Fake()))
+    with pytest.raises(ConfigError, match="expirée"):
+        youtube._credentials(cfg)
+    assert not path.exists()  # l'interface affiche maintenant « non connecté »

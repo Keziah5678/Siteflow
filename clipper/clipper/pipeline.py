@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 
 from typing import Callable
 
@@ -32,11 +33,33 @@ STEPS: dict[str, tuple[str, Callable[[Config, DB, str], object]]] = {
 FINAL_STATUS = VIDEO_STEPS[-1]
 
 
+# Étapes qui lisent le fichier vidéo.
+NEEDS_SOURCE = ("telechargee", "transcrite", "titree", "decoupee")
+
+
+def _source_lost(row) -> bool:
+    path = row["file_path"]
+    if not path:
+        return False
+    from .maintenance import _is_partial
+
+    p = Path(path)
+    return not p.exists() or _is_partial(p)
+
+
 def process_video(cfg: Config, db: DB, video_id: str) -> bool:
     """Fait avancer une vidéo jusqu'au bout. Renvoie True si elle est arrivée au statut final."""
     advanced = False
+    refetched = False
     while True:
         row = db.video(video_id)
+        if not refetched and row["status"] in NEEDS_SOURCE and _source_lost(row):
+            # Source effacée (ménage) ou fichier de téléchargement inachevé (.temp.mkv, 13/12/2026) :
+            # sans ça, la découpe échouait à chaque passage. On retélécharge ; le reste est en cache.
+            refetched = True
+            log.info("[%s] Vidéo source introuvable (%s) : nouveau téléchargement", video_id, row["file_path"])
+            db.update_video(video_id, status="ajoutee", file_path=None)
+            continue
         if row["status"] not in STEPS:
             if advanced and row["status"] == FINAL_STATUS:
                 _notify_ready(cfg, db, video_id)

@@ -99,7 +99,12 @@ def _credentials(cfg: Config, user_id: int | None = None):
     if creds and creds.valid:
         return creds
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
+        from google.auth.exceptions import RefreshError
+
+        try:
+            creds.refresh(Request())
+        except RefreshError as exc:
+            _revoked(cfg, user_id, token_path_, exc)
     elif user_id is not None:
         raise ConfigError("Chaîne YouTube non connectée : page Compte → « Connecter ma chaîne YouTube »")
     elif cfg.server_mode:
@@ -113,6 +118,30 @@ def _credentials(cfg: Config, user_id: int | None = None):
         creds = flow.run_local_server(port=0, prompt="consent")
     token_path_.write_text(creds.to_json(), encoding="utf-8")
     return creds
+
+
+def _revoked(cfg: Config, user_id: int | None, path: Path, exc: Exception) -> None:
+    """Jeton refusé par Google (expiré ou retiré : application Google en mode « test » = 7 jours).
+    Le fichier est mis de côté pour que l'interface affiche « non connecté » (avant, elle restait sur
+    « connecté » alors que plus rien ne passait), et la personne concernée est prévenue."""
+    path.replace(path.with_name(path.stem + ".expire.json"))
+    log.error("Connexion YouTube expirée%s : %s", "" if user_id is None else f" (client {user_id})", exc)
+    try:
+        from . import automation, notify
+        from .db import DB
+
+        d = DB(cfg.db_path)
+        if user_id is None:
+            automation.admin_alert(cfg, d, "youtube-expire", "🔌 YouTube déconnecté",
+                                   "Google a expiré la connexion à votre chaîne : Réglages → « Connecter ma chaîne ».",
+                                   "/settings")
+        else:
+            notify.notify(cfg, d, user_id, "🔌 Chaîne YouTube déconnectée",
+                          "Reconnectez votre chaîne dans Compte pour que Clipper continue de publier.", "/compte")
+    except Exception:  # noqa: BLE001
+        pass
+    where = "Réglages → « Connecter ma chaîne »" if user_id is None else "Compte → « Connecter ma chaîne YouTube »"
+    raise ConfigError(f"Connexion YouTube expirée, à refaire : {where}") from exc
 
 
 def _reason(exc) -> str:
