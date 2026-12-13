@@ -42,7 +42,7 @@ def _drop_source(db: DB, v, path: Path, why: str) -> int:
 
 
 def _is_partial(p: Path) -> bool:
-    return p.suffix in (".part", ".ytdl", ".temp") or ".part-" in p.name or any(
+    return p.suffix in (".part", ".ytdl", ".temp") or ".part-" in p.name or ".temp" in p.suffixes or any(
         x.startswith(".f") and x[2:].isdigit() for x in p.suffixes)
 
 

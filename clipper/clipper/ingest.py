@@ -221,8 +221,12 @@ def add_url(cfg: Config, db: DB, url: str, user=None, fmt: str = "horizontal") -
 def find_downloaded(cfg: Config, video_id: str) -> Path | None:
     """Fichier vidéo complet déjà présent (les .part de yt-dlp ne comptent pas)."""
     for p in cfg.subdir("videos").glob(f"{video_id}.*"):
-        if p.suffix in (".mkv", ".mp4", ".webm"):
-            return p
+        if p.suffix not in (".mkv", ".mp4", ".webm"):
+            continue
+        middle = p.suffixes[:-1]  # « x.temp.mkv » (fusion en cours), « x.f137.mp4 » (flux avant fusion) : pas fini
+        if any(m in (".temp", ".part") or (m.startswith(".f") and m[2:].isdigit()) for m in middle):
+            continue
+        return p
     return None
 
 

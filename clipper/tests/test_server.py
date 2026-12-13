@@ -363,3 +363,14 @@ def test_plusieurs_clients_en_meme_temps(cfg, db):
         assert "tick" in __import__("clipper.web.jobs", fromlist=["SERIAL"]).SERIAL
     finally:
         mp.undo()
+
+
+
+def test_fichier_temporaire_pas_pris_pour_la_video(cfg):
+    from clipper import ingest
+    vids = cfg.subdir("videos")
+    (vids / "v1.temp.mkv").write_bytes(b"x")
+    (vids / "v1.f137.mp4").write_bytes(b"x")
+    assert ingest.find_downloaded(cfg, "v1") is None
+    (vids / "v1.mkv").write_bytes(b"x")
+    assert ingest.find_downloaded(cfg, "v1").name == "v1.mkv"
