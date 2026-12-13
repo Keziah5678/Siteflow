@@ -799,7 +799,12 @@ def create_app(cfg: Config) -> FastAPI:
         def recover_lives() -> None:
             time.sleep(5)  # laisse l'application finir de se monter
             try:
-                if live.recover(cfg, DB(cfg.db_path)):
+                d0 = DB(cfg.db_path)
+                live.recover(cfg, d0)
+                # Vidéos restées en attente (redémarrage pendant un traitement) : reprises tout de suite.
+                waiting = [v for v in d0.videos() if v["status"] in pipeline.STEPS and not v["error"]]
+                d0.conn.close()
+                if waiting:
                     runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
             except Exception as exc:  # noqa: BLE001
                 get_logger("web").error("Reprise des lives : %s", exc)

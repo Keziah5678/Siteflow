@@ -45,6 +45,7 @@ class JobRunner:
     q: "queue.Queue[Job]" = field(default_factory=queue.Queue)
     pending: list[str] = field(default_factory=list)
     current: str | None = None
+    current_key: str | None = None
     last_error: dict | None = None  # dernier échec d'une tâche, affiché en clair sur l'accueil
     memory: _MemoryHandler = field(default_factory=_MemoryHandler)
     _lock: threading.Lock = field(default_factory=threading.Lock)
@@ -55,7 +56,11 @@ class JobRunner:
 
     def submit(self, key: str, label: str, fn: Callable[[Config, DB], object]) -> bool:
         with self._lock:
-            if key in self.pending:
+            # Doublon seulement si la même tâche attend encore son tour. Si elle est EN COURS, on la remet
+            # en file : un traitement lancé avant l'ajout d'une vidéo ne la voit pas (elle attendait
+            # sinon le passage horaire suivant, jusqu'à 1 h : bug du 13/12/2026).
+            queued = self.pending.count(key) - (1 if key == self.current_key else 0)
+            if queued > 0:
                 return False
             self.pending.append(key)
         self.q.put(Job(key, label, fn))
@@ -75,6 +80,7 @@ class JobRunner:
             job = self.q.get()
             with self._lock:
                 self.current = job.label
+                self.current_key = job.key
             db = DB(self.cfg.db_path)
             try:
                 job.fn(self.cfg, db)
@@ -87,5 +93,6 @@ class JobRunner:
                 db.conn.close()
                 with self._lock:
                     self.current = None
+                    self.current_key = None
                     if job.key in self.pending:
                         self.pending.remove(job.key)

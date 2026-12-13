@@ -290,3 +290,29 @@ def test_fichier_rattache_a_la_video_detectee(cfg, db, tmp_path):
     assert vid == "nouvelle001"
     row = db.video(vid)
     assert row["status"] == "telechargee" and row["title"] == "Ma vidéo" and row["url"].startswith("https://")
+
+
+def test_tache_en_cours_remise_en_file(cfg):
+    """Une vidéo ajoutée pendant un traitement n'attend pas le passage horaire : la tâche est remise en file."""
+    import threading
+    import time as _t
+    from clipper.web.jobs import JobRunner
+    runner = JobRunner(cfg)
+    started, release, runs = threading.Event(), threading.Event(), []
+
+    def slow(c, d):
+        runs.append(1)
+        started.set()
+        release.wait(5)
+
+    runner.start()
+    assert runner.submit("pipeline", "Traitement", slow)
+    started.wait(5)
+    assert runner.submit("pipeline", "Traitement", slow)       # en cours : remise en file
+    assert not runner.submit("pipeline", "Traitement", slow)   # déjà en attente : doublon
+    release.set()
+    for _ in range(100):
+        if len(runs) == 2 and not runner.pending:
+            break
+        _t.sleep(0.05)
+    assert len(runs) == 2 and runner.pending == []
