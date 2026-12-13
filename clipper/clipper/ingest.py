@@ -218,13 +218,20 @@ def add_url(cfg: Config, db: DB, url: str, user=None, fmt: str = "horizontal") -
     return added, dupes, short
 
 
+def is_fragment(suffix: str) -> bool:
+    """« .f137 », « .f251-3 » (flux image ou son avant fusion, parfois numéroté) : pas une vidéo finie."""
+    import re
+
+    return bool(re.fullmatch(r"\.f\d+(-\d+)?", suffix))
+
+
 def find_downloaded(cfg: Config, video_id: str) -> Path | None:
     """Fichier vidéo complet déjà présent (les .part de yt-dlp ne comptent pas)."""
     for p in cfg.subdir("videos").glob(f"{video_id}.*"):
         if p.suffix not in (".mkv", ".mp4", ".webm"):
             continue
         middle = p.suffixes[:-1]  # « x.temp.mkv » (fusion en cours), « x.f137.mp4 » (flux avant fusion) : pas fini
-        if any(m in (".temp", ".part") or (m.startswith(".f") and m[2:].isdigit()) for m in middle):
+        if any(m in (".temp", ".part") or is_fragment(m) for m in middle):
             continue
         return p
     return None

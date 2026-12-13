@@ -57,8 +57,18 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
             # Source effacée (ménage) ou fichier de téléchargement inachevé (.temp.mkv, 13/12/2026) :
             # sans ça, la découpe échouait à chaque passage. On retélécharge ; le reste est en cache.
             refetched = True
+            # Seul le fichier est refait : le statut est remis tel quel (refaire la sélection créait des
+            # doublons de clips, 13/12/2026).
             log.info("[%s] Vidéo source introuvable (%s) : nouveau téléchargement", video_id, row["file_path"])
-            db.update_video(video_id, status="ajoutee", file_path=None)
+            db.update_video(video_id, file_path=None)
+            try:
+                ingest.download(cfg, db, video_id)
+            except Exception as exc:  # noqa: BLE001
+                db.update_video(video_id, status="ajoutee")  # « Réessayer » repartira du téléchargement
+                db.set_error(video_id, f"téléchargement : {exc}")
+                log.error("[%s] Échec du nouveau téléchargement : %s", video_id, exc)
+                return False
+            db.update_video(video_id, status=row["status"])
             continue
         if row["status"] not in STEPS:
             if advanced and row["status"] == FINAL_STATUS:

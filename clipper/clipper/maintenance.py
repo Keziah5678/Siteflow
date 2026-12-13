@@ -11,7 +11,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import cut, pipeline, publish, stats
+from . import cut, ingest, pipeline, publish, stats
 from .config import Config, ConfigError
 from .db import DB
 from .log import get_logger
@@ -43,7 +43,7 @@ def _drop_source(db: DB, v, path: Path, why: str) -> int:
 
 def _is_partial(p: Path) -> bool:
     return p.suffix in (".part", ".ytdl", ".temp") or ".part-" in p.name or ".temp" in p.suffixes or any(
-        x.startswith(".f") and x[2:].isdigit() for x in p.suffixes)
+        ingest.is_fragment(x) for x in p.suffixes)
 
 
 def _drop_partials(cfg: Config, min_age_h: float) -> int:

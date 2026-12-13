@@ -377,20 +377,43 @@ def test_fichier_temporaire_pas_pris_pour_la_video(cfg):
 
 
 def test_source_perdue_retelechargee(cfg, db, monkeypatch):
-    """13/12/2026 : une vidéo enregistrée avec un fichier inachevé (.temp.mkv) échouait à chaque découpe."""
+    """13/12/2026 : une vidéo enregistrée avec un fichier inachevé (.temp.mkv) échouait à chaque découpe.
+    Seul le fichier est retéléchargé : le statut ne revient pas en arrière (sinon doublons de clips)."""
     from clipper import ingest, pipeline
+    vids = cfg.subdir("videos")
     db.add_video("v9", "https://www.youtube.com/watch?v=v9", None, "Vidéo v9", 600)
-    db.update_video("v9", status="titree", file_path=str(cfg.subdir("videos") / "v9.temp.mkv"))
-    calls = []
+    db.update_video("v9", status="titree", file_path=str(vids / "v9.temp.mkv"))
+    (vids / "v9.f251-3.webm").write_bytes(b"x")  # flux son numéroté : pas une vidéo finie
+    assert ingest.find_downloaded(cfg, "v9") is None
+    calls, cut_paths = [], []
 
     def fake_download(c, d, vid):
         calls.append(vid)
-        d.update_video(vid, status="erreur_test")  # on s'arrête là : seul le retéléchargement compte
+        (vids / "v9.mkv").write_bytes(b"x")
+        d.update_video(vid, status="telechargee", file_path=str(vids / "v9.mkv"))
 
-    monkeypatch.setitem(pipeline.STEPS, "ajoutee", ("téléchargement", fake_download))
+    def fake_cut(c, d, vid):
+        cut_paths.append(d.video(vid)["file_path"])
+        d.update_video(vid, status="erreur_test")
+
+    monkeypatch.setattr(ingest, "download", fake_download)
+    monkeypatch.setitem(pipeline.STEPS, "titree", ("découpe", fake_cut))
     pipeline.process_video(cfg, db, "v9")
-    assert calls == ["v9"]
-    assert db.video("v9")["file_path"] is None
+    assert calls == ["v9"] and cut_paths == [str(vids / "v9.mkv")]
+
+
+def test_bornes_retirent_les_doublons(cfg, db, deepgram_raw):
+    from clipper import bounds
+    from tests.conftest import seed_video
+    from clipper.transcript import transcribe
+    seed_video(cfg, db, "vd", deepgram_raw)
+    transcribe(cfg, db, "vd")
+    cand = {"start": 10.0, "end": 100.0, "start_sentence": 20, "end_sentence": 55, "topic": "A", "score": 80}
+    db.save_candidates("vd", [cand])
+    bounds.apply_bounds(cfg, db, "vd")
+    db.save_candidates("vd", [dict(cand, start=11.0)])  # sélection refaite : même passage
+    bounds.apply_bounds(cfg, db, "vd")
+    assert len(db.clips("vd")) == 1
 
 
 def test_jeton_youtube_expire_affiche_deconnecte(cfg, monkeypatch):

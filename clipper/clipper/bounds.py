@@ -71,7 +71,15 @@ def apply_bounds(cfg: Config, db: DB, video_id: str) -> None:
             log.info("[%s] Clip « %s » rejeté : %s", video_id, clip["topic"][:60], reason)
             rejected += 1
         else:
-            db.update_clip(clip["id"], start=start, end=end)
+            import sqlite3
+
+            try:
+                db.update_clip(clip["id"], start=start, end=end)
+            except sqlite3.IntegrityError:
+                # Même passage déjà enregistré (sélection refaite) : le doublon est retiré.
+                with db.tx() as c:
+                    c.execute("DELETE FROM clips WHERE id=? AND status='candidat'", (clip["id"],))
+                continue
             kept += 1
     db.update_video(video_id, status="bornee", error=None)
     log.info("[%s] Bornes : %d clip(s) retenu(s), %d rejeté(s) pour durée", video_id, kept, rejected)
