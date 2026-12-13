@@ -7,7 +7,7 @@ paths:
   prompts_dir: prompts    # prompts modifiables sans toucher au code
 
 ingest:
-  max_height: 1440        # résolution max téléchargée : 1440p si dispo, pour un recadrage vertical net (sortie 1080p)
+  max_height: 1080        # résolution max téléchargée (1440p remplissait le disque de 5 Go du serveur : 13/12/2026)
   min_duration_s: 600     # ignore les vidéos de moins de 10 min (Shorts, bandes-annonces)
   cookies_from_browser:   # ex. "chrome" ou "firefox" si YouTube exige une connexion
   proxy_mode: secours     # secours = proxy seulement si le serveur est bloqué (économise le crédit) ; toujours
@@ -181,3 +181,9 @@ analytics:                 # mesure d'audience sans cookie (analytics.py) : Post
 
 live:
   max_minutes: 180       # durée maximale d'enregistrement d'un live TikTok (le forfait du client compte aussi)
+
+storage:                    # ménage du disque (volume Railway limité à 5 Go), maintenance.cleanup
+  source_keep_hours: 48     # vidéo source effacée 48 h après la fin des clips (texte et bornes figés ensuite)
+  failed_keep_hours: 24     # source d'une vidéo en erreur effacée au bout de 24 h (« Réessayer » la retélécharge)
+  vertical_keep_days: 7     # versions 9:16 téléchargées, refaites à la demande
+  min_free_gb: 3            # place libre exigée avant chaque téléchargement (sinon ménage d'urgence)

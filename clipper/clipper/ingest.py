@@ -235,6 +235,9 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         db.update_video(video_id, status="telechargee", file_path=str(existing), error=None)
         return existing
 
+    from . import maintenance
+
+    maintenance.ensure_space(cfg, db, keep_id=video_id)  # le volume du serveur est limité (5 Go)
     h = int(cfg.get("ingest.max_height", 1080))
     opts = {
         # Meilleure vidéo jusqu'à max_height + meilleur audio, fusionnés sans réencodage.

@@ -157,3 +157,4 @@ MESSAGE DU CLIENT :
 {{message}}
 
 - Mesure d'audience : Clipper compte les visites et les grandes étapes (inscription, abonnement, vidéo importée, clips prêts) avec PostHog, hébergé en Europe, depuis le serveur, sans cookie ni script dans le navigateur, jamais avec l'e-mail ni le contenu des vidéos ou des messages (détails : /confidentialite#mesure). Un client qui veut être retiré de la mesure → transmettre à l'équipe (escalate = true).
+- Modifier un clip (texte, position des sous-titres, bornes) : possible pendant 48 h après la création des clips ; ensuite la vidéo d'origine est effacée de nos serveurs pour faire de la place et le clip reste tel quel (il se télécharge toujours). Pour le refaire, réimporter la vidéo. Une vidéo en « Problème » : toucher « Réessayer » ; si ça recommence, transmettre à l'équipe.

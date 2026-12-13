@@ -8,6 +8,7 @@ puis suppression des fichiers devenus inutiles.
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 
 from . import cut, pipeline, publish, stats
@@ -27,9 +28,51 @@ def source_needed(db: DB, video_id: str) -> bool:
     return False
 
 
+def _age_h(path: Path) -> float:
+    return (time.time() - path.stat().st_mtime) / 3600
+
+
+def _drop_source(db: DB, v, path: Path, why: str) -> int:
+    size = path.stat().st_size
+    path.unlink()
+    if v["status"] not in ("en_revue",):  # vidéo pas terminée : « Réessayer » la retéléchargera
+        db.update_video(v["id"], status="ajoutee", file_path=None)
+    log.info("[%s] Vidéo source supprimée (%s, %.1f Go)", v["id"], why, size / 1e9)
+    return size
+
+
 def cleanup(cfg: Config, db: DB) -> int:
-    """Supprime sources revues et clips déjà envoyés. Renvoie le nombre d'octets libérés."""
+    """Ménage du disque (volume Railway limité). Renvoie le nombre d'octets libérés :
+    - téléchargements interrompus (`.part`, `.ytdl`, fragments) de plus de 2 h ;
+    - anciennes versions 9:16 `_tiktok.mp4` (remplacées par `_9x16.mp4`) et versions 9:16 de plus de
+      `storage.vertical_keep_days` jours (refaites au prochain téléchargement) ;
+    - source d'une vidéo terminée dès que tous ses clips sont décidés, et dans tous les cas après
+      `storage.source_keep_hours` h (les clients ne « décident » jamais leurs clips : sans ça le disque
+      se remplissait) ; ensuite le texte et les bornes d'un clip ne peuvent plus être modifiés ;
+    - source d'une vidéo en erreur après `storage.failed_keep_hours` h.
+    Les clips eux-mêmes sont gardés (lecture et téléchargement)."""
     freed = 0
+    videos_dir = cfg.subdir("videos")
+    for p in videos_dir.iterdir():
+        if p.is_file() and (p.suffix in (".part", ".ytdl", ".temp") or ".part-" in p.name
+                            or any(x.startswith(".f") and x[2:].isdigit() for x in p.suffixes)) and _age_h(p) > 2:
+            freed += p.stat().st_size
+            p.unlink()
+    keep_days = float(cfg.get("storage.vertical_keep_days", 7))
+    for p in cfg.subdir("clips").glob("*.mp4"):
+        if p.name.endswith("_tiktok.mp4") or (p.name.endswith("_9x16.mp4") and _age_h(p) > keep_days * 24):
+            freed += p.stat().st_size
+            p.unlink()
+    keep_h = float(cfg.get("storage.source_keep_hours", 48))
+    failed_h = float(cfg.get("storage.failed_keep_hours", 24))
+    for v in db.videos():
+        path = Path(v["file_path"]) if v["file_path"] else None
+        if not path or not path.exists() or v["status"] == "enregistrement":
+            continue
+        if v["status"] == "en_revue" and _age_h(path) > keep_h:
+            freed += _drop_source(db, v, path, f"gardée {keep_h:g} h")
+        elif v["status"] != "en_revue" and v["error"] and _age_h(path) > failed_h:
+            freed += _drop_source(db, v, path, "vidéo en erreur")
     if cfg.get("storage.delete_source_when_reviewed", True):
         for v in db.videos(["en_revue"]):
             path = Path(v["file_path"]) if v["file_path"] else None
@@ -45,6 +88,28 @@ def cleanup(cfg: Config, db: DB) -> int:
                 freed += path.stat().st_size
                 path.unlink()
     return freed
+
+
+def ensure_space(cfg: Config, db: DB, keep_id: str | None = None) -> None:
+    """Avant un téléchargement : il faut `storage.min_free_gb` Go libres. Sinon ménage normal, puis
+    sources des vidéos terminées des plus anciennes aux plus récentes. Lève OSError si ça ne suffit pas."""
+    need = float(cfg.get("storage.min_free_gb", 3)) * 1e9
+    free = lambda: shutil.disk_usage(cfg.data_dir).free  # noqa: E731
+    if free() >= need:
+        return
+    freed = cleanup(cfg, db)
+    done = [v for v in db.videos(["en_revue"]) if v["id"] != keep_id and v["file_path"] and Path(v["file_path"]).exists()]
+    done.sort(key=lambda v: Path(v["file_path"]).stat().st_mtime)
+    for v in done:
+        if free() >= need:
+            break
+        freed += _drop_source(db, v, Path(v["file_path"]), "place manquante pour une nouvelle vidéo")
+    if freed:
+        log.warning("Disque presque plein : %.1f Go libérés", freed / 1e9)
+    if free() < need / 3:
+        _alert(cfg, db, "disque_plein", "💾 Disque du serveur plein",
+               "Plus assez de place pour télécharger une vidéo : agrandissez le volume Railway.", "/settings")
+        raise OSError("Le serveur manque de place pour cette vidéo")
 
 
 def disk_usage(cfg: Config) -> tuple[int, int]:

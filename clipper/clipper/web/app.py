@@ -803,6 +803,12 @@ def create_app(cfg: Config) -> FastAPI:
                     runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
             except Exception as exc:  # noqa: BLE001
                 get_logger("web").error("Reprise des lives : %s", exc)
+            try:  # ménage du disque dès le démarrage (un disque plein bloque tous les téléchargements)
+                freed = maintenance.cleanup(cfg, DB(cfg.db_path))
+                if freed:
+                    get_logger("web").info("Ménage au démarrage : %.1f Go libérés", freed / 1e9)
+            except Exception as exc:  # noqa: BLE001
+                get_logger("web").error("Ménage au démarrage : %s", exc)
         threading.Thread(target=recover_lives, daemon=True, name="clipper-lives").start()
 
     if cfg.server_mode or cfg.get("scheduler.enabled", False):

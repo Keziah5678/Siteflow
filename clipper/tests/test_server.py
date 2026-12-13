@@ -154,6 +154,45 @@ def test_menage_du_disque(cfg, db, tmp_path):
     assert maintenance.cleanup(cfg, db) == 50 and not clip_file.exists()
 
 
+def test_menage_disque_plein(cfg, db, monkeypatch):
+    """Les clients ne décident jamais leurs clips : leur source part quand même au bout de 48 h ;
+    téléchargements interrompus et vidéos en erreur aussi ; ménage d'urgence avant un téléchargement."""
+    import os
+    import time as _t
+    from collections import namedtuple
+    old = _t.time() - 72 * 3600
+    vids = cfg.subdir("videos")
+    def make(name, size):
+        p = vids / name
+        p.write_bytes(b"x" * size)
+        os.utime(p, (old, old))
+        return p
+    src = make("c.mkv", 100)
+    db.add_video("c", "u", None, "C", 600)
+    db.save_candidates("c", [{"start": 0, "end": 150, "topic": "a", "score": 80}])
+    db.update_video("c", status="en_revue", file_path=str(src))
+    part = make("x.mkv.part", 30)
+    frag = make("x.f137.mp4", 20)
+    bad = make("e.mkv", 40)
+    db.add_video("e", "u", None, "E", 600)
+    db.update_video("e", status="telechargee", file_path=str(bad), error="Disque plein")
+    assert maintenance.cleanup(cfg, db) == 190
+    assert not any(p.exists() for p in (src, part, frag, bad))
+    assert db.video("e")["status"] == "ajoutee" and db.video("c")["status"] == "en_revue"
+    # Urgence : une source récente part si la place manque, sinon le téléchargement est refusé.
+    recent = vids / "r.mkv"
+    recent.write_bytes(b"x" * 10)
+    db.add_video("r", "u", None, "R", 600)
+    db.update_video("r", status="en_revue", file_path=str(recent))
+    Usage = namedtuple("Usage", "total used free")
+    monkeypatch.setattr(maintenance.shutil, "disk_usage", lambda p: Usage(1, 1, 0 if recent.exists() else 10**10))
+    maintenance.ensure_space(cfg, db, keep_id="autre")
+    assert not recent.exists()
+    monkeypatch.setattr(maintenance.shutil, "disk_usage", lambda p: Usage(1, 1, 0))
+    with pytest.raises(OSError):
+        maintenance.ensure_space(cfg, db)
+
+
 def test_ajustement_refuse_si_source_supprimee(server, cfg, db):
     login(server)
     db.add_video("v", "u", None, "V", 600)
