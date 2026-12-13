@@ -248,11 +248,18 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         "fragment_retries": 10,
         "continuedl": True,  # reprise d'un téléchargement interrompu
     }
+    # Jamais remplir le disque : sans place, la base de données elle-même plante (assistant, comptes…).
+    # Image + son puis fusion ≈ 2 × la taille : chaque flux a droit à la moitié de la place, moins 1 Go de réserve.
+    import shutil
+
+    budget = (shutil.disk_usage(cfg.data_dir).free - 1e9) / 2
+    opts["max_filesize"] = int(max(budget, 50e6))
     log.info("[%s] Téléchargement (≤ %sp)…", video_id, h)
     info = extract(cfg, row["url"], opts, download=True)
     path = find_downloaded(cfg, video_id)
     if not path:
-        raise RuntimeError("yt-dlp n'a produit aucun fichier vidéo")
+        raise RuntimeError("Vidéo trop lourde pour la place libre du serveur" if budget < 4e9
+                           else "yt-dlp n'a produit aucun fichier vidéo")
     meta = {k: info.get(k) for k in META_FIELDS}
     db.update_video(
         video_id, status="telechargee", file_path=str(path), error=None, meta=meta,

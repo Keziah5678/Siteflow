@@ -109,7 +109,7 @@ def cleanup(cfg: Config, db: DB) -> int:
     return freed
 
 
-def ensure_space(cfg: Config, db: DB, keep_id: str | None = None) -> None:
+def ensure_space(cfg: Config, db: DB, keep_id: str | None = None, strict: bool = True) -> None:
     """Avant un téléchargement : il faut `storage.min_free_gb` Go libres. Sinon ménage normal, puis
     sources des vidéos terminées des plus anciennes aux plus récentes. Lève OSError si ça ne suffit pas."""
     need = float(cfg.get("storage.min_free_gb", 3)) * 1e9
@@ -125,7 +125,7 @@ def ensure_space(cfg: Config, db: DB, keep_id: str | None = None) -> None:
         freed += _drop_source(db, v, Path(v["file_path"]), "place manquante pour une nouvelle vidéo")
     if freed:
         log.warning("Disque presque plein : %.1f Go libérés", freed / 1e9)
-    if free() < need / 3:
+    if free() < need / 3 and strict:
         _alert(cfg, db, "disque_plein", "💾 Disque du serveur plein",
                "Plus assez de place pour télécharger une vidéo : agrandissez le volume Railway.", "/settings")
         raise OSError("Le serveur manque de place pour cette vidéo")
@@ -273,3 +273,10 @@ def tick(cfg: Config, db: DB) -> None:
     freed = cleanup(cfg, db)
     if freed:
         log.info("Ménage : %.1f Go libérés", freed / 1e9)
+    try:  # garde toujours de la place libre d'avance (un disque plein fait planter tout le site)
+        ensure_space(cfg, db, strict=False)
+        if shutil.disk_usage(cfg.data_dir).free < 1e9:
+            _alert(cfg, db, "disque_plein", "💾 Disque du serveur presque plein",
+                   "Moins d'1 Go libre : agrandissez le volume Railway.", "/settings")
+    except Exception as exc:  # noqa: BLE001
+        log.error("Place disque : %s", exc)
