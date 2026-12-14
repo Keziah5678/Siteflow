@@ -208,6 +208,30 @@ def check_cookies(cfg: Config, db: DB, every_hours: float = 24) -> bool | None:
     return None
 
 
+def activations(cfg: Config, db: DB) -> None:
+    """Rattrapage des nouveaux abonnés (14/12/2026) : paiement fait sans revenir sur Clipper, ou
+    parrainage pas encore traité. Sinon le filleul d'un ambassadeur n'avait pas son 2ᵉ mois offert."""
+    from . import accounts, automation, billing, growth
+
+    try:
+        for uid in billing.recover_checkouts(db):
+            log.info("Abonnement rattrapé pour le compte %s (pas de retour après le paiement)", uid)
+            user = db.user(uid)
+            if accounts.is_active(user):
+                automation.new_subscriber(cfg, db, user)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Rattrapage des paiements : %s", exc)
+    rows = db.conn.execute("SELECT id FROM users WHERE referred_by IS NOT NULL AND COALESCE(referral_rewarded, 0)=0"
+                           " AND stripe_sub IS NOT NULL").fetchall()
+    for r in rows:
+        user = db.user(r["id"])
+        if accounts.is_active(user) and user["billing"] != accounts.GIFT:
+            try:
+                growth.on_activated(cfg, db, user)
+            except Exception as exc:  # noqa: BLE001
+                log.error("Parrainage du compte %s : %s", r["id"], exc)
+
+
 def tick(cfg: Config, db: DB) -> None:
     """Un passage complet. Chaque partie est isolée : l'échec de l'une n'empêche pas les autres."""
     try:
@@ -216,6 +240,7 @@ def tick(cfg: Config, db: DB) -> None:
         billing.sync_all(db)  # résiliations, impayés et renouvellements des abonnements clients
     except Exception as exc:  # noqa: BLE001
         log.error("Synchronisation des abonnements : %s", exc)
+    activations(cfg, db)
     try:
         pipeline.run(cfg, db)
     except ConfigError as exc:

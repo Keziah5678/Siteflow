@@ -855,7 +855,14 @@ def create_app(cfg: Config) -> FastAPI:
         lots = contest.prizes(cfg)
         return {"open": contest.enabled(cfg), "top": lots[0]["label"] if lots else ""}
 
-    templates.env.globals.update(founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p),
+    def invited_by_link(request: Request) -> bool:
+        """Visiteur arrivé par un lien de parrainage (cookie encore valable) : 2ᵉ mois offert affiché."""
+        try:
+            return bool(growth.referrer_by_code(DB(cfg.db_path), request.cookies.get(growth.REF_COOKIE)))
+        except Exception:  # noqa: BLE001
+            return False
+
+    templates.env.globals.update(invited_by_link=invited_by_link, founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p),
                                  contest_info=contest_info, scene_url=lambda slot, v="": scenes.url(cfg, slot, v))
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")

@@ -177,3 +177,42 @@ def test_vitrine_et_pages_publiques(site, cfg, db, tmp_path):
     assert "25 %" in visitor.get("/ambassadeurs").text
     assert "Sitemap:" in visitor.get("/robots.txt").text
     assert "<loc>https://testserver/ambassadeurs</loc>" in visitor.get("/sitemap.xml").text
+
+
+def test_deuxieme_mois_offert_meme_sans_retour_sur_clipper(site, cfg, db, stripe, monkeypatch):
+    """14/12/2026 : le filleul d'un ambassadeur a son 2ᵉ mois offert quelle que soit l'offre, même s'il ferme
+    la page après le paiement Stripe (rattrapage au passage horaire). Facture à 0 € → aucune commission."""
+    from clipper import maintenance, notify
+    told = []
+    monkeypatch.setattr(notify, "notify", lambda cfg, db, uid, title, body, url="/": told.append((uid, title)) or 1)
+    cfg.save_override("growth.founder_percent", 0)
+    amb_device = device(site)
+    amb_device.post("/inscription", data={"email": "influ@exemple.fr", "password": "motdepasse1", "cgv": "1"},
+                    follow_redirects=False)
+    amb = db.user_by_email("influ@exemple.fr")
+    growth.set_ambassador(db, amb["email"], 25)
+    amb = db.user(amb["id"])
+    fan = device(site, ANDROID)
+    fan.get(f"/r/{amb['ref_code']}")
+    page = fan.get("/inscription?offre=essentiel").text
+    assert "2ᵉ mois est offert" in page
+    fan.post("/inscription", data={"email": "fan@exemple.fr", "password": "motdepasse1", "cgv": "1"},
+             follow_redirects=False)
+    fan.post("/api/checkout", json={"plan": "clipper", "interval": "month"})
+    filleul = db.user_by_email("fan@exemple.fr")
+    assert filleul["referred_by"] == amb["id"] and not filleul["stripe_sub"]
+    # Il a payé mais n'est jamais revenu sur Clipper : la session terminée est retrouvée.
+    real = stripe.__call__
+
+    def with_list(method, path, data=None):
+        if path == "/checkout/sessions" and method == "GET":
+            return {"data": [{"id": "cs_test_1", "mode": "subscription", "client_reference_id": str(filleul["id"])}]}
+        return real(method, path, data)
+    monkeypatch.setattr(billing, "stripe_request", with_list)
+    maintenance.activations(cfg, db)
+    filleul = db.user(filleul["id"])
+    assert accounts.is_active(filleul) and filleul["referral_rewarded"] == 1
+    assert stripe.credits() == [(f"cus_{filleul['id']}", -4900)]
+    assert (filleul["id"], "🎁 Votre 2ᵉ mois est offert") in told
+    maintenance.activations(cfg, db)
+    assert len(stripe.credits()) == 1  # jamais deux fois

@@ -73,6 +73,9 @@
     {% else %}
     <h1>{{ 'Créez votre compte' if mode == 'signup' else 'Bon retour !' }}</h1>
     <p class="login-sub">{{ 'Votre e-mail, un mot de passe, et vos premiers clips dans quelques minutes.' if mode == 'signup' else 'Connectez-vous pour retrouver vos clips.' }}</p>
+    {% if mode == 'signup' and not amb_signup and invited_by_link(request) %}
+    <p class="invite-note" role="status">🎁 <strong>Invitation :</strong> votre <strong>2ᵉ mois est offert</strong>, quelle que soit l'offre choisie. Il est déduit automatiquement de votre deuxième facture.</p>
+    {% endif %}
     <form class="card login-card" method="post" action="{{ '/inscription' if mode == 'signup' else '/login' }}">
       <label class="field-label" for="email">Adresse e-mail</label>
       <input id="email" name="email" type="{{ 'email' if mode == 'signup' else 'text' }}" autocomplete="{{ 'email' if mode == 'signup' else 'username' }}"

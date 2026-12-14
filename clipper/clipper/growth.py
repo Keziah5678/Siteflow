@@ -142,7 +142,7 @@ def _credit_month(cfg: Config, db: DB, user, kind: str, other_id: int) -> float:
         return 0.0
     billing.stripe_request("POST", f"/customers/{user['stripe_customer']}/balance_transactions", {
         "amount": -int(round(amount * 100)), "currency": "eur",
-        "description": "Parrainage Clipper : 1 mois offert"})
+        "description": "Parrainage Clipper : 1 mois offert" if kind != "filleul" else "Parrainage Clipper : 2e mois offert"})
     with db.tx() as c:
         c.execute("INSERT INTO rewards(user_id, kind, other_id, amount_eur, created_at) VALUES (?,?,?,?,?)",
                   (user["id"], kind, other_id, amount, now()))
@@ -159,15 +159,22 @@ def on_activated(cfg: Config, db: DB, user) -> None:
     referrer = db.user(user["referred_by"])
     db.update_user(user["id"], referral_rewarded=1)  # avant Stripe : jamais deux fois
     try:
-        _credit_month(cfg, db, user, "filleul", referrer["id"] if referrer else 0)
+        # 2ᵉ mois offert au filleul, quelle que soit l'offre : crédit = 1 mois de son abonnement, déduit de
+        # sa prochaine facture. Facture à 0 € → ni Clipper ni l'ambassadeur ne touchent rien ce mois-là.
+        if _credit_month(cfg, db, user, "filleul", referrer["id"] if referrer else 0):
+            from . import notify
+
+            notify.notify(cfg, db, user["id"], "🎁 Votre 2ᵉ mois est offert",
+                          "Vous vous êtes abonné avec un lien de parrainage : votre prochain mois ne vous sera pas facturé.",
+                          "/compte")
     except Exception as exc:  # noqa: BLE001
         log.error("Mois offert au filleul %s : %s", user["id"], exc)
     if referrer is None:
         return
     if referrer["affiliate_pct"]:
         tell_referrer(cfg, db, referrer, "💸 Nouveau filleul abonné !",
-                      "Un filleul vient de s'abonner grâce à votre lien : vous toucherez votre commission à chacun "
-                      "de ses paiements.")
+                      "Un filleul vient de s'abonner grâce à votre lien : vous touchez votre commission à chacun "
+                      "de ses paiements. Son 2ᵉ mois est offert : ce mois-là, il ne paie rien et ne rapporte rien.")
         return  # un ambassadeur touche une commission à la place du mois offert
     if accounts.is_active(referrer):
         try:

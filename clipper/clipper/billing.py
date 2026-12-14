@@ -190,6 +190,31 @@ def confirm_checkout(db: DB, user, session_id: str) -> bool:
     return True
 
 
+def recover_checkouts(db: DB, days: int = 3) -> list[int]:
+    """Paiements faits sans retour sur Clipper (page fermée après Stripe) : la session de paiement
+    terminée est retrouvée par `client_reference_id` et l'abonnement activé. Renvoie les comptes activés."""
+    import time
+
+    if not enabled():
+        return []
+    sessions = stripe_request("GET", "/checkout/sessions", {
+        "status": "complete", "limit": 100, "created[gte]": int(time.time()) - days * 86400}).get("data", [])
+    done = []
+    for s in sessions:
+        ref = s.get("client_reference_id") or ""
+        if s.get("mode") != "subscription" or not ref.isdigit():
+            continue
+        user = db.user(int(ref))
+        if user is None or user["stripe_sub"]:
+            continue
+        try:
+            if confirm_checkout(db, user, s["id"]):
+                done.append(user["id"])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Paiement à rattacher au compte %s : %s", ref, exc)
+    return done
+
+
 def sync_user(db: DB, user) -> None:
     if user["stripe_sub"]:
         apply_subscription(db, user["id"], stripe_request("GET", f"/subscriptions/{user['stripe_sub']}"))
