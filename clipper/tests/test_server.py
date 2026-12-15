@@ -474,3 +474,68 @@ def test_cache_des_fichiers_statiques_et_donnees_structurees(server):
     r = server.get("/static/logo.svg")
     assert r.headers["cache-control"] == "public, max-age=604800"
     assert server.get("/static/style.css").headers["cache-control"] == "public, max-age=3600"
+
+
+def _vieux(p, heures=3):
+    import os
+    import time
+    t = time.time() - heures * 3600
+    os.utime(p, (t, t))
+    return p
+
+
+def test_menage_des_fichiers_orphelins(cfg, db):
+    from clipper import maintenance
+    db.add_video("abc", "https://www.youtube.com/watch?v=abc", None, "Vidéo", 600)
+    videos = cfg.subdir("videos")
+    garde = videos / "abc.mp4"
+    garde.write_bytes(b"x" * 10)
+    _vieux(garde)
+    db.update_video("abc", status="en_revue", file_path=str(garde))
+    doublon = videos / "abc.webm"
+    doublon.write_bytes(b"x")
+    _vieux(doublon)
+    orphelin = videos / "zzz.mp4"
+    orphelin.write_bytes(b"x")
+    _vieux(orphelin)
+    recent = videos / "yyy.mp4"
+    recent.write_bytes(b"x")  # peut-être en cours chez un autre ouvrier
+    clip_orphelin = cfg.subdir("clips") / "zzz_9.mp4"
+    clip_orphelin.write_bytes(b"x")
+    _vieux(clip_orphelin)
+    images = cfg.subdir("frames") / "zzz_9"
+    images.mkdir()
+    (images / "00.jpg").write_bytes(b"x")
+    _vieux(images)
+    assert maintenance.orphans(cfg, db) > 0
+    assert garde.exists() and recent.exists()
+    assert not doublon.exists() and not orphelin.exists() and not clip_orphelin.exists() and not images.exists()
+
+
+def test_videos_en_echec_relancees_toutes_seules(cfg, db):
+    from clipper import maintenance
+    db.add_video("abc", "https://www.youtube.com/watch?v=abc", None, "Vidéo", 600)
+    for _ in range(3):
+        db.set_error("abc", "disque plein")
+    assert maintenance.revive(cfg, db) == 0  # échec trop récent
+    with db.tx() as c:
+        c.execute("UPDATE videos SET updated_at='2020-01-01T00:00:00+00:00' WHERE id='abc'")
+    assert maintenance.revive(cfg, db) == 1
+    v = db.video("abc")
+    assert v["attempts"] == 0 and v["auto_retries"] == 1
+    with db.tx() as c:
+        c.execute("UPDATE videos SET attempts=3, auto_retries=3, updated_at='2020-01-01T00:00:00+00:00'")
+    assert maintenance.revive(cfg, db) == 0  # 3 relances au plus
+
+
+def test_bilan_de_sante_horaire(cfg, db, monkeypatch):
+    from clipper import maintenance
+    sent = []
+    monkeypatch.setattr(maintenance, "_alert", lambda *a: sent.append(a[2]))
+    db.add_video("abc", "https://www.youtube.com/watch?v=abc", None, "Vidéo", 600)
+    rep = maintenance.health(cfg, db)
+    assert rep["stuck_videos"] == [] and maintenance.last_health(cfg)["free_gb"] == rep["free_gb"]
+    with db.tx() as c:
+        c.execute("UPDATE videos SET updated_at='2020-01-01T00:00:00+00:00'")
+    rep = maintenance.health(cfg, db)
+    assert rep["stuck_videos"] == ["abc"] and not rep["ok"] and sent == ["bloquees"]

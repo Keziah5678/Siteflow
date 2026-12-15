@@ -74,6 +74,8 @@ stats:
 
 run:
   max_attempts: 3         # après 3 échecs, une vidéo est sautée (relance : clipper run --force)
+  revive_after_hours: 6   # vidéo arrêtée après ces échecs : relancée toute seule 6 h plus tard…
+  revive_max: 3           # … au plus 3 fois (maintenance.revive)
 
 # Tarifs pour le coût estimé affiché par `clipper status` (USD).
 pricing:

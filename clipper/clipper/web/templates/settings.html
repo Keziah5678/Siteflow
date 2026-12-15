@@ -9,6 +9,17 @@
 {% endblock %}
 
 {% block content %}
+{% if health %}
+<section class="card section-card health-card" aria-labelledby="t-health">
+  <h2 id="t-health">État du site</h2>
+  {% if health.ok %}
+  <p class="health-line ok">Tout va bien.</p>
+  {% else %}
+  <ul class="health-list">{% for p in health.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="hint">Vérifié toutes les heures · {{ "%.1f"|format(health.free_gb)|replace(".", ",") }} Go libres · paiements : {{ health.payments }} · YouTube : {{ 'connecté' if health.youtube else 'non connecté' }} · liens : {{ 'ouverts' if health.links else 'fermés' }} · vidéos en échec : {{ health.failed_videos }} (relancées toutes seules toutes les 6 h, 3 fois au plus).</p>
+</section>
+{% endif %}
 <section class="card section-card">
   <h2>Clés des services</h2>
   <p class="hint">Les clés sont enregistrées sur {{ 'le serveur' if server else 'votre ordinateur' }} (fichier <code>.env</code>). Elles ne sont jamais réaffichées.</p>

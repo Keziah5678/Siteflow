@@ -109,6 +109,132 @@ def cleanup(cfg: Config, db: DB) -> int:
     return freed
 
 
+def _rm(p: Path) -> int:
+    if p.is_dir():
+        size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+        shutil.rmtree(p, ignore_errors=True)
+        return size
+    size = p.stat().st_size
+    p.unlink()
+    return size
+
+
+def orphans(cfg: Config, db: DB, min_age_h: float = 2) -> int:
+    """Fichiers qui ne servent plus à rien (vidéo ou clip effacé de la base, doublon d'une source,
+    images de miniatures d'un clip disparu). Jamais un fichier de moins de `min_age_h` h : un
+    téléchargement ou une découpe peut être en cours chez un autre ouvrier."""
+    freed = 0
+    with db.tx() as c:
+        videos = {r["id"]: r for r in c.execute("SELECT id, status, file_path FROM videos")}
+        clips = c.execute("SELECT id, video_id, clip_path, thumb_path FROM clips").fetchall()
+    clip_ids = {str(r["id"]) for r in clips}
+    used = set()
+    for r in clips:
+        for col in ("clip_path", "thumb_path"):
+            if r[col]:
+                q = Path(r[col])
+                used |= {q.name, f"{q.stem}_9x16.mp4", f"{q.stem}_tiktok.mp4"}
+    for p in cfg.subdir("videos").iterdir():
+        if not p.is_file() or _is_partial(p) or _age_h(p) < min_age_h:
+            continue
+        v = videos.get(p.name.split(".")[0])
+        if v is None or (v["status"] not in ("ajoutee", "enregistrement", "attente_fichier")
+                         and v["file_path"] and Path(v["file_path"]).name != p.name
+                         and Path(v["file_path"]).exists()):
+            freed += _rm(p)
+            log.info("Fichier orphelin supprimé : videos/%s", p.name)
+    for folder in ("clips", "thumbs"):
+        for p in cfg.subdir(folder).iterdir():
+            if p.is_file() and p.name not in used and _age_h(p) >= min_age_h:
+                freed += _rm(p)
+                log.info("Fichier orphelin supprimé : %s/%s", folder, p.name)
+    for p in cfg.subdir("frames").iterdir():
+        if _age_h(p) < min_age_h:
+            continue
+        if p.is_dir():  # <vidéo>_<clip> : images pour choisir la miniature
+            if p.name.rsplit("_", 1)[-1] not in clip_ids:
+                freed += _rm(p)
+        elif p.name.endswith("_poster.jpg") and p.name[: -len("_poster.jpg")] not in videos:
+            freed += _rm(p)
+    return freed
+
+
+def revive(cfg: Config, db: DB) -> int:
+    """« Réactive tout » : une vidéo arrêtée après `run.max_attempts` échecs est relancée toute seule
+    (compteur remis à zéro) quand sa dernière erreur date de plus de `run.revive_after_hours` h, au plus
+    `run.revive_max` fois. Souvent la panne venait d'ailleurs (disque plein, clé, plateforme)."""
+    max_attempts = int(cfg.get("run.max_attempts", 3))
+    after = float(cfg.get("run.revive_after_hours", 6))
+    limit = int(cfg.get("run.revive_max", 3))
+    since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - after * 3600))
+    with db.tx() as c:
+        rows = c.execute(
+            "SELECT id FROM videos WHERE attempts >= ? AND auto_retries < ? AND updated_at < ?"
+            " AND status NOT IN ('en_revue', 'enregistrement', 'attente_fichier')",
+            (max_attempts, limit, since)).fetchall()
+        for r in rows:
+            c.execute("UPDATE videos SET attempts=0, auto_retries=auto_retries+1 WHERE id=?", (r["id"],))
+    for r in rows:
+        log.info("[%s] Vidéo relancée automatiquement après plusieurs échecs", r["id"])
+    return len(rows)
+
+
+_state: dict[str, object] = {}  # résultats du dernier passage (clé Stripe…) repris par le bilan de santé
+
+
+def last_health(cfg: Config) -> dict | None:
+    """Dernier bilan de santé enregistré (ou None)."""
+    import json
+
+    try:
+        return json.loads((cfg.data_dir / "health.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def health(cfg: Config, db: DB) -> dict:
+    """Bilan de santé horaire : place disque, paiements, YouTube, liens, vidéos en erreur ou bloquées.
+    Écrit `data/health.json` (Réglages → « État du site ») et prévient l'administrateur d'un problème
+    (alertes limitées : une par sujet et par jour)."""
+    import json
+
+    from . import billing, watch
+
+    max_attempts = int(cfg.get("run.max_attempts", 3))
+    stuck_since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - 2 * 3600))
+    with db.tx() as c:
+        failed = c.execute("SELECT COUNT(*) FROM videos WHERE attempts >= ?", (max_attempts,)).fetchone()[0]
+        pending = c.execute(
+            "SELECT id FROM videos WHERE status NOT IN ('en_revue', 'enregistrement', 'attente_fichier')"
+            " AND attempts < ? AND paused IS NULL AND updated_at < ?", (max_attempts, stuck_since)).fetchall()
+    stuck = [r["id"] for r in pending if r["id"] not in pipeline._claimed]
+    free_gb = shutil.disk_usage(cfg.data_dir).free / 1e9
+    report = {
+        "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "free_gb": round(free_gb, 2),
+        "payments": "absents" if not billing.enabled() else ("panne" if _state.get("stripe_down") else "ok"),
+        "youtube": youtube_connected(cfg),
+        "links": watch.links_ok(cfg),
+        "failed_videos": failed,
+        "stuck_videos": stuck,
+    }
+    problems = []
+    if free_gb < 1:
+        problems.append(f"moins d'1 Go libre ({free_gb:.1f} Go)")
+    if report["payments"] == "panne":
+        problems.append("paiements en panne (clé Stripe)")
+    if stuck:
+        problems.append(f"{len(stuck)} vidéo(s) bloquée(s) depuis plus de 2 h")
+    report["ok"] = not problems
+    report["problems"] = problems
+    (cfg.data_dir / "health.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    if stuck:
+        _alert(cfg, db, "bloquees", "⏳ Vidéos bloquées", f"{len(stuck)} vidéo(s) n'avancent plus : "
+               + ", ".join(stuck[:3]), "/")
+    log.info("Bilan de santé : %s", "tout va bien" if not problems else " ; ".join(problems))
+    return report
+
+
 def ensure_space(cfg: Config, db: DB, keep_id: str | None = None, strict: bool = True,
                  need_gb: float | None = None) -> None:
     """Avant un téléchargement : il faut `storage.min_free_gb` Go libres. Sinon ménage normal, puis
@@ -280,11 +406,17 @@ def tick(cfg: Config, db: DB) -> None:
 
         if billing.enabled():
             billing.stripe_request("GET", "/balance")  # la clé marche-t-elle encore ?
+        _state["stripe_down"] = False
     except billing.StripeKeyError:
+        _state["stripe_down"] = True
         stripe_key_alert(cfg, db)
     except Exception:  # noqa: BLE001
         pass
     activations(cfg, db)
+    try:
+        revive(cfg, db)  # vidéos arrêtées après plusieurs échecs : nouvel essai toutes les quelques heures
+    except Exception as exc:  # noqa: BLE001
+        log.error("Relance des vidéos : %s", exc)
     try:
         pipeline.run(cfg, db)
     except ConfigError as exc:
@@ -346,8 +478,16 @@ def tick(cfg: Config, db: DB) -> None:
     except Exception as exc:  # noqa: BLE001
         log.error("Résumé du jour : %s", exc)
     freed = cleanup(cfg, db)
+    try:
+        freed += orphans(cfg, db)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Ménage des fichiers orphelins : %s", exc)
     if freed:
         log.info("Ménage : %.1f Go libérés", freed / 1e9)
+    try:
+        health(cfg, db)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Bilan de santé : %s", exc)
     try:  # garde toujours de la place libre d'avance (un disque plein fait planter tout le site)
         # Passage horaire : simple marge de sécurité (avant, il visait 3 Go et effaçait chaque heure la
         # source d'une vidéo toute fraîche : clips impossibles à modifier).

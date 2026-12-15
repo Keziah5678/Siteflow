@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import logging.handlers
 from pathlib import Path
 
 FORMAT = "%(asctime)s  %(levelname)-7s %(message)s"
@@ -23,7 +24,9 @@ def setup_logging(log_dir: Path, verbose: bool = False) -> None:
     console = logging.StreamHandler()
     console.setLevel(logging.DEBUG if verbose else logging.INFO)
     console.setFormatter(_FrenchLevels(FORMAT, "%H:%M:%S"))
-    fichier = logging.FileHandler(log_dir / "clipper.log", encoding="utf-8")
+    # Journal tournant : 5 Mo par fichier, 3 anciens gardés (le disque est petit).
+    fichier = logging.handlers.RotatingFileHandler(
+        log_dir / "clipper.log", maxBytes=5_000_000, backupCount=3, encoding="utf-8")
     fichier.setLevel(logging.DEBUG)
     fichier.setFormatter(_FrenchLevels(FORMAT, "%Y-%m-%d %H:%M:%S"))
     root.addHandler(console)

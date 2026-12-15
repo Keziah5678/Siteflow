@@ -43,7 +43,16 @@
       <li><div class="lp-clip is-video"><video src="/static/demo/clip{{ n }}.mp4" poster="/static/demo/clip{{ n }}.jpg" autoplay muted loop playsinline preload="metadata" data-demo-clip></video><span class="lp-score">🔥 {{ score }}</span></div><span class="lp-mono">{{ dur }}</span></li>
       {% endfor %}
     </ul>
-    <script>if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelectorAll("[data-demo-clip]").forEach((v) => { v.removeAttribute("autoplay"); v.pause(); });</script>
+    <script>(() => {
+      // Clips de démo : arrêtés si l'utilisateur limite les animations ou ses données mobiles,
+      // et mis en pause hors de l'écran (batterie, data).
+      const clips = document.querySelectorAll("[data-demo-clip]");
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches || (navigator.connection && navigator.connection.saveData);
+      clips.forEach((v) => { if (still) { v.removeAttribute("autoplay"); v.preload = "none"; v.pause(); } });
+      if (still || !("IntersectionObserver" in window)) return;
+      const io = new IntersectionObserver((es) => es.forEach((e) => { e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause(); }));
+      clips.forEach((v) => io.observe(v));
+    })();</script>
   </div>
 </section>
 {% endblock %}

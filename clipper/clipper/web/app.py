@@ -1498,6 +1498,7 @@ def create_app(cfg: Config) -> FastAPI:
             "proxy_mode": cfg.get("ingest.proxy_mode", "secours"),
             "proxy_max_height": int(cfg.get("ingest.proxy_max_height", 720)),
             "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
+            "health": maintenance.last_health(cfg),
             "plans": accounts.plans(cfg),
             "biz": business.settings(cfg), "scenes": scenes.state(cfg),
         })

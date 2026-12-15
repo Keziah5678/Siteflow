@@ -60,6 +60,7 @@ VIDEO_COLUMNS = {
     "paused": "TEXT",                            # traitement en pause (clé manquante ou épuisée) : raison
     "note": "TEXT",                              # explication affichée quand la vidéo n'a donné aucun clip
     "poster": "TEXT",                            # image d'aperçu tirée de la vidéo (accueil)
+    "auto_retries": "INTEGER NOT NULL DEFAULT 0",  # relances automatiques après plusieurs échecs (maintenance.revive)
 }
 
 USER_COLUMNS = {
