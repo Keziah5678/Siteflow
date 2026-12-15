@@ -1636,3 +1636,4 @@ body.lp #tarifs > h2, body.lp #tarifs > .lp-kicker { text-align: center; }
 
 /* Inscription par un lien de parrainage : 2ᵉ mois offert (14/12/2026) */
 .invite-note { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,194,61,.45); background: rgba(255,194,61,.10); line-height: 1.45; }
+.live-help summary { color: inherit; }

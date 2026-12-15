@@ -208,6 +208,41 @@ def check_cookies(cfg: Config, db: DB, every_hours: float = 24) -> bool | None:
     return None
 
 
+def backup_db(cfg: Config, db: DB, keep: int | None = None) -> Path | None:
+    """Copie de la base (comptes, abonnements, commissions, IBAN chiffrés) une fois par jour, dans
+    data/backups, gardée `storage.db_backups` jours (7). Copie cohérente par l'API de sauvegarde SQLite,
+    même pendant que le site tourne. Protège d'une base abîmée ou d'une mauvaise manipulation."""
+    import sqlite3
+    from datetime import datetime, timezone
+
+    keep = int(keep if keep is not None else cfg.get("storage.db_backups", 7))
+    folder = cfg.subdir("backups")
+    target = folder / f"clipper-{datetime.now(timezone.utc):%Y-%m-%d}.db"
+    if target.exists() or keep <= 0:
+        return None
+    tmp = target.with_suffix(".tmp")
+    src = sqlite3.connect(str(cfg.db_path), timeout=30)
+    try:
+        dst = sqlite3.connect(str(tmp))
+        with dst:
+            src.backup(dst)
+        dst.close()
+    finally:
+        src.close()
+    tmp.replace(target)
+    for old in sorted(folder.glob("clipper-*.db"))[:-keep]:
+        old.unlink()
+    log.info("Base sauvegardée : %s (%.1f Mo)", target.name, target.stat().st_size / 1e6)
+    return target
+
+
+def stripe_key_alert(cfg: Config, db: DB) -> None:
+    """Clé Stripe refusée : l'administrateur est prévenu (au plus toutes les 12 h)."""
+    _alert(cfg, db, "stripe_cle", "💳 Paiements en panne",
+           "Stripe refuse la clé enregistrée : plus personne ne peut s'abonner. Réglages → Paiements : "
+           "collez la clé secrète (sk_live_…) de votre compte Stripe.", "/settings")
+
+
 def activations(cfg: Config, db: DB) -> None:
     """Rattrapage des nouveaux abonnés (14/12/2026) : paiement fait sans revenir sur Clipper, ou
     parrainage pas encore traité. Sinon le filleul d'un ambassadeur n'avait pas son 2ᵉ mois offert."""
@@ -240,6 +275,15 @@ def tick(cfg: Config, db: DB) -> None:
         billing.sync_all(db)  # résiliations, impayés et renouvellements des abonnements clients
     except Exception as exc:  # noqa: BLE001
         log.error("Synchronisation des abonnements : %s", exc)
+    try:
+        from . import billing
+
+        if billing.enabled():
+            billing.stripe_request("GET", "/balance")  # la clé marche-t-elle encore ?
+    except billing.StripeKeyError:
+        stripe_key_alert(cfg, db)
+    except Exception:  # noqa: BLE001
+        pass
     activations(cfg, db)
     try:
         pipeline.run(cfg, db)
@@ -272,6 +316,10 @@ def tick(cfg: Config, db: DB) -> None:
         except Exception as exc:  # noqa: BLE001
             log.error("Relevé des statistiques : %s", exc)
     pro_channels(cfg, db)
+    try:
+        backup_db(cfg, db)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Sauvegarde de la base : %s", exc)
     try:
         from . import growth
 

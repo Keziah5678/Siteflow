@@ -16,6 +16,13 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:url" content="{{ site }}{{ request.url.path }}">
+  <link rel="canonical" href="{{ site }}{{ request.url.path }}">
+  {% set pr = price_range() %}{% if request.url.path == '/' and not request.state.user and pr %}
+  <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Clipper",
+    "applicationCategory": "MultimediaApplication", "operatingSystem": "Web, iOS, Android", "inLanguage": "fr",
+    "url": site ~ "/", "description": "L'IA trouve les meilleurs moments de vos vidéos, les sous-titre et les prépare pour TikTok, YouTube Shorts et Reels.",
+    "offers": {"@type": "AggregateOffer", "priceCurrency": "EUR", "lowPrice": pr.low, "highPrice": pr.high, "offerCount": pr.count}}|tojson }}</script>
+  {% endif %}
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/static/style.css?v=38">
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg">

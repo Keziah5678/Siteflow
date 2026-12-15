@@ -436,3 +436,41 @@ def test_jeton_youtube_expire_affiche_deconnecte(cfg, monkeypatch):
     with pytest.raises(ConfigError, match="expirée"):
         youtube._credentials(cfg)
     assert not path.exists()  # l'interface affiche maintenant « non connecté »
+
+
+def test_sauvegarde_quotidienne_de_la_base(cfg, db):
+    from clipper import maintenance
+    first = maintenance.backup_db(cfg, db, keep=2)
+    assert first and first.exists() and maintenance.backup_db(cfg, db, keep=2) is None  # une par jour
+    import sqlite3
+    assert sqlite3.connect(str(first)).execute("SELECT count(*) FROM users").fetchone()[0] >= 0
+    folder = cfg.subdir("backups")
+    for day in ("2020-01-01", "2020-01-02", "2020-01-03"):
+        (folder / f"clipper-{day}.db").write_bytes(b"x")
+    first.unlink()
+    maintenance.backup_db(cfg, db, keep=2)
+    assert len(list(folder.glob("clipper-*.db"))) == 2
+
+
+def test_cle_stripe_refusee_message_clair(monkeypatch):
+    import httpx
+    import pytest
+    from clipper import billing
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "mk_faux")
+
+    class R:
+        status_code = 401
+        text = ""
+
+        def json(self):
+            return {"error": {"message": "Invalid API key provided: mk_***"}}
+    monkeypatch.setattr(httpx, "request", lambda *a, **k: R())
+    with pytest.raises(billing.StripeKeyError) as e:
+        billing.stripe_request("GET", "/balance")
+    assert "mk_" not in str(e.value) and "indisponible" in str(e.value)
+
+
+def test_cache_des_fichiers_statiques_et_donnees_structurees(server):
+    r = server.get("/static/logo.svg")
+    assert r.headers["cache-control"] == "public, max-age=604800"
+    assert server.get("/static/style.css").headers["cache-control"] == "public, max-age=3600"

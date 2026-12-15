@@ -28,6 +28,14 @@ class BillingError(Exception):
     """Erreur de paiement à afficher telle quelle au client."""
 
 
+class StripeKeyError(BillingError):
+    """Clé Stripe refusée (mauvaise clé, clé révoquée) : plus aucun paiement possible."""
+
+
+KEY_DOWN_MSG = ("Le paiement en ligne est momentanément indisponible. L'équipe est prévenue : "
+                "réessayez un peu plus tard, ou écrivez à l'assistant.")
+
+
 def key() -> str | None:
     return os.environ.get("STRIPE_SECRET_KEY", "").strip() or None
 
@@ -73,6 +81,9 @@ def stripe_request(method: str, path: str, data: dict | None = None) -> dict:
     if r.status_code >= 400:
         message = (body.get("error") or {}).get("message", r.text[:200])
         log.error("Stripe %s %s : %s", method, path, message)
+        if r.status_code == 401 or "invalid api key" in message.lower():
+            # Jamais le détail (préfixe de clé) au client : un message clair, l'admin est alerté.
+            raise StripeKeyError(KEY_DOWN_MSG)
         raise BillingError(f"Stripe : {message}")
     return body
 

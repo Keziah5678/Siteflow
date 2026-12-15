@@ -191,6 +191,12 @@ def create_app(cfg: Config) -> FastAPI:
     @app.middleware("http")
     async def measure(request: Request, call_next):
         resp = await call_next(request)
+        path0 = request.url.path
+        if path0.startswith("/static/") and resp.status_code == 200 and "cache-control" not in resp.headers:
+            # Images, polices, vidéos de démo : gardées une semaine par le navigateur (pages plus rapides) ;
+            # CSS et JS : 1 h (changés à chaque mise à jour).
+            heavy = path0.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".woff2", ".woff", ".mp4", ".ico"))
+            resp.headers["Cache-Control"] = "public, max-age=604800" if heavy else "public, max-age=3600"
         try:
             path = request.url.path
             if (request.method == "GET" and resp.status_code == 200 and analytics.enabled(cfg)
@@ -404,6 +410,8 @@ def create_app(cfg: Config) -> FastAPI:
                                                  public_base(request))
             except billing.BillingError as exc:
                 get_logger("web").error("Paiement à l'inscription : %s", exc)
+                if isinstance(exc, billing.StripeKeyError):
+                    maintenance.stripe_key_alert(cfg, DB(cfg.db_path))
         token = request.cookies.get(devices.COOKIE) or devices.new_token()
         d = DB(cfg.db_path)
         if growth.attach_referrer(cfg, d, uid, request.cookies.get(growth.REF_COOKIE), request.cookies.get(devices.COOKIE)):
@@ -862,7 +870,11 @@ def create_app(cfg: Config) -> FastAPI:
         except Exception:  # noqa: BLE001
             return False
 
-    templates.env.globals.update(invited_by_link=invited_by_link, founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p),
+    def price_range() -> dict:
+        prices = [float(p.get("monthly", 0)) for p in (accounts.plans(cfg) or {}).values() if p.get("monthly")]
+        return {"low": f"{min(prices):g}", "high": f"{max(prices):g}", "count": str(len(prices))} if prices else {}
+
+    templates.env.globals.update(price_range=price_range, invited_by_link=invited_by_link, founder_offer=founder_offer, founder_price=lambda p: growth.founder_price(cfg, p),
                                  contest_info=contest_info, scene_url=lambda slot, v="": scenes.url(cfg, slot, v))
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -2045,6 +2057,9 @@ def create_app(cfg: Config) -> FastAPI:
         try:
             url = await run_in_threadpool(billing.checkout_url, cfg, db(), user, str(body.get("plan")),
                                           str(body.get("interval", "month")), public_base(request))
+        except billing.StripeKeyError as exc:
+            maintenance.stripe_key_alert(cfg, db())
+            raise HTTPException(503, str(exc))
         except billing.BillingError as exc:
             raise HTTPException(400, str(exc))
         return {"url": url}
