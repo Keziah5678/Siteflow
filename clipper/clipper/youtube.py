@@ -59,15 +59,35 @@ def _web_flow(cfg: Config, redirect_uri: str, state: str | None = None):
                                          redirect_uri=redirect_uri, state=state)
 
 
-def start_web_auth(cfg: Config, redirect_uri: str, user_id: int | None = None) -> str:
-    """Renvoie l'URL Google d'autorisation ; mémorise l'état pour le retour."""
+def start_web_auth(cfg: Config, redirect_uri: str, user_id: int | None = None, back: str = "") -> str:
+    """Renvoie l'URL Google d'autorisation ; mémorise l'état pour le retour (propriétaire et adresse du
+    site d'où part la connexion : le retour de Google peut arriver sur une autre adresse du même serveur)."""
     import json
 
     flow = _web_flow(cfg, redirect_uri)
     url, state = flow.authorization_url(access_type="offline", prompt="consent", include_granted_scopes="true")
     _state_path(cfg, user_id).write_text(json.dumps(
-        {"state": state, "code_verifier": getattr(flow, "code_verifier", None)}), encoding="utf-8")
+        {"state": state, "code_verifier": getattr(flow, "code_verifier", None), "owner": user_id,
+         "back": back}), encoding="utf-8")
     return url
+
+
+def find_state(cfg: Config, state: str) -> dict | None:
+    """Connexion en cours dont l'état (secret aléatoire donné à Google) correspond : sert au retour de
+    Google sur une adresse où la personne n'a pas de session (cookie propre à chaque domaine)."""
+    import hmac
+    import json
+
+    if not state:
+        return None
+    for p in cfg.data_dir.glob("oauth_state*.json"):
+        try:
+            saved = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if hmac.compare_digest(str(saved.get("state", "")), state):
+            return saved
+    return None
 
 
 def finish_web_auth(cfg: Config, redirect_uri: str, authorization_response: str,

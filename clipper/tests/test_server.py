@@ -539,3 +539,28 @@ def test_bilan_de_sante_horaire(cfg, db, monkeypatch):
         c.execute("UPDATE videos SET updated_at='2020-01-01T00:00:00+00:00'")
     rep = maintenance.health(cfg, db)
     assert rep["stuck_videos"] == ["abc"] and not rep["ok"] and sent == ["bloquees"]
+
+
+def test_connexion_youtube_par_l_adresse_connue_de_google(server, cfg, monkeypatch):
+    """Le site change de domaine : Google revient sur l'ancienne adresse (sans session), la connexion
+    aboutit quand même et la personne revient sur le nouveau site."""
+    from fastapi.testclient import TestClient
+    from clipper.web import app as webapp
+    monkeypatch.setenv("CLIPPER_OAUTH_URL", "https://ancienne.exemple")
+    monkeypatch.setenv("PUBLIC_URL", "https://www.nouveau.exemple")
+    login(server)
+    ok = {"web": {"client_id": "id", "client_secret": "s", "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                  "token_uri": "https://oauth2.googleapis.com/token"}}
+    server.post("/api/settings/youtube-secret", json={"content": json.dumps(ok)})
+    loc = server.get("/oauth/start", follow_redirects=False).headers["location"]
+    assert "redirect_uri=https%3A%2F%2Fancienne.exemple%2Foauth%2Fcallback" in loc
+    state = json.loads((cfg.data_dir / "oauth_state.json").read_text())["state"]
+    seen = {}
+    monkeypatch.setattr(webapp.youtube, "finish_web_auth",
+                        lambda c, redirect, resp, owner=None: seen.update(redirect=redirect, owner=owner))
+    anonyme = TestClient(server.app, base_url="https://testserver")
+    r = anonyme.get(f"/oauth/callback?code=x&state={state}", follow_redirects=False)
+    assert r.headers["location"] == "https://www.nouveau.exemple/settings?youtube=ok"
+    assert seen == {"redirect": "https://ancienne.exemple/oauth/callback", "owner": None}
+    r = anonyme.get("/oauth/callback?code=x&state=faux", follow_redirects=False)
+    assert r.headers["location"] == "/login"

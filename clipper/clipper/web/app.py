@@ -1489,7 +1489,7 @@ def create_app(cfg: Config) -> FastAPI:
             "legal": cfg.get("legal", {}) or {}, "youtube_secret": youtube.client_secret_path(cfg).exists(),
             "youtube_connected": youtube.token_path(cfg).exists(),
             "ant_login": shutil.which("ant") is not None, "server": cfg.server_mode,
-            "redirect_uri": public_base(request) + "/oauth/callback",
+            "redirect_uri": oauth_base(request) + "/oauth/callback",
             "slots": ", ".join(cfg.get("publish.slots", ["18:00"])),
             "playlist_id": cfg.get("publish.playlist_id") or "",
             "auto_publish": cfg.get("publish.auto_admin", False),
@@ -1613,21 +1613,39 @@ def create_app(cfg: Config) -> FastAPI:
             if owner is not None:
                 return RedirectResponse("/compte?youtube=bientot", status_code=303)
             raise HTTPException(400, "Déposez d'abord le fichier d'accès Google dans Réglages")
-        return RedirectResponse(youtube.start_web_auth(cfg, public_base(request) + "/oauth/callback", owner))
+        return RedirectResponse(youtube.start_web_auth(cfg, oauth_base(request) + "/oauth/callback", owner,
+                                                       back=public_base(request)))
+
+    def oauth_base(request: Request) -> str:
+        """Adresse enregistrée chez Google pour le retour de connexion (`CLIPPER_OAUTH_URL`) : le site
+        peut changer de domaine sans toucher à la console Google. Par défaut, l'adresse du site."""
+        return (os.environ.get("CLIPPER_OAUTH_URL") or public_base(request)).rstrip("/")
 
     @app.get("/oauth/callback")
     def oauth_callback(request: Request):
-        owner = youtube_owner(request)
-        back = "/settings" if owner is None else "/compte"
-        base = public_base(request)
+        # Public : Google peut revenir sur une autre adresse que celle du site, où la personne n'a pas de
+        # session. Le propriétaire est retrouvé par l'état secret de la connexion en cours.
+        saved = youtube.find_state(cfg, request.query_params.get("state", ""))
+        if saved is not None and "owner" in saved:
+            owner = saved["owner"]
+        elif request.state.user is not None:
+            owner = youtube_owner(request)
+        else:
+            return RedirectResponse("/login", status_code=303)
+        site = ((saved or {}).get("back") or public_base(request)).rstrip("/")
+        back = ("/settings" if owner is None else "/compte")
+        # Adresse complète : Google a pu revenir sur un autre domaine que celui où la personne est connectée.
+        back_url = ((saved or {}).get("back") or "").rstrip("/") + back
         if request.query_params.get("error"):
-            return RedirectResponse(f"{back}?youtube=refuse")
+            return RedirectResponse(f"{back_url}?youtube=refuse")
+        base = oauth_base(request)
         try:
             youtube.finish_web_auth(cfg, base + "/oauth/callback", f"{base}/oauth/callback?{request.url.query}",
                                     owner)
         except Exception as exc:  # noqa: BLE001
             get_logger("web").error("Connexion YouTube : %s", exc)
-            return RedirectResponse(f"{back}?youtube=erreur")
+            return RedirectResponse(f"{back_url}?youtube=erreur")
+        base = site
         if owner is not None:
             channel_id, name = "", ""
             try:
@@ -1641,7 +1659,7 @@ def create_app(cfg: Config) -> FastAPI:
             # Le « bot » : YouTube prévient Clipper dès que le client publie une vidéo.
             websub.subscribe(cfg, d, d.user(owner), key, base)
         get_logger("web").info("Chaîne YouTube connectée%s", "" if owner is None else f" (client {owner})")
-        return RedirectResponse(f"{back}?youtube=ok")
+        return RedirectResponse(f"{back_url}?youtube=ok")
 
     @app.post("/api/account/auto-publish")
     async def api_auto_publish(request: Request):
