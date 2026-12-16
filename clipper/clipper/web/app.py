@@ -1539,8 +1539,19 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, "Clé inconnue")
         if not value or any(c.isspace() for c in value):
             raise HTTPException(400, "Clé vide ou invalide (pas d'espaces)")
+        mode = None
+        if name == "STRIPE_SECRET_KEY":  # vérifiée tout de suite : une mauvaise clé bloque tous les paiements
+            try:
+                mode = billing.check_key(value)
+            except billing.BillingError as exc:
+                raise HTTPException(400, str(exc))
+            except Exception:  # noqa: BLE001  (Stripe injoignable : on enregistre quand même)
+                pass
         set_env_value(cfg.env_path, name, value)
         os.environ[name] = value
+        if mode:
+            get_logger("web").info("Clé Stripe enregistrée et vérifiée (mode %s)", mode)
+            return {"ok": True, "message": f"Clé Stripe vérifiée : paiements actifs (mode {mode})"}
         return {"ok": True}
 
     @app.post("/api/settings/email")

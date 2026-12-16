@@ -88,6 +88,23 @@ def stripe_request(method: str, path: str, data: dict | None = None) -> dict:
     return body
 
 
+def check_key(value: str | None = None) -> str:
+    """Vérifie une clé secrète Stripe (celle donnée, sinon celle enregistrée). Renvoie le mode
+    (« réel » ou « test ») ; lève BillingError avec un message clair sinon. Jamais la clé dans le message."""
+    value = (value if value is not None else key() or "").strip()
+    if not value:
+        raise BillingError("Aucune clé Stripe enregistrée")
+    if not (value.startswith("sk_") or value.startswith("rk_")):
+        raise BillingError("Ce n'est pas la clé secrète : sur dashboard.stripe.com/apikeys, ligne « Clé secrète », "
+                           "touchez « Révéler » et copiez la clé qui commence par sk_live_")
+    r = httpx.get(API + "/balance", auth=(value, ""), timeout=20)
+    if r.status_code in (401, 403):
+        raise BillingError("Stripe refuse cette clé : recopiez la clé secrète sk_live_… en entier")
+    if r.status_code >= 400:
+        raise BillingError(f"Stripe ne répond pas correctement (code {r.status_code}), réessayez")
+    return "réel" if r.json().get("livemode") else "test"
+
+
 # --- Catalogue -------------------------------------------------------------------------
 
 _prices: dict[str, str] = {}

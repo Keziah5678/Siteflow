@@ -378,7 +378,7 @@ if (params.get("youtube") === "refuse") Clipper.toast("Autorisation refusée sur
 document.querySelectorAll("form[data-key]").forEach((form) => {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await post("/api/settings/key", { name: form.dataset.key, value: form.querySelector("input").value }); done("Clé enregistrée"); }
+    try { const r = await post("/api/settings/key", { name: form.dataset.key, value: form.querySelector("input").value }); done(r.message || "Clé enregistrée"); }
     catch (err) { Clipper.toast(err.message, true); }
   });
 });

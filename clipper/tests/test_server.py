@@ -564,3 +564,20 @@ def test_connexion_youtube_par_l_adresse_connue_de_google(server, cfg, monkeypat
     assert seen == {"redirect": "https://ancienne.exemple/oauth/callback", "owner": None}
     r = anonyme.get("/oauth/callback?code=x&state=faux", follow_redirects=False)
     assert r.headers["location"] == "/login"
+
+
+def test_cle_stripe_verifiee_a_l_enregistrement(server, monkeypatch):
+    from clipper import billing
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "")  # remise en état après le test
+    login(server)
+    r = server.post("/api/settings/key", json={"name": "STRIPE_SECRET_KEY", "value": "mk_1Abc"})
+    assert r.status_code == 400 and "sk_live_" in r.json()["error"] and "mk_1Abc" not in r.json()["error"]
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"livemode": True}
+    monkeypatch.setattr(billing.httpx, "get", lambda *a, **k: R())
+    r = server.post("/api/settings/key", json={"name": "STRIPE_SECRET_KEY", "value": "sk_live_bon"})
+    assert r.status_code == 200 and "mode réel" in r.json()["message"]

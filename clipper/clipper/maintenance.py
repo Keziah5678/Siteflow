@@ -405,7 +405,9 @@ def tick(cfg: Config, db: DB) -> None:
         from . import billing
 
         if billing.enabled():
-            billing.stripe_request("GET", "/balance")  # la clé marche-t-elle encore ?
+            bal = billing.stripe_request("GET", "/balance")  # la clé marche-t-elle encore ?
+            if _state.get("stripe_down") is not False:  # au démarrage ou après une panne
+                log.info("Paiements Stripe : clé valide (mode %s)", "réel" if bal.get("livemode") else "test")
         _state["stripe_down"] = False
     except billing.StripeKeyError:
         _state["stripe_down"] = True
