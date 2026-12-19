@@ -1182,6 +1182,19 @@ def create_app(cfg: Config) -> FastAPI:
             d.update_clip(clip_id, status="valide", queued_at=now())
         elif decision in ("rejete", "candidat"):
             d.update_clip(clip_id, status=decision, queued_at=None)
+            c = d.clip(clip_id)
+            if decision == "candidat" and not (c["clip_path"] and Path(c["clip_path"]).exists()):
+                # Clip repris après que le ménage a effacé son fichier : il est refait.
+                try:
+                    refetch = source_gone(d, c)
+                except HTTPException:  # vidéo envoyée depuis l'appareil et déjà effacée : rien à refaire
+                    return clip_dict(d.clip(clip_id))
+
+                def job(cf: Config, dd: DB) -> None:
+                    if refetch:
+                        refetch_or_explain(cf, dd, c["video_id"])
+                    cut.cut_one(cf, dd, clip_id)
+                runner.submit(f"recut:{clip_id}", f"Clip {clip_id} refait", job)
         else:
             raise HTTPException(400, "Décision inconnue")
         return clip_dict(d.clip(clip_id))

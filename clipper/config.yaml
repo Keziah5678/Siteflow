@@ -190,6 +190,7 @@ storage:                    # ménage du disque (volume Railway limité à 5 Go)
   vertical_keep_days: 7     # versions 9:16 téléchargées, refaites à la demande
   min_free_gb: 3            # place libre exigée avant chaque téléchargement (sinon ménage d'urgence)
   tick_min_free_gb: 1.5     # marge visée au passage horaire (sans téléchargement en vue)
+  rejected_keep_days: 3       # fichier d'un clip rejeté effacé après 3 jours (refait s'il est repris)
   db_backups: 7             # copies quotidiennes de la base gardées dans data/backups
 
 jobs:

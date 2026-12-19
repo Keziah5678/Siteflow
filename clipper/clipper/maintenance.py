@@ -99,6 +99,20 @@ def cleanup(cfg: Config, db: DB) -> int:
                 freed += path.stat().st_size
                 path.unlink()
                 log.info("[%s] Vidéo source supprimée (tous les clips sont décidés)", v["id"])
+    # Clips rejetés par l'utilisateur : fichier effacé après quelques jours (le clip reste dans la liste ;
+    # s'il est repris, il est re-découpé à la demande).
+    rej_days = float(cfg.get("storage.rejected_keep_days", 3))
+    since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - rej_days * 86400))
+    with db.tx() as c:
+        rows = c.execute("SELECT id, clip_path FROM clips WHERE status='rejete' AND clip_path IS NOT NULL"
+                         " AND updated_at < ?", (since,)).fetchall()
+    for r in rows:
+        path = Path(r["clip_path"])
+        for q in (path, path.with_name(path.stem + cut.TIKTOK_SUFFIX)):
+            if q.exists():
+                freed += q.stat().st_size
+                q.unlink()
+        db.update_clip(r["id"], clip_path=None, cut_sig=None)
     if cfg.get("storage.delete_clip_after_upload", False):  # par défaut on garde les clips (lecture + téléchargement)
         for c in publish.clips_of(db, ["programme"]):  # les clients gardent leurs clips à télécharger
             path = Path(c["clip_path"]) if c["clip_path"] else None

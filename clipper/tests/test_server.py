@@ -609,3 +609,19 @@ def test_clip_trop_long_raccourci_sur_demande(cfg, db, deepgram_raw, monkeypatch
     jobs[f"recut:{clip['id']}"](cfg, db)
     assert done == ["titres", "cut", "thumb"] and db.video("vl")["status"] == "en_revue"
     assert c.post(f"/api/clip/{clip['id']}/shorten").status_code == 409  # déjà gardé
+
+
+def test_clip_rejete_libere_la_place(cfg, db):
+    from clipper import maintenance
+    db.add_video("vr", "https://www.youtube.com/watch?v=vr", None, "Vidéo", 600)
+    db.save_candidates("vr", [{"start": 10.0, "end": 60.0, "topic": "A", "score": 70}])
+    clip = db.clips("vr")[0]
+    f = cfg.subdir("clips") / f"vr_{clip['id']}.mp4"
+    f.write_bytes(b"x" * 100)
+    db.update_clip(clip["id"], status="rejete", clip_path=str(f))
+    maintenance.cleanup(cfg, db)
+    assert f.exists()  # rejeté aujourd'hui : gardé
+    with db.tx() as c:
+        c.execute("UPDATE clips SET updated_at='2020-01-01T00:00:00+00:00'")
+    maintenance.cleanup(cfg, db)
+    assert not f.exists() and db.clip(clip["id"])["clip_path"] is None
