@@ -55,7 +55,7 @@
   <div class="setting">
     <div>
       <div class="name">Stripe (paiement des abonnements)</div>
-      <div class="state {{ 'ok' if keys.STRIPE_SECRET_KEY else 'missing' }}">{{ '✓ Clé enregistrée : les clients peuvent payer' if keys.STRIPE_SECRET_KEY else '✗ Clé manquante : les clients ne peuvent pas encore payer' }}</div>
+      <div class="state {{ 'ok' if stripe_state == 'ok' else 'missing' }}" id="stripe-state">{% if stripe_state == 'ok' %}✓ Clé vérifiée : les clients peuvent payer{% elif stripe_state == 'mauvaise' %}✗ La clé enregistrée n'est pas la clé secrète (elle commence par {{ stripe_prefix }}…) : personne ne peut payer{% elif stripe_state == 'refusee' %}✗ Stripe refuse la clé enregistrée : personne ne peut payer{% else %}✗ Clé manquante : les clients ne peuvent pas encore payer{% endif %}</div>
     </div>
     <div>
       <ol>
@@ -378,8 +378,16 @@ if (params.get("youtube") === "refuse") Clipper.toast("Autorisation refusée sur
 document.querySelectorAll("form[data-key]").forEach((form) => {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { const r = await post("/api/settings/key", { name: form.dataset.key, value: form.querySelector("input").value }); done(r.message || "Clé enregistrée"); }
-    catch (err) { Clipper.toast(err.message, true); }
+    const btn = form.querySelector("button"); btn.disabled = true;
+    const old = form.querySelector(".key-result"); if (old) old.remove();
+    const out = document.createElement("p"); out.className = "key-result"; out.setAttribute("role", "status");
+    try {
+      const r = await post("/api/settings/key", { name: form.dataset.key, value: form.querySelector("input").value });
+      out.textContent = "✓ " + (r.message || "Clé enregistrée"); out.classList.add("ok");
+      if (form.dataset.key === "STRIPE_SECRET_KEY") { const st = document.getElementById("stripe-state"); st.textContent = "✓ Clé vérifiée : les clients peuvent payer"; st.className = "state ok"; }
+      form.querySelector("input").value = "";
+    } catch (err) { out.textContent = "✗ " + err.message; out.classList.add("bad"); }
+    btn.disabled = false; form.after(out);
   });
 });
 document.getElementById("secret-file").addEventListener("change", async (e) => {

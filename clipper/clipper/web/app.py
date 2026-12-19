@@ -1513,6 +1513,17 @@ def create_app(cfg: Config) -> FastAPI:
     def help_video(request: Request):
         return templates.TemplateResponse(request, "aide_video.html", {"nav": "aide"})
 
+    def stripe_status() -> dict:
+        """État réel de la clé Stripe pour Réglages (avant : « ✓ » dès qu'une clé, même fausse, existait)."""
+        k = (os.environ.get("STRIPE_SECRET_KEY") or "").strip()
+        if not k:
+            return {"stripe_state": "absente", "stripe_prefix": ""}
+        if not k.startswith(("sk_", "rk_")):
+            return {"stripe_state": "mauvaise", "stripe_prefix": k[:3]}
+        if maintenance._state.get("stripe_down"):
+            return {"stripe_state": "refusee", "stripe_prefix": ""}
+        return {"stripe_state": "ok", "stripe_prefix": ""}
+
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
         need_admin(request)
@@ -1542,7 +1553,7 @@ def create_app(cfg: Config) -> FastAPI:
             "proxy_mode": cfg.get("ingest.proxy_mode", "secours"),
             "proxy_max_height": int(cfg.get("ingest.proxy_max_height", 720)),
             "disk_free_gb": free / 1e9, "disk_used_gb": used / 1e9, "clients": clients,
-            "health": maintenance.last_health(cfg),
+            "health": maintenance.last_health(cfg), **stripe_status(),
             "plans": accounts.plans(cfg),
             "biz": business.settings(cfg), "scenes": scenes.state(cfg),
         })
@@ -1588,12 +1599,14 @@ def create_app(cfg: Config) -> FastAPI:
             try:
                 mode = billing.check_key(value)
             except billing.BillingError as exc:
+                get_logger("web").warning("Clé Stripe refusée à l'enregistrement : %s", exc)
                 raise HTTPException(400, str(exc))
             except Exception:  # noqa: BLE001  (Stripe injoignable : on enregistre quand même)
                 pass
         set_env_value(cfg.env_path, name, value)
         os.environ[name] = value
         if mode:
+            maintenance._state["stripe_down"] = False
             get_logger("web").info("Clé Stripe enregistrée et vérifiée (mode %s)", mode)
             return {"ok": True, "message": f"Clé Stripe vérifiée : paiements actifs (mode {mode})"}
         return {"ok": True}

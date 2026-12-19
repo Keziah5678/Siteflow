@@ -19,7 +19,8 @@ def client(cfg, db, monkeypatch):
     clip = db.clips("v1")[0]
     db.update_clip(clip["id"], title="Titre", cut_sig=cut.signature(100.0, 150.0), clip_path="/dev/null")
     jobs = []
-    monkeypatch.setattr(webapp.JobRunner, "submit", lambda self, key, *a: jobs.append(key) or True)
+    # Le planificateur d'un test précédent (mode serveur, fil en arrière-plan) peut soumettre « tick » ici.
+    monkeypatch.setattr(webapp.JobRunner, "submit", lambda self, key, *a: key == "tick" or jobs.append(key) or True)
     return TestClient(webapp.create_app(cfg)), clip["id"], jobs
 
 
