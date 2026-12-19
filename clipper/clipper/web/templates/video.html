@@ -124,10 +124,21 @@
 <section class="card rejected" aria-labelledby="t-rejected">
   <h2 id="t-rejected">Écartés automatiquement</h2>
   {% for c in rejected %}
-    <div class="row-item"><span class="score">{{ c.score }}</span><span>{{ c.topic }} — <em>{{ c.reject_reason }}</em> ({{ c.start_label }} → {{ c.end_label }})</span></div>
+    <div class="row-item"><span class="score">{{ c.score }}</span><span>{{ c.topic }} — <em>{{ c.reject_reason }}</em> ({{ c.start_label }} → {{ c.end_label }})</span>
+      {% if (c.reject_reason or '').startswith('Trop long') %}<button class="btn small" type="button" data-shorten="{{ c.id }}">Raccourcir et garder</button>{% endif %}</div>
   {% endfor %}
 </section>
 {% endif %}
 {% endblock %}
 
-{% block scripts %}<script>Clipper.initVideo({{ limits|tojson }});</script>{% endblock %}
+{% block scripts %}<script>Clipper.initVideo({{ limits|tojson }});
+document.querySelectorAll("[data-shorten]").forEach((b) => b.addEventListener("click", async () => {
+  b.disabled = true; b.textContent = "Préparation…";
+  try {
+    const res = await fetch(`/api/clip/${b.dataset.shorten}/shorten`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Impossible de raccourcir ce clip");
+    Clipper.toast("Clip raccourci : il apparaîtra avec les autres dans une minute");
+    setTimeout(() => location.reload(), 60000);
+  } catch (e) { Clipper.toast(e.message, true); b.disabled = false; b.textContent = "Raccourcir et garder"; }
+}));</script>{% endblock %}

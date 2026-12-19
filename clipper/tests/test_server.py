@@ -581,3 +581,31 @@ def test_cle_stripe_verifiee_a_l_enregistrement(server, monkeypatch):
     monkeypatch.setattr(billing.httpx, "get", lambda *a, **k: R())
     r = server.post("/api/settings/key", json={"name": "STRIPE_SECRET_KEY", "value": "sk_live_bon"})
     assert r.status_code == 200 and "mode réel" in r.json()["message"]
+
+
+def test_clip_trop_long_raccourci_sur_demande(cfg, db, deepgram_raw, monkeypatch):
+    from fastapi.testclient import TestClient
+    from clipper.web import app as webapp
+    from tests.conftest import seed_video
+    from clipper.transcript import transcribe
+    seed_video(cfg, db, "vl", deepgram_raw)
+    transcribe(cfg, db, "vl")
+    db.save_candidates("vl", [{"start": 0.0, "end": 500.0, "start_sentence": 0, "end_sentence": 110,
+                               "topic": "Long", "score": 87}])
+    db.update_video("vl", status="en_revue")
+    clip = db.clips("vl")[0]
+    db.update_clip(clip["id"], status="hors_duree", reject_reason="Trop long : 8 min 20 (maximum 5 min 00)")
+    jobs, done = {}, []
+    monkeypatch.setattr(webapp.JobRunner, "submit", lambda self, key, label, fn, *a: jobs.update({key: fn}) or True)
+    monkeypatch.setattr(webapp.cut, "cut_one", lambda c, d, i: done.append("cut"))
+    monkeypatch.setattr(webapp.thumbs, "render_thumb", lambda c, d, i: done.append("thumb"))
+    monkeypatch.setattr(webapp.titles, "make_titles",
+                        lambda c, d, v: d.update_video(v, status="titree") or done.append("titres"))
+    c = TestClient(webapp.create_app(cfg))
+    r = c.post(f"/api/clip/{clip['id']}/shorten")
+    assert r.status_code == 200
+    got = db.clip(clip["id"])
+    assert got["status"] == "candidat" and got["end"] - got["start"] <= 301 and got["reject_reason"] is None
+    jobs[f"recut:{clip['id']}"](cfg, db)
+    assert done == ["titres", "cut", "thumb"] and db.video("vl")["status"] == "en_revue"
+    assert c.post(f"/api/clip/{clip['id']}/shorten").status_code == 409  # déjà gardé

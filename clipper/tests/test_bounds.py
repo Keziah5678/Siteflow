@@ -48,6 +48,10 @@ def test_controle_de_duree_et_raisons():
     assert fmt_duration(42) == "42 s"
 
 
+def test_controle_de_duree_tolere_une_seconde():
+    assert check_duration(0, 90.4, 30, 90) is None  # « 1 min 30 (maximum 1 min 30) » n'est plus rejeté
+
+
 def test_etape_bornes_rejette_et_explique(cfg, db):
     raw = make_deepgram(n_sentences=200)
     seed_video(cfg, db, "v", raw)
@@ -62,7 +66,10 @@ def test_etape_bornes_rejette_et_explique(cfg, db):
     apply_bounds(cfg, db, "v")
     clips = {c["start_sentence"]: c for c in db.clips("v")}
     assert clips[0]["status"] == "hors_duree" and clips[0]["reject_reason"].startswith("Trop court")
-    assert clips[60]["status"] == "hors_duree" and clips[60]["reject_reason"].startswith("Trop long")
+    # Trop long : raccourci (phrases de fin retirées) au lieu d'être écarté, l'accroche est gardée.
+    long_ = clips[60]
+    assert long_["status"] == "candidat" and long_["end_sentence"] < 140
+    assert 120 <= long_["end"] - long_["start"] <= 301
     ok = clips[20]
     assert ok["status"] == "candidat"
     # Marge de 0,3 s, réduite au milieu de la pause quand la pause est plus courte que 2 × 0,3 s.

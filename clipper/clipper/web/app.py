@@ -26,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, ambassador, analytics, assistant, automation, billing, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs,
+from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs, titles,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import live, scenes, sheets
@@ -1275,6 +1275,37 @@ def create_app(cfg: Config) -> FastAPI:
             cut.cut_one(cf, dd, clip_id)
             thumbs.render_thumb(cf, dd, clip_id)
         runner.submit(f"recut:{clip_id}", f"Re-découpe du clip {clip_id}", job)
+        return clip_dict(d.clip(clip_id))
+
+    @app.post("/api/clip/{clip_id}/shorten")
+    def api_shorten(clip_id: int, request: Request):
+        """Clip écarté car trop long : Clipper le raccourcit à la durée maximale et le garde."""
+        d = db()
+        c = get_clip(d, clip_id, request)
+        if c["status"] != "hors_duree" or not (c["reject_reason"] or "").startswith("Trop long"):
+            raise HTTPException(409, "Ce clip n'est pas écarté pour sa longueur")
+        if runner.busy_with(f"recut:{clip_id}"):
+            raise HTTPException(409, "Le clip est déjà en préparation : patientez quelques secondes")
+        refetch = source_gone(d, c)
+        import sqlite3
+
+        try:
+            bounds.shorten_clip(cfg, d, clip_id)
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "Un clip identique existe déjà pour ce passage")
+
+        def job(cf: Config, dd: DB) -> None:
+            if refetch:
+                refetch_or_explain(cf, dd, c["video_id"])
+            v = dd.video(c["video_id"])
+            if not dd.clip(clip_id)["titles_json"]:  # titres du clip (la vidéo garde son statut)
+                try:
+                    titles.make_titles(cf.for_format(v["format"]), dd, c["video_id"])
+                finally:
+                    dd.update_video(c["video_id"], status=v["status"])
+            cut.cut_one(cf, dd, clip_id)
+            thumbs.render_thumb(cf, dd, clip_id)
+        runner.submit(f"recut:{clip_id}", f"Clip {clip_id} raccourci", job)
         return clip_dict(d.clip(clip_id))
 
     @app.post("/api/clip/{clip_id}/text")

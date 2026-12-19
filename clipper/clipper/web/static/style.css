@@ -1648,3 +1648,11 @@ a, button, .btn, summary, label, input[type="checkbox"], input[type="radio"] { t
 @media (prefers-reduced-motion: no-preference) {
   .tabbar a, .topbar .nav a, summary { transition: opacity .12s ease-out; }
 }
+
+/* Revue des clips (19/12/2026) : barre Valider / Rejeter sur fond sombre (plus de bande blanche),
+   bouton « Raccourcir et garder » des clips écartés */
+@media (max-width: 700px) {
+  body:not(.cine) .decision { background: linear-gradient(rgba(7,5,15,0), var(--bg) 30%); }
+}
+.rejected .row-item { flex-wrap: wrap; align-items: center; }
+.rejected .row-item .btn { margin-left: auto; }
