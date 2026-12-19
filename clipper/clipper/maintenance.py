@@ -101,7 +101,7 @@ def cleanup(cfg: Config, db: DB) -> int:
                 log.info("[%s] Vidéo source supprimée (tous les clips sont décidés)", v["id"])
     # Clips rejetés par l'utilisateur : fichier effacé après quelques jours (le clip reste dans la liste ;
     # s'il est repris, il est re-découpé à la demande).
-    rej_days = float(cfg.get("storage.rejected_keep_days", 3))
+    rej_days = float(cfg.get("storage.rejected_keep_days", 2))
     since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - rej_days * 86400))
     with db.tx() as c:
         rows = c.execute("SELECT id, clip_path FROM clips WHERE status='rejete' AND clip_path IS NOT NULL"
@@ -113,6 +113,7 @@ def cleanup(cfg: Config, db: DB) -> int:
                 freed += q.stat().st_size
                 q.unlink()
         db.update_clip(r["id"], clip_path=None, cut_sig=None)
+    freed += expire_clips(cfg, db)
     if cfg.get("storage.delete_clip_after_upload", False):  # par défaut on garde les clips (lecture + téléchargement)
         for c in publish.clips_of(db, ["programme"]):  # les clients gardent leurs clips à télécharger
             path = Path(c["clip_path"]) if c["clip_path"] else None
@@ -247,6 +248,40 @@ def health(cfg: Config, db: DB) -> dict:
                + ", ".join(stuck[:3]), "/")
     log.info("Bilan de santé : %s", "tout va bien" if not problems else " ; ".join(problems))
     return report
+
+
+def clip_keep_hours(cfg: Config, user) -> float | None:
+    """Durée de vie du fichier d'un clip (choix du 19/12/2026, disque de 5 Go) : `storage.clip_keep_hours`
+    (48 h) pour les clients Essentiel et Créateur ; jamais effacé pour l'admin et l'offre Pro."""
+    from . import accounts
+
+    hours = float(cfg.get("storage.clip_keep_hours", 48) or 0)
+    if not hours or user is None or user["is_admin"] or accounts.has_youtube(cfg, user):
+        return None
+    return hours
+
+
+def expire_clips(cfg: Config, db: DB) -> int:
+    """Efface les fichiers des clips arrivés au bout de leur durée de vie (voir `clip_keep_hours`)."""
+    freed = 0
+    keep = {}
+    with db.tx() as c:
+        rows = c.execute("SELECT c.id, c.clip_path, v.user_id FROM clips c JOIN videos v ON v.id = c.video_id"
+                         " WHERE c.clip_path IS NOT NULL AND v.user_id IS NOT NULL AND c.featured = 0").fetchall()
+    for r in rows:
+        if r["user_id"] not in keep:
+            keep[r["user_id"]] = clip_keep_hours(cfg, db.user(r["user_id"]))
+        hours = keep[r["user_id"]]
+        path = Path(r["clip_path"])
+        if hours is None or not path.exists() or _age_h(path) < hours:
+            continue
+        for q in (path, path.with_name(path.stem + cut.TIKTOK_SUFFIX), path.with_name(path.stem + "_tiktok.mp4")):
+            if q.exists():
+                freed += q.stat().st_size
+                q.unlink()
+        db.update_clip(r["id"], clip_path=None, cut_sig=None, expired=1)
+        log.info("Clip %s effacé (%g h écoulées, offre sans conservation)", r["id"], hours)
+    return freed
 
 
 def ensure_space(cfg: Config, db: DB, keep_id: str | None = None, strict: bool = True,

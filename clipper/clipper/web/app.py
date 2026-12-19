@@ -994,6 +994,8 @@ def create_app(cfg: Config) -> FastAPI:
             return templates.TemplateResponse(request, "clips.html", {
                 "invite_link": invite, "ask_review": reviews.should_ask(d, me),
                 "nav": "home", "video": v, "clips": [c for c in main if c["status"] != "rejete" and c["clip_url"]],
+                "expired": sum(1 for c in d.clips(video_id) if c["expired"] and c["status"] != "rejete"),
+                "keep_hours": maintenance.clip_keep_hours(cfg, me),
                 "vertical": v["format"] == "vertical", "yt": youtube_state(request.state.user)})
         return templates.TemplateResponse(request, "video.html", {
             "nav": "home", "video": v, "clips": main, "rejected": rejected, "cost": d.cost_by_video().get(video_id, 0),

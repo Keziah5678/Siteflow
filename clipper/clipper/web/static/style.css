@@ -1659,3 +1659,4 @@ a, button, .btn, summary, label, input[type="checkbox"], input[type="radio"] { t
 .key-result { margin: 8px 0 0; font-weight: 600; }
 .key-result.ok { color: #6EE7A8; }
 .key-result.bad { color: #FFB4B4; }
+.keep-note { margin-top: 10px; color: var(--gold, #FFC23D); font-weight: 600; }

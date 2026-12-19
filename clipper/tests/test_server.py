@@ -625,3 +625,37 @@ def test_clip_rejete_libere_la_place(cfg, db):
         c.execute("UPDATE clips SET updated_at='2020-01-01T00:00:00+00:00'")
     maintenance.cleanup(cfg, db)
     assert not f.exists() and db.clip(clip["id"])["clip_path"] is None
+
+
+from tests.test_saas import site  # noqa: E402,F401  (fixture)
+
+
+def test_clips_effaces_apres_deux_jours_sauf_pro(cfg, db, site):
+    import os
+    import time
+    from clipper import maintenance
+    from tests.test_saas import activate, client, signup
+    c = client(site)
+    signup(c, "essentiel@exemple.fr")
+    ess = activate(db, "essentiel@exemple.fr", plan="essentiel")
+    c2 = client(site)
+    signup(c2, "pro@exemple.fr")
+    pro = activate(db, "pro@exemple.fr", plan="pro")
+    files = {}
+    for user, vid in ((ess, "ve"), (pro, "vp")):
+        db.add_video(vid, "u", None, "Vidéo", 600)
+        db.update_video(vid, user_id=user["id"], status="en_revue")
+        db.save_candidates(vid, [{"start": 10.0, "end": 60.0, "topic": "A", "score": 70}])
+        clip = db.clips(vid)[0]
+        f = cfg.subdir("clips") / f"{vid}_{clip['id']}.mp4"
+        f.write_bytes(b"x" * 100)
+        old = time.time() - 50 * 3600
+        os.utime(f, (old, old))
+        db.update_clip(clip["id"], clip_path=str(f))
+        files[vid] = (f, clip["id"])
+    maintenance.cleanup(cfg, db)
+    f, cid = files["ve"]
+    assert not f.exists() and db.clip(cid)["expired"] == 1
+    assert files["vp"][0].exists()  # offre Pro : gardé
+    page = c.get("/video/ve").text
+    assert "expiré" in page

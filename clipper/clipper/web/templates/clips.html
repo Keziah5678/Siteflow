@@ -4,15 +4,19 @@
 <div class="hero hero-compact">
   <a href="/" class="back-link">← Accueil</a>
   {% if not clips %}<h1 class="video-h1">{{ video.title }}</h1>
-  <p class="hero-sub">Aucun clip n'a pu être tiré de cette vidéo.</p>
+  <p class="hero-sub">{{ "Les clips de cette vidéo ont expiré." if expired else "Aucun clip n'a pu être tiré de cette vidéo." }}</p>
   {% else %}<h1 class="video-h1">Vos {{ clips|length }} clips sont prêts</h1>
   <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller. Ou téléchargez vos clips pour les garder.</p>
   {% if clips|length > 1 %}<p><button class="btn gold" type="button" data-download-all>Tout télécharger ({{ clips|length }} clips)</button></p>{% endif %}{% endif %}
+  {% if keep_hours and clips %}<p class="keep-note" role="note">Vos clips restent disponibles {{ (keep_hours / 24)|round|int }} jours : téléchargez-les pour les garder. L'offre Pro les conserve sans limite.</p>{% endif %}
 </div>
 {% endblock %}
 
 {% block content %}
-{% if not clips %}
+{% if expired %}
+  <div class="empty-state card"><p><strong>{{ expired }} clip{{ 's' if expired > 1 }} de cette vidéo {{ 'ont' if expired > 1 else 'a' }} expiré.</strong><br>Les clips restent disponibles {{ ((keep_hours or 48) / 24)|round|int }} jours après leur création, puis ils sont effacés de nos serveurs. Pour les retrouver, importez de nouveau la vidéo. L'offre Pro garde vos clips sans limite.</p></div>
+{% endif %}
+{% if not clips and not expired %}
   <div class="empty-state card"><p><strong>Aucun clip dans cette vidéo.</strong><br>{{ video.note or "L'IA n'a trouvé aucun passage assez fort pour faire un clip." }}</p>
   <p>Cette vidéo n'est décomptée ni de vos heures ni de vos crédits.</p>
   <p><a class="btn primary" href="/">Importer une autre vidéo</a> <a class="btn" href="/assistant?sujet={{ ('Ma vidéo « ' ~ video.title ~ ' » n\'a donné aucun clip')|urlencode }}">Contacter l'assistant</a></p></div>
