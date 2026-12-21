@@ -659,3 +659,25 @@ def test_clips_effaces_apres_deux_jours_sauf_pro(cfg, db, site):
     assert files["vp"][0].exists()  # offre Pro : gardé
     page = c.get("/video/ve").text
     assert "expiré" in page
+
+
+def test_recompression_des_clips_gardes(cfg, db):
+    import os
+    import subprocess
+    import time
+    from clipper import maintenance
+    db.add_video("vc", "u", None, "Vidéo", 600)
+    db.save_candidates("vc", [{"start": 10.0, "end": 60.0, "topic": "A", "score": 70}])
+    clip = db.clips("vc")[0]
+    f = cfg.subdir("clips") / f"vc_{clip['id']}.mp4"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25",
+                    "-f", "lavfi", "-i", "sine=frequency=440", "-t", "3", "-c:v", "libx264", "-crf", "4",
+                    "-c:a", "aac", "-b:a", "256k", "-pix_fmt", "yuv420p", str(f)], check=True)
+    old = time.time() - 30 * 3600
+    os.utime(f, (old, old))
+    db.update_clip(clip["id"], clip_path=str(f))
+    before = f.stat().st_size
+    assert maintenance.compact(cfg, db) > 0
+    assert f.stat().st_size < before and abs(f.stat().st_mtime - old) < 2  # date gardée (durée de vie)
+    assert db.clip(clip["id"])["compact"] == 1
+    assert maintenance.compact(cfg, db) == 0  # une seule fois

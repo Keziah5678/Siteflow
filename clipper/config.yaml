@@ -36,7 +36,7 @@ clips:
   margin_s: 0.3           # marge avant le premier mot et après le dernier
   fade_s: 0.3             # fondu audio en entrée et en sortie
   loudness_lufs: -14      # normalisation du volume (standard YouTube)
-  crf: 16                 # qualité vidéo x264 (plus bas = meilleur et plus lourd ; 16 = qualité maximale visible)
+  crf: 19                 # qualité vidéo x264 (plus bas = meilleur et plus lourd) ; 19 = très haute qualité, 2× plus léger que 16 (21/12/2026)
   x264_preset: slow       # vitesse d'encodage : veryfast (rapide) … slow (meilleure qualité à poids égal)
 
 titles:
@@ -89,12 +89,12 @@ pricing:
 formats:
   paysage:                # 16:9 plein cadre, clips courts : YouTube, TikTok, Instagram, Facebook
     label: "16:9 · Paysage, plein écran"
-    clips: {min_duration_s: 30, max_duration_s: 90, crf: 16}
+    clips: {min_duration_s: 30, max_duration_s: 90, crf: 19}
     ingest: {min_duration_s: 60}
     captions: true
   vertical:               # TikTok, Reels, Shorts : 9:16, cadré sur le visage, sous-titres incrustés
     label: "9:16 · Vertical TikTok, Reels, Shorts"
-    clips: {min_duration_s: 30, max_duration_s: 90, crf: 16}
+    clips: {min_duration_s: 30, max_duration_s: 90, crf: 19}
     ingest: {min_duration_s: 60}
     captions: true
   horizontal:             # YouTube : 16:9, 2 à 5 min
@@ -192,6 +192,9 @@ storage:                    # ménage du disque (volume Railway limité à 5 Go)
   tick_min_free_gb: 1.5     # marge visée au passage horaire (sans téléchargement en vue)
   rejected_keep_days: 2       # fichier d'un clip rejeté effacé après 2 jours (refait s'il est repris)
   clip_keep_hours: 48         # clips des clients Essentiel / Créateur effacés après 48 h (Pro et admin : gardés)
+  compact_after_hours: 24     # clips gardés recompressés (crf compact_crf) après 24 h, s'ils y gagnent 15 %
+  compact_crf: 22
+  compact_per_pass: 6         # clips recompressés par passage horaire (le serveur reste disponible)
   db_backups: 7             # copies quotidiennes de la base gardées dans data/backups
 
 jobs:

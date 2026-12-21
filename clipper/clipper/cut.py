@@ -324,7 +324,7 @@ def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str
     return vf + ",format=yuv420p"
 
 
-TIKTOK_SUFFIX = "_9x16.mp4"  # version 9:16 en haute qualité (crf 14)
+TIKTOK_SUFFIX = "_9x16.mp4"  # version 9:16 en haute qualité (crf 18 depuis le 21/12/2026, avant 14)
 
 
 def tiktok_version(clip: Path) -> Path:
@@ -336,7 +336,7 @@ def tiktok_version(clip: Path) -> Path:
     tmp = out.with_suffix(".tmp.mp4")
     proc = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(clip),
                            "-map", "0:v:0", "-map", "0:a:0?", "-vf", video_filter("vertical", layout="flou"),
-                           "-c:v", "libx264", "-preset", "medium", "-crf", "14", "-profile:v", "high",
+                           "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high",
                            "-c:a", "copy", "-movflags", "+faststart", str(tmp)], capture_output=True, text=True)
     if proc.returncode != 0:
         tmp.unlink(missing_ok=True)
@@ -371,7 +371,7 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
            "-vf", vf, "-af", audio_filter(duration, fade, target, measured),
            "-c:v", "libx264", "-preset", cfg.get("clips.x264_preset", "medium"),
            "-crf", str(cfg.get("clips.crf", 18)), "-profile:v", "high",
-           "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
+           "-c:a", "aac", "-b:a", str(cfg.get("clips.audio_bitrate", "160k")), "-ar", "48000",
            "-movflags", "+faststart", str(tmp)]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if ass:
@@ -402,7 +402,7 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
     owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
     style = owner["caption_style"] if owner else None
     cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style, text_settings(clip))
-    db.update_clip(clip_id, clip_path=str(out), cut_sig=sig)
+    db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0)
     return out
 
 
@@ -413,3 +413,28 @@ def cut_video(cfg: Config, db: DB, video_id: str) -> None:
         cut_one(cfg, db, c["id"])
     db.update_video(video_id, status="decoupee", error=None)
     log.info("[%s] %d clip(s) découpé(s)", video_id, len(clips))
+
+
+def compact_file(path: Path, crf: int = 22, min_gain: float = 0.15) -> int:
+    """Recompresse un clip déjà fait (x264 `crf`, preset slow, AAC 128k) et ne garde le résultat que s'il
+    pèse au moins `min_gain` de moins. Dates du fichier conservées (durées de vie, version 9:16).
+    Renvoie les octets gagnés (0 si rien n'a changé)."""
+    import os
+
+    st = path.stat()
+    tmp = path.with_suffix(".compact.mp4")
+    proc = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(path),
+                           "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "slow",
+                           "-crf", str(crf), "-profile:v", "high", "-pix_fmt", "yuv420p",
+                           "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(tmp)],
+                          capture_output=True, text=True)
+    if proc.returncode != 0 or not tmp.exists():
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"ffmpeg a échoué : {proc.stderr.strip()[-300:]}")
+    gain = st.st_size - tmp.stat().st_size
+    if gain < st.st_size * min_gain:
+        tmp.unlink()
+        return 0
+    tmp.replace(path)
+    os.utime(path, (st.st_atime, st.st_mtime))
+    return gain

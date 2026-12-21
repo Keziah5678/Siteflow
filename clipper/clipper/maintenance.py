@@ -284,6 +284,30 @@ def expire_clips(cfg: Config, db: DB) -> int:
     return freed
 
 
+def compact(cfg: Config, db: DB, limit: int | None = None) -> int:
+    """Recompresse les clips gardés de plus de `storage.compact_after_hours` h (au plus
+    `storage.compact_per_pass` par passage, les plus gros d'abord). Image quasi identique sur téléphone,
+    fichier environ deux fois plus léger. Un clip re-découpé repart de zéro (`compact` remis à 0)."""
+    after = float(cfg.get("storage.compact_after_hours", 24))
+    crf = int(cfg.get("storage.compact_crf", 22))
+    limit = int(limit if limit is not None else cfg.get("storage.compact_per_pass", 6))
+    with db.tx() as c:
+        rows = c.execute("SELECT id, clip_path FROM clips WHERE clip_path IS NOT NULL AND compact = 0").fetchall()
+    todo = [(r["id"], Path(r["clip_path"])) for r in rows if Path(r["clip_path"]).exists()
+            and _age_h(Path(r["clip_path"])) >= after]
+    todo.sort(key=lambda t: -t[1].stat().st_size)
+    gained = 0
+    for clip_id, path in todo[:limit]:
+        try:
+            gained += cut.compact_file(path, crf)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Recompression du clip %s : %s", clip_id, exc)
+        db.update_clip(clip_id, compact=1)
+    if gained:
+        log.info("Recompression : %.2f Go gagnés sur %d clip(s)", gained / 1e9, min(limit, len(todo)))
+    return gained
+
+
 def ensure_space(cfg: Config, db: DB, keep_id: str | None = None, strict: bool = True,
                  need_gb: float | None = None) -> None:
     """Avant un téléchargement : il faut `storage.min_free_gb` Go libres. Sinon ménage normal, puis
@@ -529,6 +553,10 @@ def tick(cfg: Config, db: DB) -> None:
     except Exception as exc:  # noqa: BLE001
         log.error("Résumé du jour : %s", exc)
     freed = cleanup(cfg, db)
+    try:
+        freed += compact(cfg, db)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Recompression des clips : %s", exc)
     try:
         freed += orphans(cfg, db)
     except Exception as exc:  # noqa: BLE001

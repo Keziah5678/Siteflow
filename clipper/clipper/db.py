@@ -26,6 +26,7 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 
 # Colonnes ajoutées après la phase 1 (migration automatique d'une base existante).
 CLIP_COLUMNS = {
+    "compact": "INTEGER NOT NULL DEFAULT 0",   # 1 = fichier déjà recompressé (maintenance.compact)
     "expired": "INTEGER NOT NULL DEFAULT 0",   # 1 = fichier effacé au bout de sa durée de vie (maintenance.expire_clips)
     "auto_pub": "INTEGER NOT NULL DEFAULT 0",  # 1 = choisi par la publication automatique (envois espacés)
     "featured": "INTEGER NOT NULL DEFAULT 0",  # 1 = montré en exemple sur la page de vente
