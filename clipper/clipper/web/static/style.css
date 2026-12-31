@@ -1671,3 +1671,11 @@ a, button, .btn, summary, label, input[type="checkbox"], input[type="radio"] { t
 .criteria-list b { text-align: right; font-variant-numeric: tabular-nums; }
 .moment-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 12px 0; }
 .moment-search input { flex: 1 1 220px; min-height: 44px; }
+
+/* Lot 3 : réglages des sous-titres */
+.cap-form { display: grid; gap: 10px; margin-top: 16px; }
+.cap-row { display: grid; gap: 4px; }
+.cap-form select, .cap-form textarea { min-height: 44px; width: 100%; }
+.check-line { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.check-line input { width: 22px; height: 22px; }
+.srt-link { margin-top: 6px; min-height: 44px; display: inline-flex; align-items: center; }

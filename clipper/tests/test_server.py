@@ -129,7 +129,7 @@ def test_envoi_direct_d_un_fichier(server, cfg, db, tmp_path):
 
 
 def test_menage_du_disque(cfg, db, tmp_path):
-    src = tmp_path / "source.mkv"
+    src = cfg.subdir("videos") / "source.mkv"
     src.write_bytes(b"x" * 100)
     clip_file = tmp_path / "clip.mp4"
     clip_file.write_bytes(b"y" * 50)

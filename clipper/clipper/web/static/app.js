@@ -343,6 +343,18 @@ const Clipper = (() => {
         document.querySelectorAll("[data-caption-style]").forEach((o) => o.setAttribute("aria-checked", String(o === b)));
     }));
 
+  // Sous-titres : couleur, taille, gros mots, dictionnaire personnel.
+  const capForm = document.getElementById("cap-form");
+  if (capForm) capForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = capForm.querySelector("button[type=submit]");
+    btn.disabled = true;
+    await safe(() => api("/api/account/captions", {
+      color: capForm.color.value, size: capForm.size.value, mask: capForm.mask.checked,
+      dictionary: capForm.dictionary.value }), "Réglages des sous-titres enregistrés");
+    btn.disabled = false;
+  };
+
   // Concours de la semaine : inscription d'un clip, retrait, et gestion par l'administrateur.
   const contestForm = document.getElementById("contest-form");
   if (contestForm) contestForm.onsubmit = async (e) => {

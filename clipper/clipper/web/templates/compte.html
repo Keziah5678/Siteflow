@@ -127,6 +127,21 @@
     {% endfor %}
   </div>
   <p class="hint small">S'applique aux vidéos importées ensuite ; les clips déjà créés gardent leur style.</p>
+  <form class="cap-form" id="cap-form">
+    <div class="cap-row">
+      <label class="field-label" for="cap-color">Couleur du texte</label>
+      <select id="cap-color" name="color">{% for k, label in cap_colors.items() %}<option value="{{ k }}"{{ ' selected' if k == cap.color }}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    <div class="cap-row">
+      <label class="field-label" for="cap-size">Taille du texte</label>
+      <select id="cap-size" name="size">{% for k, label in cap_sizes.items() %}<option value="{{ k }}"{{ ' selected' if k == cap.size }}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    <label class="check-line"><input type="checkbox" name="mask"{{ ' checked' if cap.mask }}> Masquer les gros mots (« p***** »)</label>
+    <label class="field-label" for="cap-dict">Mon dictionnaire <span class="muted small">(noms, marques, mots mal écrits : une correction par ligne)</span></label>
+    <textarea id="cap-dict" name="dictionary" rows="4" placeholder="clipeur = Clipper&#10;jean pierre = Jean-Pierre">{{ cap_dictionary }}</textarea>
+    <p class="hint small">Les corrections s'appliquent aux sous-titres de vos prochains clips (et de ceux que vous modifiez), et aident la transcription à reconnaître ces mots.</p>
+    <button class="btn primary" type="submit">Enregistrer</button>
+  </form>
 </section>
 
 {% if not user.is_admin %}

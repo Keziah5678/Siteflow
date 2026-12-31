@@ -11,16 +11,16 @@ from clipper.transcript import Word
 from clipper.web import app as webapp
 from tests.test_saas import activate
 
-WORDS = [Word("Salut", 0.2, 0.6, 0), Word("tout", 0.7, 1.0, 0), Word("le", 1.0, 1.2, 0), Word("monde.", 1.2, 1.8, 0)]
+WORDS = [Word("Salut", 0.2, 0.6, 0), Word("tout", 0.7, 1.0, 0), Word("beau", 1.0, 1.2, 0), Word("monde.", 1.2, 1.8, 0)]
 
 
 def test_styles_de_sous_titres(tmp_path):
     groups = cut.caption_groups(WORDS, 0.0, 2.5, with_words=True)
-    assert [g[2] for g in groups] == ["Salut tout le", "monde."] and len(groups[0][3]) == 3
+    assert [g[2] for g in groups] == ["Salut tout beau", "monde."] and len(groups[0][3]) == 3
     kara = cut.write_ass(groups, tmp_path / "k.ass", "karaoke").read_text(encoding="utf-8")
     lines = [l for l in kara.splitlines() if l.startswith("Dialogue")]
     assert len(lines) == 4  # 3 mots surlignés tour à tour + le dernier groupe d'un seul mot
-    assert "{\\c&H003DC2FF&}SALUT{\\c&H00FFFFFF&} TOUT LE" in lines[0] and "{\\c&H003DC2FF&}TOUT" in lines[1]
+    assert "{\\c&H003DC2FF&}SALUT{\\c&H00FFFFFF&} TOUT BEAU" in lines[0] and "{\\c&H003DC2FF&}TOUT" in lines[1]
     boite = cut.write_ass(cut.caption_groups(WORDS, 0.0, 2.5), tmp_path / "b.ass", "boite").read_text(encoding="utf-8")
     assert ",3,14,0,2," in boite and "\\c" not in boite  # fond encadré, pas de karaoké
     assert cut.caption_style("inconnu") == "classique"

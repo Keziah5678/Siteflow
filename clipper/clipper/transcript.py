@@ -57,7 +57,8 @@ def extract_audio(video: Path, out: Path) -> Path:
     return out
 
 
-def deepgram_request(cfg: Config, audio: Path) -> dict[str, Any]:
+def deepgram_request(cfg: Config, audio: Path, keyterms: list[str] | None = None) -> dict[str, Any]:
+    """keyterms : noms propres et marques du dictionnaire du client, pour que Deepgram les reconnaisse."""
     key = cfg.secret("DEEPGRAM_API_KEY")
     params: dict[str, Any] = {
         "model": cfg.get("transcription.model", "nova-3"),
@@ -70,12 +71,19 @@ def deepgram_request(cfg: Config, audio: Path) -> dict[str, Any]:
         params["detect_language"] = "true"
     else:
         params["language"] = lang
-    with audio.open("rb") as fh:
-        resp = httpx.post(
-            DEEPGRAM_URL, params=params, content=fh,
-            headers={"Authorization": f"Token {key}", "Content-Type": "audio/ogg"},
-            timeout=httpx.Timeout(1800.0, connect=30.0),
-        )
+    def send(p: dict[str, Any]):
+        with audio.open("rb") as fh:
+            return httpx.post(
+                DEEPGRAM_URL, params=p, content=fh,
+                headers={"Authorization": f"Token {key}", "Content-Type": "audio/ogg"},
+                timeout=httpx.Timeout(1800.0, connect=30.0),
+            )
+
+    resp = send({**params, "keyterm": keyterms} if keyterms else params)
+    if resp.status_code == 400 and keyterms:
+        # Mots-clés refusés (langue ou modèle qui ne les accepte pas) : transcription sans eux.
+        log.warning("Deepgram refuse les mots-clés du dictionnaire : %s", resp.text[:200])
+        resp = send(params)
     if resp.status_code != 200:
         raise RuntimeError(f"Deepgram a répondu {resp.status_code} : {resp.text[:300]}")
     return resp.json()
@@ -91,7 +99,14 @@ def transcribe(cfg: Config, db: DB, video_id: str) -> Path:
         row = db.video(video_id)
         audio = extract_audio(Path(row["file_path"]), cfg.subdir("audio") / f"{video_id}.ogg")
         log.info("[%s] Envoi à Deepgram (%s)…", video_id, cfg.get("transcription.model", "nova-3"))
-        raw = deepgram_request(cfg, audio)
+        terms = None
+        try:
+            from . import captions
+            owner = db.user(row["user_id"]) if row["user_id"] else db.user_by_email("admin")
+            terms = captions.keyterms(captions.options(owner)["fixes"]) or None
+        except Exception:  # noqa: BLE001 — le dictionnaire est un plus
+            terms = None
+        raw = deepgram_request(cfg, audio, terms) if terms else deepgram_request(cfg, audio)
         tmp = raw_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
         tmp.replace(raw_path)

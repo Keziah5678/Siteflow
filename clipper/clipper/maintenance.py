@@ -86,7 +86,7 @@ def cleanup(cfg: Config, db: DB) -> int:
     failed_h = float(cfg.get("storage.failed_keep_hours", 24))
     for v in db.videos():
         path = Path(v["file_path"]) if v["file_path"] else None
-        if not path or not path.exists() or v["status"] == "enregistrement":
+        if not path or not path.exists() or v["status"] == "enregistrement" or not _inside(cfg, path):
             continue
         if v["status"] == "en_revue" and _age_h(path) > keep_h:
             freed += _drop_source(db, v, path, f"gardée {keep_h:g} h")
@@ -95,7 +95,7 @@ def cleanup(cfg: Config, db: DB) -> int:
     if cfg.get("storage.delete_source_when_reviewed", True):
         for v in db.videos(["en_revue"]):
             path = Path(v["file_path"]) if v["file_path"] else None
-            if path and path.exists() and not source_needed(db, v["id"]):
+            if path and path.exists() and _inside(cfg, path) and not source_needed(db, v["id"]):
                 freed += path.stat().st_size
                 path.unlink()
                 log.info("[%s] Vidéo source supprimée (tous les clips sont décidés)", v["id"])
@@ -310,6 +310,14 @@ def compact(cfg: Config, db: DB, limit: int | None = None) -> int:
     return gained
 
 
+def _inside(cfg: Config, path: Path) -> bool:
+    """Le ménage n'efface jamais un fichier hors du dossier de données (chemin abîmé, lien symbolique…)."""
+    try:
+        return path.resolve().is_relative_to(Path(cfg.data_dir).resolve())
+    except (OSError, ValueError):
+        return False
+
+
 def ensure_space(cfg: Config, db: DB, keep_id: str | None = None, strict: bool = True,
                  need_gb: float | None = None) -> None:
     """Avant un téléchargement : il faut `storage.min_free_gb` Go libres. Sinon ménage normal, puis
@@ -320,7 +328,8 @@ def ensure_space(cfg: Config, db: DB, keep_id: str | None = None, strict: bool =
         return
     # Restes de téléchargements interrompus : pas modifiés depuis 15 min (ceux en cours, chez un autre ouvrier, le sont).
     freed = cleanup(cfg, db) + _drop_partials(cfg, 0.25)
-    done = [v for v in db.videos(["en_revue"]) if v["id"] != keep_id and v["file_path"] and Path(v["file_path"]).exists()]
+    done = [v for v in db.videos(["en_revue"]) if v["id"] != keep_id and v["file_path"]
+            and Path(v["file_path"]).exists() and _inside(cfg, Path(v["file_path"]))]
     done.sort(key=lambda v: Path(v["file_path"]).stat().st_mtime)
     for v in done:
         if free() >= need:

@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 
 from .config import Config
+from . import captions
 from .db import DB
 from .log import get_logger
 
@@ -204,11 +205,19 @@ def caption_groups(words: list, start: float, end: float, max_words: int = 3,
             groups.append((timed[0][0], timed[-1][1], " ".join(w.text for w in cur), timed))
             cur.clear()
 
+    from .captions import SMALL_WORDS
+
     for w in words:
         if w.end <= start or w.start >= end:
             continue
-        if cur and (len(cur) >= max_words or w.start - cur[-1].end > 0.6):
+        if cur and w.start - cur[-1].end > 0.6:
             flush()
+        elif cur and len(cur) >= max_words:
+            # Ne pas laisser « le », « de », « à »… seul en fin de groupe : il passe au groupe suivant.
+            carry = cur.pop() if len(cur) > 1 and cur[-1].text.lower().strip(",") in SMALL_WORDS else None
+            flush()
+            if carry is not None:
+                cur.append(carry)
         cur.append(w)
         if w.text[-1:] in ".!?,;:":
             flush()
@@ -247,10 +256,16 @@ CAPTIONED_FORMATS = ("vertical", "paysage")  # formats aux sous-titres incrusté
 
 def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE, landscape: bool = False,
               sub_pos: str = DEFAULT_SUB_POS, title: str = "", title_pos: str = "aucun",
-              duration: float = 0.0, hook: str = "", hook_seconds: float = 2.5) -> Path:
+              duration: float = 0.0, hook: str = "", hook_seconds: float = 2.5,
+              color: str | None = None, scale: float = 1.0) -> Path:
+    """color : couleur ASS choisie par le client (le mot actif en karaoké, sinon tout le texte) ;
+    scale : taille du texte (0,85 / 1 / 1,2)."""
     _, primary, outline, back, border, thick, shadow, active = CAPTION_STYLES[caption_style(style)]
+    if color:
+        active, primary = (color, primary) if active else (None, color)
     # Vertical : 1080 × 1920, texte au tiers bas. Paysage : 1920 × 1080, texte en bas.
     w, h, size, margin_h, margin_v = (1920, 1080, 72, 160, 70) if landscape else (1080, 1920, 86, 80, 560)
+    size = round(size * max(0.7, min(1.4, scale or 1.0)))
     if not title.strip():
         title_pos = "aucun"
     place = text_layout(landscape, sub_pos, title_pos)
@@ -370,7 +385,7 @@ def tiktok_version(clip: Path) -> Path:
 def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
              words: list | None = None, style: str | None = None,
              text: tuple[str, str, str] = (DEFAULT_SUB_POS, DEFAULT_TITLE_POS, ""),
-             cfr_fps: float | None = None, hook: str = "") -> None:
+             cfr_fps: float | None = None, hook: str = "", caption_opts: dict | None = None) -> None:
     """cfr_fps : fréquence d'images constante imposée (source à images par seconde variables, contrôle
     d'import `ingest.media_info`) ; sans elle, le son se décale sur les vidéos de téléphone."""
     duration = end - start
@@ -385,11 +400,16 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
     hook = hook if fmt in CAPTIONED_FORMATS and hook_s > 0 else ""
     if with_subs or (title_pos != "aucun" and title) or hook:
         style = caption_style(style or cfg.get("caption_style"))
+        opts = caption_opts or {}
+        if with_subs and (opts.get("fixes") or opts.get("mask")):
+            from .captions import apply_fixes
+            words = apply_fixes(words, opts.get("fixes") or [], bool(opts.get("mask")))
         groups = (caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None)
                   if with_subs else [])
         ass = write_ass(groups, out.with_suffix(".ass"), style, landscape=fmt != "vertical",
                         sub_pos=sub_pos, title=title, title_pos=title_pos, duration=duration,
-                        hook=hook, hook_seconds=hook_s)
+                        hook=hook, hook_seconds=hook_s, color=_color(opts.get("color")),
+                        scale=_scale(opts.get("size")))
     layout, cx = vertical_layout(src, start, end) if fmt == "vertical" else ("visage", 0.5)
     vf = video_filter(fmt, cx, ass, layout)
     tmp = out.with_suffix(".tmp.mp4")
@@ -431,9 +451,28 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
     owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
     style = owner["caption_style"] if owner else None
     cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style, text_settings(clip),
-             cfr_fps=_source_cfr(video), hook=hook_text(clip))
+             cfr_fps=_source_cfr(video), hook=hook_text(clip), caption_opts=captions.options(owner))
     db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0)
     return out
+
+
+def _color(name: str | None) -> str | None:
+    return captions.COLORS.get(name or "style")
+
+
+def _scale(name: str | None) -> float:
+    return captions.SIZES.get(name or "normal", 1.0)
+
+
+def clip_words(db: DB, clip) -> list:
+    """Mots des sous-titres d'un clip, corrigés selon le dictionnaire et les réglages du propriétaire."""
+    from .transcript import load_words
+
+    video = db.video(clip["video_id"])
+    owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
+    opts = captions.options(owner)
+    words = load_words(db, clip["video_id"])
+    return captions.apply_fixes(words, opts["fixes"], opts["mask"])
 
 
 def _source_cfr(video) -> float | None:

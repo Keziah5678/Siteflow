@@ -11,7 +11,7 @@ import json
 import os
 import threading
 import time
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 import logging
 import re
 import shutil
@@ -26,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
+from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, captions, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import live, scenes, sheets
@@ -955,6 +955,7 @@ def create_app(cfg: Config) -> FastAPI:
             "sub_pos": cut.text_settings(c)[0], "title_pos": cut.text_settings(c)[1],
             "overlay_title": c["overlay_title"] or "",
             "hook": cut.hook_text(c), "criteria": criteria_rows(c),
+            "has_words": c["start_sentence"] is not None,
         }
 
     # --- Pages --------------------------------------------------------------------
@@ -1894,6 +1895,35 @@ def create_app(cfg: Config) -> FastAPI:
         db().update_user(request.state.user["id"], caption_style=style)
         return {"ok": True}
 
+    @app.post("/api/account/captions")
+    async def api_captions(request: Request):
+        """Réglages des sous-titres : couleur, taille, gros mots masqués, dictionnaire personnel."""
+        body = await request.json()
+        color, size = str(body.get("color", "style")), str(body.get("size", "normal"))
+        if color not in captions.COLORS or size not in captions.SIZES:
+            raise HTTPException(400, "Réglage inconnu")
+        fixes = captions.parse_dictionary(str(body.get("dictionary", ""))[:8000])
+        db().update_user(request.state.user["id"],
+                         caption_opts=json.dumps({"color": color, "size": size, "mask": bool(body.get("mask"))}),
+                         word_fix=captions.dictionary_text(fixes) or None)
+        return {"ok": True, "count": len(fixes)}
+
+    @app.get("/clip/{clip_id}/sous-titres.srt")
+    def clip_srt(clip_id: int, request: Request):
+        """Sous-titres du clip en .srt (CapCut, Premiere, YouTube), corrigés par le dictionnaire."""
+        d = db()
+        c = get_clip(d, clip_id, request)
+        try:
+            words = cut.clip_words(d, c)
+        except RuntimeError:
+            raise HTTPException(404, "Ce clip n'a pas de sous-titres")
+        text = captions.to_srt(cut.caption_groups(words, c["start"], c["end"]))
+        if not text:
+            raise HTTPException(404, "Ce clip n'a pas de paroles à sous-titrer")
+        name = re.sub(r"[^\w\- ]+", "", (c["title"] or c["topic"] or "").strip(), flags=re.UNICODE)[:60].strip()
+        return Response(text, media_type="application/x-subrip; charset=utf-8", headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote((name or 'clip') + ' - sous-titres.srt')}"})
+
     @app.post("/api/youtube/disconnect")
     def api_youtube_disconnect(request: Request):
         owner = youtube_owner(request)
@@ -2204,6 +2234,8 @@ def create_app(cfg: Config) -> FastAPI:
             "nav": "compte", "user": user, "usage": usage(d, user), "message": message,
             "caption_styles": {k: v[0] for k, v in cut.CAPTION_STYLES.items()},
             "caption_style": cut.caption_style(user["caption_style"]),
+            "cap": captions.options(user), "cap_colors": captions.COLOR_LABELS, "cap_sizes": captions.SIZE_LABELS,
+            "cap_dictionary": captions.dictionary_text(captions.options(user)["fixes"]),
             "my_devices": [] if user["is_admin"] else devices.active(d, user["id"]),
             "ref_link": "" if user["is_admin"] else f"{public_base(request)}/r/{growth.ref_code(d, user)}",
             "ref": None if user["is_admin"] else growth.referral_stats(d, user),

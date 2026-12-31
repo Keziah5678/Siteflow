@@ -88,6 +88,8 @@ USER_COLUMNS = {
     "payout_set_at": "TEXT",                     # dernier CHANGEMENT d'IBAN (retraits suspendus quelques jours)
     "payout_ok": "INTEGER NOT NULL DEFAULT 0",   # 1 = coordonnées bancaires validées par l'administrateur
     "affiliate_since": "TEXT",                   # date où le compte est devenu ambassadeur (UTC)
+    "caption_opts": "TEXT",                     # sous-titres : {"color", "size", "mask"} (captions.options)
+    "word_fix": "TEXT",                         # dictionnaire personnel « mauvais = bon », une ligne par mot
     "caption_style": "TEXT",                     # style des sous-titres choisi (cut.CAPTION_STYLES)                     # pseudo public du concours de la semaine
 }
 
