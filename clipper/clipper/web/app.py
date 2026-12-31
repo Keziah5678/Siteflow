@@ -26,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, captions, contest, framing, posts, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
+from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, captions, contest, framing, posts, webhook, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import live, scenes, sheets
@@ -482,6 +482,27 @@ def create_app(cfg: Config) -> FastAPI:
             except Exception as exc:  # noqa: BLE001
                 get_logger("web").warning("Notification « nouveau client » : %s", exc)
         return ok
+
+    @app.post("/stripe/webhook")
+    async def stripe_webhook(request: Request):
+        """Webhook Stripe signé (facultatif) : activation, résiliation, impayé, remboursement tout de suite.
+        Sans STRIPE_WEBHOOK_SECRET : 404, la synchronisation horaire suffit."""
+        secret = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+        if not secret:
+            raise HTTPException(404, "Webhook non configuré")
+        payload = await request.body()
+        try:
+            event = webhook.verify(payload, request.headers.get("stripe-signature"), secret)
+        except webhook.SignatureError as exc:
+            get_logger("stripe").warning("Webhook Stripe refusé : %s", exc)
+            return JSONResponse({"error": "signature"}, status_code=400)
+        d = db()
+        result = webhook.handle(
+            d, event, on_checkout=lambda user, sid: confirm_and_announce(d, user, sid),
+            notify_user=lambda uid, title, body: notify.notify(cfg, d, uid, title, body, "/compte"),
+            alert_admin=lambda title, body: automation.admin_alert(cfg, d, f"stripe:{title}", title, body,
+                                                                   "/resultats", every_hours=0))
+        return {"ok": True, "result": result}
 
     @app.get("/bienvenue")
     def welcome(request: Request):
@@ -1602,7 +1623,7 @@ def create_app(cfg: Config) -> FastAPI:
 
     # --- Réglages : clés et connexion YouTube (écrits dans .env, jamais affichés) ---
     secret_names = ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY", "STRIPE_SECRET_KEY", "YOUTUBE_API_KEY", "RESEND_API_KEY",
-                    "COMPOSIO_API_KEY"]
+                    "COMPOSIO_API_KEY", "STRIPE_WEBHOOK_SECRET"]
 
     def public_base(request: Request) -> str:
         """Adresse publique du site (derrière le proxy de l'hébergeur, la requête arrive en http)."""
@@ -1787,7 +1808,7 @@ def create_app(cfg: Config) -> FastAPI:
         free, used = maintenance.disk_usage(cfg)
         return templates.TemplateResponse(request, "settings.html", {
             "nav": "settings", "links_ok": watch.links_ok(cfg), "watch_channel": cfg.get("watch.channel") or "",
-            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "mail_from": mailer.sender(cfg), "mail_via": mailer.via(cfg),
+            "watch_on": bool(cfg.get("watch.since")), "keys": keys, "public_base": public_base(request), "mail_from": mailer.sender(cfg), "mail_via": mailer.via(cfg),
             "admin_to": cfg.get("email.admin_to", "") or "", "daily_recap": bool(cfg.get("email.daily_recap", True)),
             "sheets": [{"name": n, "label": lbl, "url": f"{public_base(request)}/export/{n}.csv?k={sheets.token(key)}"}
                        for n, lbl in sheets.TABLES.items()],

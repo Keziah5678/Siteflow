@@ -67,6 +67,21 @@
       <form data-key="STRIPE_SECRET_KEY"><input type="password" placeholder="Collez la clé secrète Stripe ici" autocomplete="off" aria-label="Clé Stripe"><button class="btn primary">Enregistrer</button></form>
     </div>
   </div>
+  <div class="setting">
+    <div>
+      <div class="name">Webhook Stripe (facultatif)</div>
+      <div class="state {{ 'ok' if keys.STRIPE_WEBHOOK_SECRET else 'missing' }}">{{ '✓ Webhook actif : abonnements mis à jour à la seconde' if keys.STRIPE_WEBHOOK_SECRET else 'Non réglé : Clipper relit Stripe toutes les heures (suffisant pour démarrer)' }}</div>
+    </div>
+    <div>
+      <ol>
+        <li>Sur <a href="https://dashboard.stripe.com/webhooks" target="_blank" rel="noopener">dashboard.stripe.com/webhooks</a> → <em>Ajouter une destination</em>.</li>
+        <li>Adresse : <code>{{ public_base }}/stripe/webhook</code></li>
+        <li>Événements : <code>checkout.session.completed</code>, <code>customer.subscription.created</code>, <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>, <code>invoice.paid</code>, <code>invoice.payment_failed</code>, <code>charge.refunded</code>, <code>charge.dispute.created</code>.</li>
+        <li>Copiez le <em>secret de signature</em> (<code>whsec_…</code>) et collez-le ici.</li>
+      </ol>
+      <form data-key="STRIPE_WEBHOOK_SECRET"><input type="password" placeholder="Collez le secret whsec_… ici" autocomplete="off" aria-label="Secret du webhook Stripe"><button class="btn primary">Enregistrer</button></form>
+    </div>
+  </div>
 </section>
 
 <section class="card section-card" id="emails" aria-labelledby="t-emails">
