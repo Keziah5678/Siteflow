@@ -17,6 +17,33 @@ from .transcript import build_sentences, fmt_ts, load_words
 
 log = get_logger("titres")
 
+# Textes par plateforme (lot 7) : légende et 3 à 5 hashtags adaptés à chacune.
+PLATFORMS = ("tiktok", "instagram", "youtube")
+PLATFORM_LABELS = {"tiktok": "TikTok", "instagram": "Instagram Reels", "youtube": "YouTube Shorts"}
+PLATFORM_MAX = {"tiktok": 300, "instagram": 600, "youtube": 100}
+
+
+def clean_platforms(raw: Any) -> dict[str, dict]:
+    """{plateforme: {text, hashtags}} : texte raccourci à la limite de la plateforme, 3 à 5 hashtags
+    en minuscules sans espace ni doublon. Vide si absent (anciennes réponses en cache)."""
+    out: dict[str, dict] = {}
+    if not isinstance(raw, dict):
+        return out
+    for key in PLATFORMS:
+        item = raw.get(key)
+        if not isinstance(item, dict):
+            continue
+        text = " ".join(str(item.get("text", "")).split())
+        tags: list[str] = []
+        for t in item.get("hashtags") or []:
+            tag = re.sub(r"[^\w]", "", str(t).lstrip("#").lower(), flags=re.UNICODE)
+            if tag and tag not in tags:
+                tags.append(tag)
+        if text:
+            out[key] = {"text": shorten(text, PLATFORM_MAX[key]), "hashtags": tags[:5]}
+    return out
+
+
 TITLES_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -30,8 +57,18 @@ TITLES_SCHEMA: dict[str, Any] = {
                     "description": {"type": "string"},
                     "tags": {"type": "array", "items": {"type": "string"}},
                     "thumbnail_text": {"type": "string"},
+                    "platforms": {
+                        "type": "object",
+                        "properties": {k: {
+                            "type": "object",
+                            "properties": {"text": {"type": "string"},
+                                           "hashtags": {"type": "array", "items": {"type": "string"}}},
+                            "required": ["text", "hashtags"], "additionalProperties": False,
+                        } for k in PLATFORMS},
+                        "required": list(PLATFORMS), "additionalProperties": False,
+                    },
                 },
-                "required": ["clip_id", "titles", "description", "tags", "thumbnail_text"],
+                "required": ["clip_id", "titles", "description", "tags", "thumbnail_text", "platforms"],
                 "additionalProperties": False,
             },
         }
@@ -101,6 +138,7 @@ def parse_titles(text: str, clip_ids: set[int], max_chars: int) -> tuple[dict[in
             "description": str(item.get("description", "")).strip(),
             "tags": clean_tags(item.get("tags") or []),
             "thumb_text": clean_thumb_text(item.get("thumbnail_text", "")),
+            "platforms": clean_platforms(item.get("platforms")),
         }
     missing = clip_ids - out.keys()
     if missing:
@@ -168,7 +206,8 @@ def make_titles(cfg: Config, db: DB, video_id: str, caller: llm.Caller | None = 
         if meta.get("credit"):
             desc = (desc + "\n\n" + credit_line(meta["credit"])).strip()
         db.update_clip(c["id"], titles=r["titles"], title=r["titles"][0], description=desc,
-                       tags=r["tags"], thumb_text=r["thumb_text"])
+                       tags=r["tags"], thumb_text=r["thumb_text"],
+                       platforms_json=json.dumps(r["platforms"], ensure_ascii=False) if r["platforms"] else None)
     if any(c["id"] not in results for c in clips):
         # Rejouable : le prochain run redemandera les titres manquants (nouveau prompt, donc nouvel appel).
         raise RuntimeError("titres manquants pour certains clips")

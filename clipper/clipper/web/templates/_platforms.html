@@ -1,0 +1,14 @@
+{# Textes prêts à coller par plateforme (lot 7, c = clip_dict) #}
+{% if c.platforms %}
+<details class="clip-edit platform-texts">
+  <summary>Textes par plateforme</summary>
+  {% for p in c.platforms %}
+  {% set full = p.text ~ ((' #' ~ p.hashtags|join(' #')) if p.hashtags else '') %}
+  <div class="platform-text">
+    <strong>{{ p.label }}</strong>
+    <p>{{ full }}</p>
+    <button class="btn small" type="button" data-copy-value="{{ full }}">Copier</button>
+  </div>
+  {% endfor %}
+</details>
+{% endif %}

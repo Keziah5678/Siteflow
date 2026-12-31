@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Suivi des publications · Clipper{% endblock %}
+{% block hero %}
+<div class="hero hero-compact">
+  <a href="/resultats" class="back-link">← Résultats</a>
+  <h1>Suivi des publications</h1>
+  <p class="hero-sub">Notez où vous publiez vos clips, puis leurs vues et leurs revenus : vous voyez ce qui marche.</p>
+  <ul class="kpi-grid kpi-hero" aria-label="Totaux">
+    <li class="kpi"><span class="kpi-label">Publications</span><strong class="kpi-value">{{ t.posts|num }}</strong></li>
+    <li class="kpi"><span class="kpi-label">Vues</span><strong class="kpi-value">{{ t.views|num }}</strong></li>
+    <li class="kpi"><span class="kpi-label">Revenus notés</span><strong class="kpi-value">{{ "%.2f"|format(t.revenue) }} €</strong></li>
+  </ul>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="card section-card" aria-labelledby="t-new">
+  <h2 id="t-new">Ajouter une publication</h2>
+  <form id="post-form" class="post-form">
+    <label class="field-label" for="p-clip">Clip</label>
+    <select id="p-clip" name="clip_id">
+      <option value="">— Autre (écrire le titre ci-dessous) —</option>
+      {% for c in clips %}<option value="{{ c.id }}">{{ c.label }}</option>{% endfor %}
+    </select>
+    <label class="field-label" for="p-title">Titre (si le clip n'est pas dans la liste)</label>
+    <input id="p-title" name="clip_title" type="text" maxlength="120">
+    <div class="post-grid">
+      <div><label class="field-label" for="p-platform">Plateforme</label>
+        <select id="p-platform" name="platform" required>{% for k, lbl in platforms.items() %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}</select></div>
+      <div><label class="field-label" for="p-account">Compte</label>
+        <input id="p-account" name="account" type="text" maxlength="60" placeholder="@moncompte"></div>
+      <div><label class="field-label" for="p-date">Date</label>
+        <input id="p-date" name="posted_on" type="date" value="{{ today }}" required></div>
+      <div><label class="field-label" for="p-views">Vues</label>
+        <input id="p-views" name="views" type="number" min="0" inputmode="numeric" value="0"></div>
+      <div><label class="field-label" for="p-rev">Revenus (€)</label>
+        <input id="p-rev" name="revenue" type="text" inputmode="decimal" value="0"></div>
+    </div>
+    <label class="field-label" for="p-url">Lien de la publication (facultatif)</label>
+    <input id="p-url" name="url" type="url" maxlength="300" placeholder="https://">
+    <button class="btn primary" type="submit">Ajouter</button>
+  </form>
+</section>
+
+{% if rows %}
+<section class="card section-card" aria-labelledby="t-plat">
+  <h2 id="t-plat">Par plateforme</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Totaux par plateforme">
+  <table class="data-table"><thead><tr><th scope="col">Plateforme</th><th scope="col">Publications</th><th scope="col">Vues</th><th scope="col">Revenus</th></tr></thead>
+  <tbody>{% for k, v in t.by_platform.items() %}<tr><td>{{ k }}</td><td>{{ v.posts }}</td><td>{{ v.views|num }}</td><td>{{ "%.2f"|format(v.revenue) }} €</td></tr>{% endfor %}</tbody></table>
+  </div>
+</section>
+
+<section class="card section-card" aria-labelledby="t-list">
+  <h2 id="t-list">Mes publications</h2>
+  <p><a class="btn" href="/suivi.csv" download>Télécharger le tableau (CSV)</a></p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Publications">
+  <table class="data-table posts-table"><thead><tr><th scope="col">Date</th><th scope="col">Clip</th><th scope="col">Plateforme</th><th scope="col">Vues</th><th scope="col">Revenus (€)</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+  <tbody>
+    {% for p in rows %}
+    <tr data-post="{{ p.id }}">
+      <td>{{ p.posted_on[8:10] }}/{{ p.posted_on[5:7] }}/{{ p.posted_on[:4] }}</td>
+      <td>{% if p.url %}<a href="{{ p.url }}" rel="noopener" target="_blank">{{ p.clip_title or 'Clip' }}</a>{% else %}{{ p.clip_title or 'Clip' }}{% endif %}{% if p.account %} <span class="muted small">{{ p.account }}</span>{% endif %}</td>
+      <td>{{ p.platform_label }}</td>
+      <td><input type="number" min="0" inputmode="numeric" value="{{ p.views }}" data-post-field="views" aria-label="Vues"></td>
+      <td><input type="text" inputmode="decimal" value="{{ '%.2f'|format(p.revenue) }}" data-post-field="revenue" aria-label="Revenus en euros"></td>
+      <td><button class="btn small" type="button" data-post-save>Enregistrer</button> <button class="btn small" type="button" data-post-delete>Supprimer</button></td>
+    </tr>
+    {% endfor %}
+  </tbody></table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

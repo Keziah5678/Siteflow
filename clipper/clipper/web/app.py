@@ -26,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, captions, contest, framing, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
+from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, captions, contest, framing, posts, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import live, scenes, sheets
@@ -956,6 +956,8 @@ def create_app(cfg: Config) -> FastAPI:
             "overlay_title": c["overlay_title"] or "",
             "hook": cut.hook_text(c), "criteria": criteria_rows(c),
             "has_words": c["start_sentence"] is not None,
+            "platforms": [{"key": k, "label": titles.PLATFORM_LABELS[k], **v}
+                          for k, v in json.loads(c["platforms_json"] or "{}").items() if k in titles.PLATFORM_LABELS],
             "framing": c["framing"] or "auto",
             "frame_pos": next((k for k, v in framing.POSITIONS.items() if c["frame_x"] is not None
                                and abs(v - c["frame_x"]) < 0.01), "auto"),
@@ -2348,6 +2350,60 @@ def create_app(cfg: Config) -> FastAPI:
         return {"ok": True}
 
     # --- Compte client et abonnement (Stripe) ------------------------------------------
+    @app.get("/suivi", response_class=HTMLResponse)
+    def posts_page(request: Request):
+        """Tableau de suivi des publications faites à la main (TikTok, Instagram…)."""
+        from datetime import date as _date
+
+        user = request.state.user
+        d = db()
+        rows = posts.listing(d, user["id"])
+        owner = "(v.user_id IS NULL OR v.user_id = ?)" if user["is_admin"] else "v.user_id = ?"
+        clips = d.conn.execute(
+            "SELECT c.id, c.title, c.topic, v.title AS vtitle FROM clips c JOIN videos v ON v.id = c.video_id "
+            f"WHERE {owner} AND c.status NOT IN ('rejete','hors_duree') ORDER BY c.created_at DESC LIMIT 200",
+            (user["id"],)).fetchall()
+        return templates.TemplateResponse(request, "suivi.html", {
+            "nav": "resultats", "user": user, "rows": rows, "t": posts.totals(rows), "platforms": posts.PLATFORMS,
+            "today": _date.today().isoformat(),
+            "clips": [{"id": c["id"], "label": (c["title"] or c["topic"] or "Clip")[:70]} for c in clips]})
+
+    @app.post("/api/posts")
+    async def api_post_add(request: Request):
+        user = request.state.user
+        try:
+            pid = posts.add(db(), user["id"], await request.json(), is_admin=bool(user["is_admin"]))
+        except posts.PostError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True, "id": pid}
+
+    @app.post("/api/posts/{post_id}")
+    async def api_post_update(request: Request, post_id: int):
+        try:
+            posts.update(db(), request.state.user["id"], post_id, await request.json())
+        except posts.PostError as exc:
+            raise HTTPException(400, str(exc))
+        return {"ok": True}
+
+    @app.post("/api/posts/{post_id}/delete")
+    def api_post_delete(request: Request, post_id: int):
+        posts.delete(db(), request.state.user["id"], post_id)
+        return {"ok": True}
+
+    @app.get("/suivi.csv")
+    def posts_csv(request: Request):
+        import csv
+        import io
+
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(["date", "clip", "plateforme", "compte", "vues", "revenus (€)", "lien"])
+        for p in posts.listing(db(), request.state.user["id"]):
+            w.writerow([p["posted_on"], p["clip_title"], p["platform_label"], p["account"], p["views"],
+                        f"{p['revenue']:.2f}".replace(".", ","), p["url"]])
+        return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": "attachment; filename=suivi-clipper.csv"})
+
     @app.get("/resultats", response_class=HTMLResponse)
     def results_page(request: Request):
         """Résultats : clips créés, temps gagné et, pour les clips publiés par Clipper, vues YouTube."""

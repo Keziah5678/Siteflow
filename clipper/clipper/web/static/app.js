@@ -89,39 +89,51 @@ const Clipper = (() => {
         v.src = url;
       });
     }
+    // Plusieurs vidéos choisies d'un coup (lot 7) : envoyées l'une après l'autre, chacune devient une vidéo.
     async function sendFile(input, attach) {
-      const file = input.files[0];
-      if (!file) return;
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      let sent = 0;
+      for (let i = 0; i < files.length; i++) {
+        const prefix = files.length > 1 ? `Vidéo ${i + 1}/${files.length} · ` : "";
+        if (await sendOne(files[i], attach, prefix)) sent++;
+      }
+      input.value = "";
+      if (files.length > 1) toast(`${sent} vidéo${sent > 1 ? "s" : ""} sur ${files.length} reçue${sent > 1 ? "s" : ""} : traitement lancé`, sent < files.length);
+      poll();
+    }
+    async function sendOne(file, attach, prefix) {
       if (!attach) {
         const min = chosenFormat() === "horizontal" ? 240 : 60;
         const d = await videoDuration(file);
         if (d !== null && d < min) {
-          toast(`Vidéo trop courte (${Math.round(d)} s) : il faut au moins ${min / 60} min de vidéo où quelqu'un parle pour en tirer des clips.`, true);
-          input.value = "";
-          return;
+          toast(`${prefix}Vidéo trop courte (${Math.round(d)} s) : il faut au moins ${min / 60} min de vidéo où quelqu'un parle pour en tirer des clips.`, true);
+          return false;
         }
       }
       const box = document.getElementById("upload-progress");
       const bar = box.querySelector("div"), label = box.querySelector("span");
       box.hidden = false;
       box.scrollIntoView({ behavior: "smooth", block: "center" });
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", `/api/upload?name=${encodeURIComponent(file.name)}&format=${chosenFormat()}${attach ? `&attach=${encodeURIComponent(attach)}` : ""}`);
-      xhr.upload.onprogress = (e) => {
-        if (!e.lengthComputable) return;
-        const pct = Math.round((100 * e.loaded) / e.total);
-        bar.style.width = pct + "%";
-        label.textContent = `Envoi : ${pct} % (${(e.loaded / 1e6).toFixed(0)} / ${(e.total / 1e6).toFixed(0)} Mo)`;
-      };
-      xhr.onload = () => {
-        let data = {};
-        try { data = JSON.parse(xhr.responseText); } catch (_) {}
-        if (xhr.status === 200) { toast("Fichier reçu : traitement lancé"); box.hidden = true; poll(); }
-        else { toast(data.error || `Erreur ${xhr.status}`, true); box.hidden = true; }
-        input.value = "";
-      };
-      xhr.onerror = () => { box.hidden = true; toast("Envoi interrompu : vérifiez la connexion et réessayez", true); input.value = ""; };
-      xhr.send(file);
+      return new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", `/api/upload?name=${encodeURIComponent(file.name)}&format=${chosenFormat()}${attach ? `&attach=${encodeURIComponent(attach)}` : ""}`);
+        xhr.upload.onprogress = (e) => {
+          if (!e.lengthComputable) return;
+          const pct = Math.round((100 * e.loaded) / e.total);
+          bar.style.width = pct + "%";
+          label.textContent = `${prefix}Envoi : ${pct} % (${(e.loaded / 1e6).toFixed(0)} / ${(e.total / 1e6).toFixed(0)} Mo)`;
+        };
+        xhr.onload = () => {
+          let data = {};
+          try { data = JSON.parse(xhr.responseText); } catch (_) {}
+          box.hidden = true;
+          if (xhr.status === 200) { if (!prefix) toast("Fichier reçu : traitement lancé"); resolve(true); }
+          else { toast(prefix + (data.error || `Erreur ${xhr.status}`), true); resolve(false); }
+        };
+        xhr.onerror = () => { box.hidden = true; toast(`${prefix}Envoi interrompu : vérifiez la connexion et réessayez`, true); resolve(false); };
+        xhr.send(file);
+      });
     }
     const fileInput = document.getElementById("upload-file");
     if (fileInput) fileInput.addEventListener("change", () => sendFile(fileInput, null));
@@ -354,6 +366,32 @@ const Clipper = (() => {
       dictionary: capForm.dictionary.value }), "Réglages des sous-titres enregistrés");
     btn.disabled = false;
   };
+
+  // Textes par plateforme : copie en un toucher.
+  document.querySelectorAll("[data-copy-value]").forEach((b) => (b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copyValue); toast("Texte copié"); }
+    catch (e) { toast("Copie impossible : sélectionnez le texte à la main", true); }
+  }));
+
+  // Suivi des publications : ajout, mise à jour des vues et revenus, suppression.
+  const postForm = document.getElementById("post-form");
+  if (postForm) postForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(postForm).entries());
+    if (await safe(() => api("/api/posts", data), "Publication ajoutée")) setTimeout(() => location.reload(), 600);
+  };
+  document.querySelectorAll("[data-post]").forEach((row) => {
+    const id = row.dataset.post;
+    row.querySelector("[data-post-save]").onclick = () => {
+      const body = {};
+      row.querySelectorAll("[data-post-field]").forEach((i) => { body[i.dataset.postField] = i.value; });
+      safe(() => api(`/api/posts/${id}`, body), "Enregistré");
+    };
+    row.querySelector("[data-post-delete]").onclick = async () => {
+      if (!confirm("Supprimer cette ligne ?")) return;
+      if (await safe(() => api(`/api/posts/${id}/delete`, {}), "Ligne supprimée")) row.remove();
+    };
+  });
 
   // Rythme (blancs coupés) et logo du client.
   document.querySelectorAll("[data-rhythm] input").forEach((r) =>

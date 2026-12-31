@@ -82,6 +82,25 @@ def schedule_base(cfg: Config, db: DB, at: datetime) -> datetime:
     return lead
 
 
+def last_same_source(db: DB, video_id: str, exclude: int) -> datetime | None:
+    """Dernière publication prévue d'un autre clip de la même vidéo."""
+    row = db.conn.execute("SELECT MAX(publish_at) FROM clips WHERE video_id = ? AND id != ? AND publish_at IS NOT NULL"
+                          " AND status IN ('programme', 'upload_en_cours')", (video_id, exclude)).fetchone()[0]
+    return datetime.fromisoformat(row) if row else None
+
+
+def spaced_from_source(cfg: Config, db: DB, clip, slot: datetime, customer: bool) -> datetime:
+    """Écart minimal entre deux clips d'une même vidéo (lot 7) : la chaîne ne publie pas 3 extraits du même
+    podcast d'affilée. Administrateur : créneau suivant après l'écart ; client : simple décalage."""
+    gap = float(cfg.get("publish.customer_same_source_gap_hours" if customer else "publish.same_source_gap_hours",
+                        3 if customer else 20))
+    last = last_same_source(db, clip["video_id"], clip["id"])
+    if not gap or last is None or slot >= last + timedelta(hours=gap):
+        return slot
+    earliest = last + timedelta(hours=gap)
+    return earliest if customer else next_slot(cfg, earliest - timedelta(seconds=1))
+
+
 def last_customer_slot(db: DB, user_id: int) -> datetime:
     where, args = _owner(user_id)
     row = db.conn.execute(
@@ -251,8 +270,9 @@ def publish(cfg: Config, db: DB, yt_factory: Callable[..., YouTube] = YouTube,
                 if clip["auto_pub"]:  # publication automatique : clips espacés pour ne pas inonder la chaîne
                     slot = max(slot, last_customer_slot(db, user_id) +
                                timedelta(hours=float(cfg.get("publish.customer_spacing_hours", 3))))
+                    slot = spaced_from_source(cfg, db, clip, slot, customer=True)
             else:
-                slot = next_slot(cfg, schedule_base(cfg, db, at))
+                slot = spaced_from_source(cfg, db, clip, next_slot(cfg, schedule_base(cfg, db, at)), customer=False)
             body = build_body(cfg, clip, slot, shorts=customer)
             db.update_clip(clip["id"], status="upload_en_cours", publish_at=slot.isoformat())
             log.info("Clip %d : envoi « %s », publication prévue le %s", clip["id"], clip["title"],

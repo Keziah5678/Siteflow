@@ -1692,3 +1692,13 @@ a, button, .btn, summary, label, input[type="checkbox"], input[type="radio"] { t
 .word-list .word.in { background: rgba(123, 47, 247, 0.28); border-color: rgba(123, 47, 247, 0.6); }
 .word-list .word.pick-start, .word-list .word.pick-end { background: #FFC23D; color: #12052B; border-color: #FFC23D; font-weight: 700; }
 .word-list .word:focus-visible { outline: 2px solid #50DCFF; outline-offset: 2px; }
+
+/* Lot 7 : textes par plateforme et suivi des publications */
+.platform-text { border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 0; }
+.platform-text p { margin: 4px 0 8px; white-space: pre-wrap; }
+.post-form { display: grid; gap: 8px; }
+.post-form input, .post-form select { min-height: 44px; width: 100%; }
+.post-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.posts-table input { width: 7em; min-height: 44px; }
+.posts-table .btn { min-height: 44px; }
+.suivi-link { margin: 0 0 12px; }

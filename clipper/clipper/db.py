@@ -28,6 +28,7 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 CLIP_COLUMNS = {
     "framing": "TEXT",          # cadrage vertical imposé : visage / flou / duo ; vide = automatique
     "frame_x": "REAL",          # centre horizontal imposé (0,3 gauche / 0,5 centre / 0,7 droite)
+    "platforms_json": "TEXT",   # textes par plateforme : {tiktok|instagram|youtube: {text, hashtags}}
     "word_fix": "TEXT",         # mots du sous-titre corrigés sur ce clip (« faux = juste », une ligne par mot)
     "render_sig": "TEXT",       # rythme et logo du compte utilisés à la dernière découpe (cut.render_signature)
     "layout": "TEXT",           # cadrage réellement utilisé à la dernière découpe (affiché au client)
@@ -250,6 +251,22 @@ CREATE TABLE IF NOT EXISTS contest_results (   -- classement figé d'une semaine
     decided_at  TEXT,
     PRIMARY KEY (week, pos)
 );
+
+CREATE TABLE IF NOT EXISTS posts (             -- suivi des publications faites à la main (lot 7)
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    clip_id     INTEGER,                       -- clip publié (peut avoir été effacé depuis)
+    clip_title  TEXT NOT NULL DEFAULT '',
+    platform    TEXT NOT NULL,                 -- tiktok | instagram | youtube | facebook | autre
+    account     TEXT NOT NULL DEFAULT '',      -- compte utilisé (@pseudo)
+    posted_on   TEXT NOT NULL,                 -- AAAA-MM-JJ
+    url         TEXT NOT NULL DEFAULT '',
+    views       INTEGER NOT NULL DEFAULT 0,
+    revenue     REAL NOT NULL DEFAULT 0,       -- revenus en euros, notés par le client
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS posts_user ON posts(user_id, posted_on);
 
 CREATE TABLE IF NOT EXISTS reviews (           -- avis des clients (publiés après modération)
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
