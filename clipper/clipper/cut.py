@@ -43,12 +43,21 @@ def text_settings(clip) -> tuple[str, str, str]:
     return sub, tpos, text.strip()
 
 
+def hook_text(clip) -> str:
+    """Texte d'accroche du clip (affiché 2-3 s au début) ; vide = aucun."""
+    keys = clip.keys() if hasattr(clip, "keys") else ()
+    return " ".join(str((clip["hook"] if "hook" in keys else None) or "").split())
+
+
 def clip_signature(clip) -> str:
     """Signature de la découpe : les bornes, plus le texte s'il n'est pas réglé par défaut."""
     sig = signature(clip["start"], clip["end"])
     sub, tpos, text = text_settings(clip)
     if (sub, tpos) != (DEFAULT_SUB_POS, DEFAULT_TITLE_POS):
         sig += "|" + hashlib.sha1(f"{sub}|{tpos}|{text}".encode()).hexdigest()[:10]
+    hook = hook_text(clip)
+    if hook:  # les anciens clips n'ont pas d'accroche : leur signature ne change pas
+        sig += "|h" + hashlib.sha1(hook.encode()).hexdigest()[:8]
     return sig
 
 
@@ -238,7 +247,7 @@ CAPTIONED_FORMATS = ("vertical", "paysage")  # formats aux sous-titres incrusté
 
 def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE, landscape: bool = False,
               sub_pos: str = DEFAULT_SUB_POS, title: str = "", title_pos: str = "aucun",
-              duration: float = 0.0) -> Path:
+              duration: float = 0.0, hook: str = "", hook_seconds: float = 2.5) -> Path:
     _, primary, outline, back, border, thick, shadow, active = CAPTION_STYLES[caption_style(style)]
     # Vertical : 1080 × 1920, texte au tiers bas. Paysage : 1920 × 1080, texte en bas.
     w, h, size, margin_h, margin_v = (1920, 1080, 72, 160, 70) if landscape else (1080, 1920, 86, 80, 560)
@@ -248,6 +257,12 @@ def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE
     align, margin_v = place.get("sub", (2, margin_v))
     t_align, t_margin = place.get("title", (8, 0))
     t_size = 60 if landscape else 68
+    # L'accroche se place en haut, sous le titre et les sous-titres s'ils y sont déjà.
+    hook_margin = 70 if landscape else 300
+    if title_pos == "haut":
+        hook_margin += round(t_size * 2.7) + 24
+    if sub_pos == "haut":
+        hook_margin += round(size * 1.5) + 24
     head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {w}\nPlayResY: {h}\nWrapStyle: 0\n\n"
             "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
             "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, "
@@ -255,13 +270,20 @@ def write_ass(groups: list[tuple], out: Path, style: str = DEFAULT_CAPTION_STYLE
             f"Style: Clip,Inter Display Black,{size},{primary},{primary},{outline},{back},1,0,0,0,"
             f"100,100,0,0,{border},{thick},{shadow},{align},{margin_h},{margin_h},{margin_v},1\n"
             f"Style: Titre,Inter Display Black,{t_size},&H00FFFFFF,&H00FFFFFF,&H59000000,&H59000000,1,0,0,0,"
-            f"100,100,0,0,3,14,0,{t_align},{margin_h},{margin_h},{t_margin},1\n\n"
+            f"100,100,0,0,3,14,0,{t_align},{margin_h},{margin_h},{t_margin},1\n"
+            # Accroche : texte sombre sur bandeau or (couleur de la marque), en haut, les 2-3 premières secondes.
+            f"Style: Accroche,Inter Display Black,{t_size + 8},&H00160512,&H00160512,&H003DC2FF,&H003DC2FF,1,0,0,0,"
+            f"100,100,0,0,3,18,0,8,{margin_h},{margin_h},{hook_margin},1\n\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     lines = []
     if title_pos != "aucun":
         # Titre affiché pendant tout le clip, dans un bandeau sombre.
         lines.append(f"Dialogue: 1,{_ass_time(0)},{_ass_time(max(duration, 0.1))},Titre,,0,0,0,,"
                      f"{title.strip().replace(chr(92), '').replace('{', '(').replace('}', ')')}")
+    hook = " ".join(hook.split())
+    if hook and hook_seconds > 0:
+        end = min(hook_seconds, duration) if duration else hook_seconds
+        lines.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(end)},Accroche,,0,0,0,,{_clean(hook)}")
     groups = groups if sub_pos != "aucun" else []
     for g in groups:
         a, b, text = g[0], g[1], g[2]
@@ -348,7 +370,7 @@ def tiktok_version(clip: Path) -> Path:
 def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
              words: list | None = None, style: str | None = None,
              text: tuple[str, str, str] = (DEFAULT_SUB_POS, DEFAULT_TITLE_POS, ""),
-             cfr_fps: float | None = None) -> None:
+             cfr_fps: float | None = None, hook: str = "") -> None:
     """cfr_fps : fréquence d'images constante imposée (source à images par seconde variables, contrôle
     d'import `ingest.media_info`) ; sans elle, le son se décale sur les vidéos de téléphone."""
     duration = end - start
@@ -359,12 +381,15 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
     ass = None
     sub_pos, title_pos, title = text
     with_subs = fmt in CAPTIONED_FORMATS and cfg.get("captions") and words and sub_pos != "aucun"
-    if with_subs or (title_pos != "aucun" and title):
+    hook_s = float(cfg.get("clips.hook_seconds", 2.5) or 0)
+    hook = hook if fmt in CAPTIONED_FORMATS and hook_s > 0 else ""
+    if with_subs or (title_pos != "aucun" and title) or hook:
         style = caption_style(style or cfg.get("caption_style"))
         groups = (caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None)
                   if with_subs else [])
         ass = write_ass(groups, out.with_suffix(".ass"), style, landscape=fmt != "vertical",
-                        sub_pos=sub_pos, title=title, title_pos=title_pos, duration=duration)
+                        sub_pos=sub_pos, title=title, title_pos=title_pos, duration=duration,
+                        hook=hook, hook_seconds=hook_s)
     layout, cx = vertical_layout(src, start, end) if fmt == "vertical" else ("visage", 0.5)
     vf = video_filter(fmt, cx, ass, layout)
     tmp = out.with_suffix(".tmp.mp4")
@@ -406,7 +431,7 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
     owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
     style = owner["caption_style"] if owner else None
     cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style, text_settings(clip),
-             cfr_fps=_source_cfr(video))
+             cfr_fps=_source_cfr(video), hook=hook_text(clip))
     db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0)
     return out
 

@@ -1,0 +1,8 @@
+{# Recherche libre d'un moment dans la vidéo (lot 2) : « trouve les moments où il parle d'argent » #}
+<form class="moment-search card" data-moment-search="{{ video.id }}">
+  <label class="field-label" for="ms-{{ video.id }}">Un moment précis en tête ?</label>
+  <input id="ms-{{ video.id }}" name="q" type="text" maxlength="160" required
+         placeholder="Ex. : quand il parle d'argent, l'histoire du voyage…">
+  <button class="btn" type="submit">Chercher ce moment</button>
+  <p class="muted small" role="status" hidden></p>
+</form>

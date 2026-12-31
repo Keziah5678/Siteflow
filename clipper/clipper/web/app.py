@@ -26,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, stats, thumbs, titles,
+from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import live, scenes, sheets
@@ -61,6 +61,21 @@ def video_progress(status: str) -> int:
 
 # Étapes montrées au client pendant la création des clips (statut atteint → étape en cours).
 PROGRESS_STEPS = ["Réception", "Écoute", "Choix des moments", "Montage"]
+
+
+def criteria_rows(c) -> list[dict]:
+    """Détail de la note d'un clip pour l'affichage : [{label, value, max}] (vide pour les anciens clips)."""
+    from .. import selection as _sel
+
+    try:
+        crit = json.loads(c["criteria_json"] or "{}") if "criteria_json" in c.keys() else {}
+    except ValueError:
+        return []
+    rows = [{"label": _sel.CRITERIA_LABELS[k], "value": crit[k], "max": top}
+            for k, top in _sel.CRITERIA.items() if k in crit]
+    if crit.get("bonus_son"):
+        rows.append({"label": _sel.CRITERIA_LABELS["bonus_son"], "value": crit["bonus_son"], "max": None})
+    return rows
 
 
 def timings_text(raw: str | None) -> str:
@@ -939,6 +954,7 @@ def create_app(cfg: Config) -> FastAPI:
             "featured": bool(c["featured"]),
             "sub_pos": cut.text_settings(c)[0], "title_pos": cut.text_settings(c)[1],
             "overlay_title": c["overlay_title"] or "",
+            "hook": cut.hook_text(c), "criteria": criteria_rows(c),
         }
 
     # --- Pages --------------------------------------------------------------------
@@ -1163,7 +1179,53 @@ def create_app(cfg: Config) -> FastAPI:
                 d.update_video(video_id, cancelled=1)
                 raise HTTPException(402, str(exc))
         d.update_video(video_id, cancelled=0, attempts=0, error=None)
-        runner.submit(f"pipeline:{video_id}", "Traitement des vidéos", lambda: pipeline.run(cfg, db(), only=video_id))
+        runner.submit(f"pipeline:{video_id}", "Traitement des vidéos",
+                      lambda cf, dd: pipeline.run(cf, dd, only=video_id))
+        return {"ok": True}
+
+    @app.post("/api/video/{video_id}/search")
+    async def api_video_search(request: Request, video_id: str):
+        """Recherche libre d'un moment (« quand il parle d'argent ») dans une vidéo déjà traitée : les
+        passages trouvés deviennent de nouveaux clips (titres, découpe, miniatures en tâche de fond)."""
+        d = db()
+        v = own_video(d, request, video_id)
+        body = await request.json()
+        query = " ".join(str(body.get("query") or "").split())[:160]
+        if len(query) < 3:
+            raise HTTPException(400, "Décrivez le moment à chercher en quelques mots")
+        if v["status"] != "en_revue":
+            raise HTTPException(409, "Attendez que les premiers clips soient prêts pour chercher un moment précis")
+        if (json.loads(v["meta_json"] or "{}") or {}).get("mode") == "temps_forts":
+            raise HTTPException(409, "Cette vidéo n'a presque pas de paroles : la recherche par sujet n'est pas possible")
+        if not (v["file_path"] and Path(v["file_path"]).exists()) and not pipeline.can_refetch(v):
+            raise HTTPException(409, "La vidéo d'origine a été effacée de nos serveurs pour faire de la place : "
+                                     "réimportez-la pour y chercher un moment")
+        user = request.state.user
+        try:
+            accounts.check_room(cfg, d, user, 0)
+        except (ValueError, PermissionError) as exc:
+            raise HTTPException(402, str(exc))
+        if runner.busy_with(f"pipeline:{video_id}"):
+            raise HTTPException(409, "Une recherche est déjà en cours sur cette vidéo : patientez quelques minutes")
+
+        def job(cf: Config, dd: DB) -> None:
+            vcfg = cf.for_format(dd.video(video_id)["format"])
+            added = selection.search_moments(vcfg, dd, video_id, query)
+            if not added:
+                dd.update_video(video_id, status="en_revue")  # rien trouvé : la vidéo reste telle quelle
+                try:
+                    notify.notify(cf, dd, dd.video(video_id)["user_id"], "🔎 Aucun moment trouvé",
+                                     f"Rien ne correspond à « {query} » dans cette vidéo.", f"/video/{video_id}")
+                except Exception:  # noqa: BLE001
+                    pass
+                return
+            if pipeline.claim(video_id):
+                try:
+                    pipeline.process_video(cf, dd, video_id)
+                finally:
+                    pipeline.release(video_id)
+        runner.submit(f"pipeline:{video_id}", "Recherche d'un moment", job)
+        track(request, "recherche_moment", {})
         return {"ok": True}
 
     @app.post("/api/video/{video_id}/delete")
@@ -1393,10 +1455,11 @@ def create_app(cfg: Config) -> FastAPI:
         title = " ".join(str(body.get("title") or "").split())[:80]
         if title_pos != "aucun" and not title:
             raise HTTPException(400, "Écrivez le titre à afficher sur la vidéo")
+        hook = selection.clean_hook(body["hook"]) if "hook" in body else cut.hook_text(c)
         if runner.busy_with(f"recut:{clip_id}"):
             raise HTTPException(409, "Le clip est déjà en cours de modification : patientez quelques secondes")
         refetch = source_gone(d, c)
-        d.update_clip(clip_id, sub_pos=sub_pos, title_pos=title_pos, overlay_title=title or None)
+        d.update_clip(clip_id, sub_pos=sub_pos, title_pos=title_pos, overlay_title=title or None, hook=hook or None)
         c = d.clip(clip_id)
         if c["clip_path"] and Path(c["clip_path"]).exists() and c["cut_sig"] == cut.clip_signature(c):
             return clip_dict(c)  # rien n'a changé

@@ -1,0 +1,14 @@
+{# Détail de la note d'un clip (c = clip_dict). Classement interne, pas une prédiction de vues. #}
+{% if c.criteria %}
+<details class="criteria">
+  <summary>Pourquoi ce passage ?</summary>
+  <ul class="criteria-list">
+    {% for r in c.criteria %}
+    <li><span>{{ r.label }}</span>
+      {% if r.max %}<meter min="0" max="{{ r.max }}" value="{{ r.value }}" aria-label="{{ r.label }} : {{ r.value }} sur {{ r.max }}"></meter><b>{{ r.value }}/{{ r.max }}</b>
+      {% else %}<b>+{{ r.value }}</b>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p class="muted small">Note de classement entre les passages de cette vidéo, pas une promesse de vues.</p>
+</details>
+{% endif %}

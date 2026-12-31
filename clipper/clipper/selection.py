@@ -14,7 +14,7 @@ from typing import Any
 
 from . import llm
 from .bounds import fmt_duration
-from .config import Config
+from .config import Config, ConfigError
 from .db import DB
 from .llm import ClaudeResult, Caller, extract_json, load_prompt, render  # noqa: F401 (réexport)
 from .log import get_logger
@@ -34,10 +34,17 @@ CANDIDATES_SCHEMA: dict[str, Any] = {
                     "start_sentence": {"type": "integer"},
                     "end_sentence": {"type": "integer"},
                     "topic": {"type": "string"},
-                    "score": {"type": "integer"},
+                    "criteria": {
+                        "type": "object",
+                        "properties": {k: {"type": "integer"} for k in ("accroche", "autonomie", "chute",
+                                                                         "emotion", "partage")},
+                        "required": ["accroche", "autonomie", "chute", "emotion", "partage"],
+                        "additionalProperties": False,
+                    },
+                    "hook_text": {"type": "string"},
                     "reason": {"type": "string"},
                 },
-                "required": ["start_sentence", "end_sentence", "topic", "score", "reason"],
+                "required": ["start_sentence", "end_sentence", "topic", "criteria", "hook_text", "reason"],
                 "additionalProperties": False,
             },
         },
@@ -46,6 +53,33 @@ CANDIDATES_SCHEMA: dict[str, Any] = {
     "required": ["video_title", "candidates"],
     "additionalProperties": False,
 }
+
+
+# Note sur 100 = somme de 5 critères (dossier d'améliorations, section 3). C'est un classement interne
+# entre les passages d'une vidéo, jamais une prédiction de vues.
+CRITERIA: dict[str, int] = {"accroche": 30, "autonomie": 25, "chute": 20, "emotion": 15, "partage": 10}
+CRITERIA_LABELS = {"accroche": "Accroche", "autonomie": "Compréhensible seul", "chute": "Vraie fin",
+                   "emotion": "Émotion, surprise", "partage": "Envie de partager", "bonus_son": "Réaction du public"}
+HOOK_MAX_WORDS = 8
+
+
+def clamp_criteria(raw: Any) -> dict[str, int] | None:
+    """Critères bornés à leur maximum ; None si la réponse n'en contient pas (anciennes réponses en cache)."""
+    if not isinstance(raw, dict):
+        return None
+    out = {}
+    for key, top in CRITERIA.items():
+        try:
+            out[key] = max(0, min(top, int(round(float(raw.get(key, 0))))))
+        except (TypeError, ValueError):
+            out[key] = 0
+    return out
+
+
+def clean_hook(text: Any) -> str:
+    """Texte d'accroche affiché au début du clip : 8 mots au plus, sans guillemets autour."""
+    words = " ".join(str(text or "").split()).strip(" «»\"'").split()
+    return " ".join(words[:HOOK_MAX_WORDS])
 
 
 def format_transcript(sentences: list[Sentence]) -> str:
@@ -101,7 +135,8 @@ def parse_candidates(text: str, sentences: list[Sentence],
     for n, item in enumerate(items, 1):
         try:
             a, b = int(item["start_sentence"]), int(item["end_sentence"])
-            score = int(round(float(item["score"])))
+            criteria = clamp_criteria(item.get("criteria"))
+            score = sum(criteria.values()) if criteria else int(round(float(item["score"])))
             topic = str(item["topic"]).strip()
         except (KeyError, TypeError, ValueError) as exc:
             errors.append(f"candidat {n} : champ manquant ou invalide ({exc})")
@@ -120,6 +155,7 @@ def parse_candidates(text: str, sentences: list[Sentence],
             "start": sentences[a].start, "end": sentences[b].end,
             "topic": topic, "score": max(0, min(100, score)),
             "reason": str(item.get("reason", "")).strip(),
+            "criteria": criteria, "hook": clean_hook(item.get("hook_text")) or None,
         })
     return valid, errors
 
@@ -175,6 +211,7 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
                           float(cfg.get("selection.chunk_overlap_minutes", 10)) * 60)
     log.info("[%s] Sélection : %d phrases, %d bloc(s)", video_id, len(sentences), len(ranges))
 
+    examples = learning_examples(db, row)
     all_cands: list[dict] = []
     for n, (a, b) in enumerate(ranges, 1):
         part = sentences[a:b + 1]
@@ -187,7 +224,7 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
             "title": meta.get("title") or row["title"] or "", "channel": meta.get("channel") or "",
             "duration": fmt_ts(meta.get("duration") or row["duration"] or 0),
             "chapters": format_chapters(meta), "chunk_note": chunk_note,
-            "transcript": format_transcript(part),
+            "examples": examples, "transcript": format_transcript(part),
         })
         sys_txt = render(system, {
             "min_clips": min_clips, "max_clips": max_clips,
@@ -204,6 +241,9 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
             log.warning("[%s] Candidat écarté : %s", video_id, e)
         all_cands.extend(cands)
 
+    if len(ranges) > 1 and len(all_cands) > 1:
+        rank_globally(cfg, db, video_id, sentences, all_cands, caller)
+    audio_bonus(cfg, row, all_cands)
     final = merge_candidates(all_cands, float(cfg.get("selection.max_overlap", 0.2)), max_clips)
     if len(final) < min_clips:
         log.warning("[%s] Seulement %d candidat(s) retenu(s) (minimum visé : %d)",
@@ -213,6 +253,133 @@ def select(cfg: Config, db: DB, video_id: str, caller: Caller | None = None) -> 
     if not final:
         db.update_video(video_id, note="Aucun passage assez fort pour un clip : essayez une vidéo plus longue ou plus vivante.")
     return final
+
+
+# --- Classement global, bonus du son, apprentissage, recherche libre ----------------
+
+RANKING_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"ranking": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"id": {"type": "integer"},
+                       "criteria": CANDIDATES_SCHEMA["properties"]["candidates"]["items"]["properties"]["criteria"]},
+        "required": ["id", "criteria"], "additionalProperties": False}}},
+    "required": ["ranking"], "additionalProperties": False,
+}
+
+
+def _clip_text(sentences: list[Sentence], c: dict, limit: int = 600) -> str:
+    text = " ".join(s.text for s in sentences[c["start_sentence"]:c["end_sentence"] + 1])
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + " …"
+
+
+def rank_globally(cfg: Config, db: DB, video_id: str, sentences: list[Sentence], cands: list[dict],
+                  caller: Caller | None = None) -> None:
+    """Vidéo découpée en plusieurs blocs : les notes données bloc par bloc ne sont pas comparables.
+    Une seule requête compare tous les candidats entre eux et renote leurs critères (sur place).
+    En cas d'échec, on garde les notes des blocs."""
+    system, user_tpl = load_prompt(cfg, "classement")
+    blocks = []
+    for i, c in enumerate(cands):
+        blocks.append(f'<candidat id="{i}" debut="{fmt_ts(c["start"])}" duree="{c["end"] - c["start"]:.0f} s">\n'
+                      f"Sujet : {c['topic']}\n{_clip_text(sentences, c)}\n</candidat>")
+    user = render(user_tpl, {"candidates": "\n\n".join(blocks)})
+    try:
+        text = llm.cached_call(cfg, db, video_id, "selection", "selection-classement", system, user,
+                               RANKING_SCHEMA, caller)
+        data = extract_json(text)
+        for item in data.get("ranking", []) if isinstance(data, dict) else []:
+            i, crit = int(item.get("id", -1)), clamp_criteria(item.get("criteria"))
+            if 0 <= i < len(cands) and crit:
+                cands[i]["criteria"], cands[i]["score"] = crit, sum(crit.values())
+        log.info("[%s] Classement global de %d candidats", video_id, len(cands))
+    except ConfigError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — le classement est un plus, pas une étape obligatoire
+        log.warning("[%s] Classement global impossible, notes des blocs gardées : %s", video_id, exc)
+
+
+def audio_bonus(cfg: Config, row, cands: list[dict]) -> None:
+    """Rires, applaudissements, éclats de voix : jusqu'à +5 points pour un passage où le son s'emballe
+    (même mesure que le mode temps forts). Sans effet si la source n'est pas lisible."""
+    if not cands or not cfg.get("selection.audio_bonus", True):
+        return
+    path = Path(row["file_path"] or "")
+    if not path.is_file():
+        return
+    try:
+        from . import highlights
+
+        exc = highlights.excitement(highlights.loudness(path))
+    except Exception as e:  # noqa: BLE001
+        log.warning("[%s] Bonus du son non calculé : %s", row["id"], e)
+        return
+    if not len(exc):
+        return
+    top = float(cfg.get("selection.audio_bonus_max", 5))
+    for c in cands:
+        a, b = int(c["start"] / highlights.HOP), int(c["end"] / highlights.HOP) + 1
+        window = exc[max(0, a):max(a + 1, b)]
+        if not len(window):
+            continue
+        bonus = int(round(min(top, max(0.0, (float(window.max()) - 6.0) / 2))))
+        if bonus:
+            c["score"] = min(100, c["score"] + bonus)
+            c["criteria"] = {**(c.get("criteria") or {}), "bonus_son": bonus}
+
+
+def learning_examples(db: DB, row, limit: int = 5) -> str:
+    """Apprentissage : les passages que ce compte a gardés (les plus vus d'abord) et jetés sur ses autres
+    vidéos, donnés en exemples à Claude. Vide pour un nouveau compte."""
+    owner = "v.user_id IS NULL" if row["user_id"] is None else "v.user_id = ?"
+    args = [] if row["user_id"] is None else [row["user_id"]]
+    q = ("SELECT c.topic, c.score, c.views FROM clips c JOIN videos v ON v.id = c.video_id "
+         f"WHERE {owner} AND c.video_id != ? AND c.status IN ({{}}) ORDER BY COALESCE(c.views, -1) DESC, "
+         "c.updated_at DESC LIMIT ?")
+    kept = db.conn.execute(q.format("'valide','upload_en_cours','programme'"), (*args, row["id"], limit)).fetchall()
+    dropped = db.conn.execute(q.format("'rejete'"), (*args, row["id"], limit)).fetchall()
+    if not kept and not dropped:
+        return ""
+    lines = ["Passages déjà jugés par ce créateur sur ses autres vidéos (inspire-toi de ses goûts, sans copier) :"]
+    lines += [f"- gardé : « {r['topic']} »" + (f" ({r['views']} vues)" if r["views"] else "") for r in kept]
+    lines += [f"- jeté : « {r['topic']} »" for r in dropped]
+    return "\n".join(lines)
+
+
+def search_moments(cfg: Config, db: DB, video_id: str, query: str, caller: Caller | None = None) -> int:
+    """Recherche libre (« les moments où il parle d'argent ») : nouveaux candidats ajoutés à une vidéo
+    déjà traitée, puis la vidéo repasse par bornes → titres → découpe → miniatures. Renvoie le nombre ajouté."""
+    row = db.video(video_id)
+    sentences = build_sentences(load_words(db, video_id))
+    if not sentences:
+        return 0
+    system, user_tpl = load_prompt(cfg, "recherche")
+    max_clips = int(cfg.get("selection.search_max_clips", 5))
+    sys_txt = render(system, {
+        "max_clips": max_clips,
+        "min_duration": fmt_duration(cfg.get("clips.min_duration_s", 120)),
+        "max_duration": fmt_duration(cfg.get("clips.max_duration_s", 300)),
+        "format_desc": FORMAT_DESC.get(cfg.get("format") or "horizontal", FORMAT_DESC["horizontal"]),
+    })
+    ranges = chunk_ranges(sentences, float(cfg.get("selection.chunk_minutes", 90)) * 60,
+                          float(cfg.get("selection.chunk_overlap_minutes", 10)) * 60)
+    found: list[dict] = []
+    for n, (a, b) in enumerate(ranges, 1):
+        user = render(user_tpl, {"query": query, "title": row["title"] or "",
+                                 "transcript": format_transcript(sentences[a:b + 1])})
+        text = llm.cached_call(cfg, db, video_id, "recherche", f"recherche-bloc{n}", sys_txt, user,
+                               CANDIDATES_SCHEMA, caller)
+        cands, _errors = parse_candidates(text, sentences, (a, b))
+        found.extend(cands)
+    existing = [dict(start=c["start"], end=c["end"]) for c in db.clips(video_id) if c["status"] != "hors_duree"]
+    max_overlap = float(cfg.get("selection.max_overlap", 0.2))
+    new = [c for c in merge_candidates(found, max_overlap, max_clips)
+           if all(overlap_ratio(c, e) < max_overlap for e in existing)]
+    if not new:
+        return 0
+    for c in new:
+        c["reason"] = (f"Trouvé pour « {query} ». " + (c.get("reason") or "")).strip()
+    return db.save_candidates(video_id, new)
 
 
 def select_highlights(cfg: Config, db: DB, video_id: str, words: int = 0) -> list[dict]:

@@ -756,6 +756,22 @@ const Clipper = (() => {
   // fichier au premier toucher, puis « Publier maintenant » ouvre le partage.
   // Texte sur la vidéo (galerie client et revue admin) : sous-titres / titre placés ou retirés,
   // puis re-découpe en tâche de fond ; la vidéo se recharge quand le nouveau fichier est prêt.
+  // Recherche libre d'un moment (galerie client et revue admin).
+  document.querySelectorAll("[data-moment-search]").forEach((form) => {
+    const status = form.querySelector("[role=status]");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector("button");
+      btn.disabled = true;
+      const r = await safe(() => api(`/api/video/${form.dataset.momentSearch}/search`, { query: form.q.value }));
+      btn.disabled = false;
+      if (!r) return;
+      status.hidden = false;
+      status.textContent = "🔎 Clipper cherche ce moment. Les nouveaux clips apparaîtront sur cette page dans quelques minutes, et vous recevrez une notification.";
+      form.q.value = "";
+    });
+  });
+
   function initTextEdit(onDone) {
     document.querySelectorAll("[data-text-edit]").forEach((box) => {
       const id = box.dataset.textEdit;
@@ -778,8 +794,10 @@ const Clipper = (() => {
       btn.onclick = async () => {
         btn.disabled = true;
         say("⏳ Modification du clip… (quelques secondes à une minute)");
+        const hookInput = box.querySelector("[data-hook]");
         const c = await safe(() => api(`/api/clip/${id}/text`, {
-          sub_pos: val("sub"), title_pos: val("tpos"), title: titleInput.value }));
+          sub_pos: val("sub"), title_pos: val("tpos"), title: titleInput.value,
+          ...(hookInput ? { hook: hookInput.value } : {}) }));
         if (!c) { btn.disabled = false; say(""); return; }
         const done = (c.recut_pending || c.busy) ? await wait() : c;
         btn.disabled = false;

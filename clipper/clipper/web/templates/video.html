@@ -13,6 +13,7 @@
 {% endblock %}
 
 {% block content %}
+{% if video.status == 'en_revue' %}{% include "_moment_search.html" %}{% endif %}
 <aside class="shortcuts" aria-label="Raccourcis clavier">
   <strong>Raccourcis</strong>
   <span><kbd>J</kbd>/<kbd>K</kbd> suivant / précédent</span>
@@ -56,6 +57,7 @@
       <div class="clip-head-text">
         <div class="topic" id="clip-topic-{{ c.id }}">{{ c.topic }}</div>
         <div class="reason">{{ c.reason }}</div>
+        {% include "_criteria.html" %}
       </div>
       <span class="pill clip-status" data-field="status_label">{{ c.status_label }}</span>
     </div>

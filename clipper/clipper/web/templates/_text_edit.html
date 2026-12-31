@@ -17,6 +17,8 @@
   </fieldset>
   <label class="field-label" for="ot-{{ c.id }}">Texte du titre</label>
   <input id="ot-{{ c.id }}" type="text" maxlength="80" value="{{ c.overlay_title or c.title }}" data-overlay-title>
+  <label class="field-label" for="hk-{{ c.id }}">Accroche du début <span class="muted small">(2 secondes, 8 mots au plus ; vide = aucune)</span></label>
+  <input id="hk-{{ c.id }}" type="text" maxlength="80" value="{{ c.hook }}" data-hook placeholder="Ex. : Il a tout perdu en une nuit">
   <button class="btn primary" type="button" data-text-apply>Appliquer au clip</button>
   <p class="text-status muted small" role="status" hidden></p>
 </details>

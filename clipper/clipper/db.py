@@ -26,6 +26,8 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 
 # Colonnes ajoutées après la phase 1 (migration automatique d'une base existante).
 CLIP_COLUMNS = {
+    "criteria_json": "TEXT",    # détail de la note : accroche, autonomie, chute, émotion, partage (+ bonus du son)
+    "hook": "TEXT",             # texte d'accroche affiché 2-3 s au début (8 mots au plus) ; vide = aucun
     "compact": "INTEGER NOT NULL DEFAULT 0",   # 1 = fichier déjà recompressé (maintenance.compact)
     "expired": "INTEGER NOT NULL DEFAULT 0",   # 1 = fichier effacé au bout de sa durée de vie (maintenance.expire_clips)
     "auto_pub": "INTEGER NOT NULL DEFAULT 0",  # 1 = choisi par la publication automatique (envois espacés)
@@ -520,10 +522,12 @@ class DB:
             for cand in candidates:
                 cur = c.execute(
                     "INSERT OR IGNORE INTO clips(video_id, start, end, start_sentence, end_sentence,"
-                    " topic, score, reason, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    " topic, score, reason, criteria_json, hook, created_at, updated_at)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     (video_id, cand["start"], cand["end"], cand.get("start_sentence"),
                      cand.get("end_sentence"), cand["topic"], cand["score"], cand.get("reason"),
-                     now(), now()),
+                     json.dumps(cand["criteria"], ensure_ascii=False) if cand.get("criteria") else None,
+                     cand.get("hook"), now(), now()),
                 )
                 inserted += cur.rowcount
             c.execute("UPDATE videos SET status='selectionnee', error=NULL, updated_at=? WHERE id=?",
