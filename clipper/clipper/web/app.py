@@ -26,7 +26,7 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, captions, contest, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
+from .. import (accounts, ambassador, analytics, assistant, automation, billing, bounds, business, captions, contest, framing, cut, devices, growth, ingest, mailer, maintenance, notify, pipeline, publish, quota, results, reviews, selection, stats, thumbs, titles,
                watch, websub, youtube)
 from .. import cookies as cookie_store
 from .. import live, scenes, sheets
@@ -956,6 +956,10 @@ def create_app(cfg: Config) -> FastAPI:
             "overlay_title": c["overlay_title"] or "",
             "hook": cut.hook_text(c), "criteria": criteria_rows(c),
             "has_words": c["start_sentence"] is not None,
+            "framing": c["framing"] or "auto",
+            "frame_pos": next((k for k, v in framing.POSITIONS.items() if c["frame_x"] is not None
+                               and abs(v - c["frame_x"]) < 0.01), "auto"),
+            "layout_label": framing.LAYOUT_LABELS.get(c["layout"] or "", "Image entière" if c["layout"] == "plein" else ""),
         }
 
     # --- Pages --------------------------------------------------------------------
@@ -1457,10 +1461,17 @@ def create_app(cfg: Config) -> FastAPI:
         if title_pos != "aucun" and not title:
             raise HTTPException(400, "Écrivez le titre à afficher sur la vidéo")
         hook = selection.clean_hook(body["hook"]) if "hook" in body else cut.hook_text(c)
+        frame = {}
+        if "framing" in body:
+            if body["framing"] not in framing.LAYOUTS or body.get("frame_pos", "auto") not in (*framing.POSITIONS, "auto"):
+                raise HTTPException(400, "Cadrage inconnu")
+            frame = {"framing": None if body["framing"] == "auto" else body["framing"],
+                     "frame_x": framing.POSITIONS.get(body.get("frame_pos", "auto"))}
         if runner.busy_with(f"recut:{clip_id}"):
             raise HTTPException(409, "Le clip est déjà en cours de modification : patientez quelques secondes")
         refetch = source_gone(d, c)
-        d.update_clip(clip_id, sub_pos=sub_pos, title_pos=title_pos, overlay_title=title or None, hook=hook or None)
+        d.update_clip(clip_id, sub_pos=sub_pos, title_pos=title_pos, overlay_title=title or None, hook=hook or None,
+                      **frame)
         c = d.clip(clip_id)
         if c["clip_path"] and Path(c["clip_path"]).exists() and c["cut_sig"] == cut.clip_signature(c):
             return clip_dict(c)  # rien n'a changé

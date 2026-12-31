@@ -809,7 +809,8 @@ const Clipper = (() => {
         const hookInput = box.querySelector("[data-hook]");
         const c = await safe(() => api(`/api/clip/${id}/text`, {
           sub_pos: val("sub"), title_pos: val("tpos"), title: titleInput.value,
-          ...(hookInput ? { hook: hookInput.value } : {}) }));
+          ...(hookInput ? { hook: hookInput.value } : {}),
+          ...(box.querySelector("[data-framing]") ? { framing: val("frame"), frame_pos: val("fpos") } : {}) }));
         if (!c) { btn.disabled = false; say(""); return; }
         const done = (c.recut_pending || c.busy) ? await wait() : c;
         btn.disabled = false;

@@ -26,6 +26,9 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 
 # Colonnes ajoutées après la phase 1 (migration automatique d'une base existante).
 CLIP_COLUMNS = {
+    "framing": "TEXT",          # cadrage vertical imposé : visage / flou / duo ; vide = automatique
+    "frame_x": "REAL",          # centre horizontal imposé (0,3 gauche / 0,5 centre / 0,7 droite)
+    "layout": "TEXT",           # cadrage réellement utilisé à la dernière découpe (affiché au client)
     "criteria_json": "TEXT",    # détail de la note : accroche, autonomie, chute, émotion, partage (+ bonus du son)
     "hook": "TEXT",             # texte d'accroche affiché 2-3 s au début (8 mots au plus) ; vide = aucun
     "compact": "INTEGER NOT NULL DEFAULT 0",   # 1 = fichier déjà recompressé (maintenance.compact)

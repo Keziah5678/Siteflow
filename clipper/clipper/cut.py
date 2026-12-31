@@ -56,6 +56,11 @@ def clip_signature(clip) -> str:
     sub, tpos, text = text_settings(clip)
     if (sub, tpos) != (DEFAULT_SUB_POS, DEFAULT_TITLE_POS):
         sig += "|" + hashlib.sha1(f"{sub}|{tpos}|{text}".encode()).hexdigest()[:10]
+    keys = clip.keys() if hasattr(clip, "keys") else ()
+    framing = (clip["framing"] if "framing" in keys else None) or "auto"
+    frame_x = clip["frame_x"] if "frame_x" in keys else None
+    if framing != "auto" or frame_x is not None:  # cadrage imposé par le client
+        sig += f"|c{framing}{'' if frame_x is None else f'{frame_x:.2f}'}"
     hook = hook_text(clip)
     if hook:  # les anciens clips n'ont pas d'accroche : leur signature ne change pas
         sig += "|h" + hashlib.sha1(hook.encode()).hexdigest()[:8]
@@ -323,7 +328,13 @@ def _filter_path(path: Path) -> str:
     return str(path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
-def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str = "visage") -> str:
+def _x(cx: float | str) -> str:
+    """Centre du cadre : nombre (0-1) ou expression ffmpeg en fonction de t (cadrage plan par plan)."""
+    return f"{cx:.4f}" if isinstance(cx, (int, float)) else str(cx)
+
+
+def video_filter(fmt: str, cx: float | str = 0.5, ass: Path | None = None, layout: str = "visage",
+                 duo: tuple[float, float] = (0.3, 0.7)) -> str:
     if fmt != "vertical":
         vf = ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
               "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
@@ -343,9 +354,17 @@ def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str
         return vf + ",format=yuv420p"
     if layout == "plein":
         # Source déjà verticale : simple cadrage plein écran.
-        vf = (f"crop=w='min(iw,trunc(ih*9/32)*2)':h=ih:x='min(max(0,{cx:.4f}*iw-ow/2),iw-ow)':y=0,"
+        vf = (f"crop=w='min(iw,trunc(ih*9/32)*2)':h=ih:x='min(max(0,{_x(cx)}*iw-ow/2),iw-ow)':y=0,"
               "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,"
               "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
+    elif layout == "duo":
+        # Deux personnes côte à côte : chacune dans un cadre 9:8 (1080 × 960), empilés haut / bas.
+        a, b = duo
+        crop = "crop=w='min(iw,trunc(ih*0.8*9/16)*2)':h='trunc(ih*0.8/2)*2':y='trunc(ih*0.04/2)*2':x='min(max(0,{c:.4f}*iw-ow/2),iw-ow)'"
+        vf = ("split=2[g][d];"
+              f"[g]{crop.format(c=a)},scale=1080:960:flags=lanczos,setsar=1[h];"
+              f"[d]{crop.format(c=b)},scale=1080:960:flags=lanczos,setsar=1[b];"
+              "[h][b]vstack=inputs=2,setsar=1")
     else:
         # « visage » (12/12/2026) : un cadre 4:5 centré sur la personne (au lieu d'une bande 9:16 très
         # zoomée et floue), agrandi d'à peine 1,25× en 1080 × 1350, sur un fond flou de la même vidéo ;
@@ -353,7 +372,7 @@ def video_filter(fmt: str, cx: float = 0.5, ass: Path | None = None, layout: str
         vf = ("split=2[fond][avant];"
               "[fond]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=12:2,"
               "eq=brightness=-0.12:saturation=1.15,scale=1080:1920:flags=bilinear[f];"
-              f"[avant]crop=w='min(iw,trunc(ih*4/10)*2)':h=ih:x='min(max(0,{cx:.4f}*iw-ow/2),iw-ow)':y=0,"
+              f"[avant]crop=w='min(iw,trunc(ih*4/10)*2)':h=ih:x='min(max(0,{_x(cx)}*iw-ow/2),iw-ow)':y=0,"
               "scale=1080:-2:flags=lanczos,unsharp=5:5:0.5[a];"
               "[f][a]overlay=(W-w)/2:(H-h)/2-120,setsar=1")
     if ass:
@@ -385,7 +404,8 @@ def tiktok_version(clip: Path) -> Path:
 def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
              words: list | None = None, style: str | None = None,
              text: tuple[str, str, str] = (DEFAULT_SUB_POS, DEFAULT_TITLE_POS, ""),
-             cfr_fps: float | None = None, hook: str = "", caption_opts: dict | None = None) -> None:
+             cfr_fps: float | None = None, hook: str = "", caption_opts: dict | None = None,
+             framing: str | None = None, frame_x: float | None = None) -> str | None:
     """cfr_fps : fréquence d'images constante imposée (source à images par seconde variables, contrôle
     d'import `ingest.media_info`) ; sans elle, le son se décale sur les vidéos de téléphone."""
     duration = end - start
@@ -410,8 +430,13 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
                         sub_pos=sub_pos, title=title, title_pos=title_pos, duration=duration,
                         hook=hook, hook_seconds=hook_s, color=_color(opts.get("color")),
                         scale=_scale(opts.get("size")))
-    layout, cx = vertical_layout(src, start, end) if fmt == "vertical" else ("visage", 0.5)
-    vf = video_filter(fmt, cx, ass, layout)
+    layout, cx, duo = "visage", 0.5, (0.3, 0.7)
+    if fmt == "vertical":
+        from .framing import plan_for
+        plan = plan_for(src, start, end, framing, frame_x)
+        layout, cx, duo = plan.layout, plan.x, plan.duo
+        log.info("Cadrage %s (%d plan(s))", layout, plan.shots)
+    vf = video_filter(fmt, cx, ass, layout, duo)
     tmp = out.with_suffix(".tmp.mp4")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
            "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{duration:.3f}",
@@ -429,6 +454,7 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg a échoué : {proc.stderr.strip()[-400:]}")
     tmp.replace(out)
+    return layout if fmt == "vertical" else None
 
 
 def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
@@ -450,9 +476,13 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
             words = None
     owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
     style = owner["caption_style"] if owner else None
-    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style, text_settings(clip),
-             cfr_fps=_source_cfr(video), hook=hook_text(clip), caption_opts=captions.options(owner))
-    db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0)
+    keys = clip.keys()
+    layout = cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style,
+                      text_settings(clip), cfr_fps=_source_cfr(video), hook=hook_text(clip),
+                      caption_opts=captions.options(owner),
+                      framing=clip["framing"] if "framing" in keys else None,
+                      frame_x=clip["frame_x"] if "frame_x" in keys else None)
+    db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0, layout=layout)
     return out
 
 
