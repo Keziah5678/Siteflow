@@ -63,6 +63,8 @@ VIDEO_COLUMNS = {
     "note": "TEXT",                              # explication affichée quand la vidéo n'a donné aucun clip
     "poster": "TEXT",                            # image d'aperçu tirée de la vidéo (accueil)
     "auto_retries": "INTEGER NOT NULL DEFAULT 0",  # relances automatiques après plusieurs échecs (maintenance.revive)
+    "cancelled": "INTEGER NOT NULL DEFAULT 0",   # 1 = traitement annulé par l'utilisateur (« Reprendre » le relance)
+    "timings": "TEXT",                           # JSON {étape: secondes} : temps passé à chaque étape (admin)
 }
 
 USER_COLUMNS = {

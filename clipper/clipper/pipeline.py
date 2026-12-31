@@ -7,7 +7,9 @@
 
 from __future__ import annotations
 
+import json
 import threading
+import time
 from pathlib import Path
 
 from typing import Callable
@@ -67,12 +69,31 @@ def refetch_source(cfg: Config, db: DB, video_id: str) -> Path:
     return path
 
 
+def is_cancelled(row) -> bool:
+    return bool(row is not None and "cancelled" in row.keys() and row["cancelled"])
+
+
+def _record_time(db: DB, video_id: str, label: str, seconds: float) -> None:
+    """Ajoute le temps d'une étape au journal de la vidéo (`videos.timings`, affiché à l'administrateur)."""
+    row = db.video(video_id)
+    try:
+        timings = json.loads(row["timings"] or "{}") if "timings" in row.keys() else {}
+    except ValueError:
+        timings = {}
+    timings[label] = round(timings.get(label, 0) + seconds, 1)
+    db.update_video(video_id, timings=json.dumps(timings, ensure_ascii=False))
+
+
 def process_video(cfg: Config, db: DB, video_id: str) -> bool:
     """Fait avancer une vidéo jusqu'au bout. Renvoie True si elle est arrivée au statut final."""
     advanced = False
     refetched = False
     while True:
         row = db.video(video_id)
+        if is_cancelled(row):
+            # « Annuler » : l'étape en cours se termine (rien n'est perdu), on s'arrête avant la suivante.
+            log.info("[%s] Traitement annulé par l'utilisateur (statut %s)", video_id, row["status"])
+            return False
         if not refetched and row["status"] in NEEDS_SOURCE and _source_lost(row):
             # Source effacée (ménage) ou fichier de téléchargement inachevé (.temp.mkv, 13/12/2026) :
             # sans ça, la découpe échouait à chaque passage. On retélécharge ; le reste est en cache.
@@ -93,8 +114,15 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
             return row["status"] == FINAL_STATUS
         label, step = STEPS[row["status"]]
         vcfg = cfg.for_format(row["format"] if "format" in row.keys() else None)
+        began = time.monotonic()
         try:
             step(vcfg, db, video_id)
+        except ingest.MediaError as exc:
+            # Fichier inutilisable (pas de son…) : message clair pour le client, et pas de nouvel essai.
+            db.set_error(video_id, f"import : {exc}")
+            db.update_video(video_id, note=str(exc), attempts=int(cfg.get("run.max_attempts", 3)))
+            log.error("[%s] Vidéo refusée au contrôle d'import : %s", video_id, exc)
+            return False
         except ConfigError as exc:
             # Erreur de configuration (clé manquante ou épuisée) : inutile de continuer avec les autres
             # vidéos. La vidéo est marquée « en pause » (le client voit un message rassurant) et
@@ -120,6 +148,7 @@ def process_video(cfg: Config, db: DB, video_id: str) -> bool:
             db.set_error(video_id, f"{label} : statut inchangé")
             return False
         db.update_video(video_id, attempts=0, error=None, paused=None)  # étape réussie : compteur remis à zéro
+        _record_time(db, video_id, label, time.monotonic() - began)
         advanced = True
 
 
@@ -160,7 +189,7 @@ def run(cfg: Config, db: DB, only: str | None = None, force: bool = False) -> tu
         raise ConfigError(f"Vidéo inconnue : {only}")
     done = failed = skipped = 0
     for row in rows:
-        if row["status"] not in STEPS:
+        if row["status"] not in STEPS or is_cancelled(row):
             continue
         if row["attempts"] >= max_attempts and not force:
             log.warning("[%s] Sautée après %d échecs (relance avec --force). Dernière erreur : %s",
@@ -171,7 +200,7 @@ def run(cfg: Config, db: DB, only: str | None = None, force: bool = False) -> tu
             continue  # un autre ouvrier s'en occupe déjà
         try:
             row = db.video(row["id"])  # état à jour : un autre ouvrier a pu la terminer entre-temps
-            if row["status"] not in STEPS:
+            if row["status"] not in STEPS or is_cancelled(row):
                 continue
             log.info("[%s] Reprise à l'étape « %s » — %s", row["id"], row["status"], row["title"] or "")
             if process_video(cfg, db, row["id"]):

@@ -197,6 +197,10 @@ def finish(cfg: Config, db: DB, video_id: str) -> Path:
     import json
     meta = json.loads(row["meta_json"] or "{}") if row and row["meta_json"] else {}
     meta.update({"duration": duration, "chapters": []})
+    try:  # un live a souvent des images par seconde variables : la découpe les rendra constantes
+        meta["media"] = ingest.inspect(out)
+    except (ingest.MediaError, OSError, subprocess.SubprocessError) as exc:
+        log.warning("[%s] Contrôle du live : %s", video_id, exc)
     db.update_video(video_id, status="telechargee", file_path=str(out), duration=duration, error=None,
                     attempts=0, meta=meta)
     ingest.make_poster(cfg, db, video_id, out, duration)

@@ -117,7 +117,8 @@
           {% if v.status == 'en_revue' %}<a href="/video/{{ v.id }}">{{ v.title }}</a>{% else %}{{ v.title }}{% endif %}
         </h3>
         <div class="video-meta">
-          {% if user.is_admin %}<span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span>
+          {% if v.cancelled %}<span class="pill pill-error">Annulée</span>
+          {% elif user.is_admin %}<span class="pill pill-{{ v.status }}">{{ STATUS_LABELS.get(v.status, v.status) }}</span>
           {% elif v.error %}<span class="pill pill-error">Problème</span>
           {% elif v.status == 'en_revue' and not v.n_total %}<span class="pill pill-error">Aucun clip</span>
           {% elif v.status == 'en_revue' %}<span class="pill pill-ok">✓ Clips prêts</span>
@@ -128,7 +129,9 @@
           {% if v.n_total %}<span>{{ v.n_total }} clip{{ "s" if v.n_total > 1 }}{% if v.n_valid %} · {{ v.n_valid }} validé{{ "s" if v.n_valid > 1 }}{% endif %}</span>{% endif %}
           {% if user.is_admin %}<span>{{ v.cost|money }} $</span>{% endif %}
         </div>
-        {% if v.paused and not user.is_admin and v.status != 'en_revue' %}
+        {% if v.cancelled %}
+        <p class="pause-note">Traitement arrêté à votre demande. Cette vidéo n'est pas décomptée de votre forfait : touchez « Reprendre » pour continuer là où elle s'était arrêtée.</p>
+        {% elif v.paused and not user.is_admin and v.status != 'en_revue' %}
         <p class="pause-note">Petite pause de notre côté : votre vidéo est bien reçue et repartira toute seule. L'équipe est prévenue. <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en file d\'attente')|urlencode }}">Une question ?</a></p>
         {% elif v.paused and user.is_admin %}
         <p class="new-video-note">⚠️ En pause : {{ v.paused }} → <a href="/settings">Réglages</a></p>
@@ -141,13 +144,16 @@
         <p class="new-video-note">Clipper enregistre le live. Les clips seront créés tout seuls à la fin du direct, ou dès que vous touchez « Arrêter l'enregistrement ».</p>
         {% elif v.status == 'attente_fichier' %}
         <p class="new-video-note">Nouvelle vidéo sur votre chaîne ! Envoyez son fichier et l'IA prépare les clips. <a href="/aide/recuperer-video">Comment le récupérer ?</a></p>
-        {% elif v.status != 'en_revue' and not v.error and not v.paused %}
+        {% elif v.status != 'en_revue' and not v.error and not v.paused and not v.cancelled %}
         <ol class="steps-track" aria-label="Avancement : {{ PROGRESS_STEPS[v.step] }}">
           {% for label in PROGRESS_STEPS %}<li class="{{ 'done' if loop.index0 < v.step else 'now' if loop.index0 == v.step }}"{% if loop.index0 == v.step %} aria-current="step"{% endif %}><span>{{ label }}</span></li>{% endfor %}
         </ol>
         <p class="steps-hint">En général 3 à 10 min · vous recevez une notification quand c'est prêt.</p>
         {% endif %}
+        {% if user.is_admin and v.timings %}<p class="timings-line">Temps : {{ v.timings }}</p>{% endif %}
         {% if v.error and user.is_admin %}<p class="error-line">{{ v.error }}</p>
+        {% elif v.error and v.error.startswith('import :') %}<p class="error-line">{{ v.note }}</p>
+          <p class="import-line"><label class="btn gold" for="upload-file">Importer une autre vidéo</label> <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » a été refusée')|urlencode }}">Une question ?</a></p>
         {% elif v.error and v.error.startswith('téléchargement') %}<p class="error-line">Clipper n'a pas pu récupérer cette vidéo depuis son lien : la plateforme l'a refusée. Importez le fichier de la vidéo à la place, ça marche à tous les coups.</p>
           <p class="import-line"><label class="btn gold" for="upload-file">Importer la vidéo</label> <a href="/aide/recuperer-video">Comment récupérer le fichier ?</a></p>
         {% elif v.error %}<p class="error-line">La création des clips a échoué pour cette vidéo. Touchez « Réessayer » ; si le problème revient, <a href="/assistant?sujet={{ ('Ma vidéo « ' ~ v.title ~ ' » est en « Problème »')|urlencode }}">contactez l'assistant</a> : l'équipe regarde votre vidéo.</p>{% endif %}
@@ -166,7 +172,11 @@
         {% elif v.status == 'en_revue' %}
           <a class="btn primary" href="/video/{{ v.id }}">{% if user.is_admin and v.n_candidates %}Revoir {{ v.n_candidates }} clip{{ "s" if v.n_candidates > 1 }}{% else %}{% if v.n_total > 1 %}Voir les {{ v.n_total }} clips{% else %}Voir le clip{% endif %}{% endif %}</a>
         {% endif %}
-        {% if v.error %}<button class="btn" type="button" data-retry="{{ v.id }}">Réessayer</button>
+        {% if v.can_cancel %}<button class="btn" type="button" data-cancel-video="{{ v.id }}">Annuler</button>{% endif %}
+        {% if v.cancelled %}<button class="btn primary" type="button" data-resume-video="{{ v.id }}">Reprendre</button>
+          <button class="btn" type="button" data-delete-video="{{ v.id }}">Retirer</button>
+        {% elif v.error and v.error.startswith('import :') %}<button class="btn" type="button" data-delete-video="{{ v.id }}">Retirer</button>
+        {% elif v.error %}<button class="btn" type="button" data-retry="{{ v.id }}">Réessayer</button>
           {% if not v.n_total %}<button class="btn" type="button" data-delete-video="{{ v.id }}">Retirer</button>{% endif %}{% endif %}
       </div>
     </li>

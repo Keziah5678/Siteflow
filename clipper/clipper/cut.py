@@ -347,7 +347,10 @@ def tiktok_version(clip: Path) -> Path:
 
 def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
              words: list | None = None, style: str | None = None,
-             text: tuple[str, str, str] = (DEFAULT_SUB_POS, DEFAULT_TITLE_POS, "")) -> None:
+             text: tuple[str, str, str] = (DEFAULT_SUB_POS, DEFAULT_TITLE_POS, ""),
+             cfr_fps: float | None = None) -> None:
+    """cfr_fps : fréquence d'images constante imposée (source à images par seconde variables, contrôle
+    d'import `ingest.media_info`) ; sans elle, le son se décale sur les vidéos de téléphone."""
     duration = end - start
     fade = float(cfg.get("clips.fade_s", 0.3))
     target = float(cfg.get("clips.loudness_lufs", -14))
@@ -369,6 +372,7 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
            "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{duration:.3f}",
            "-map", "0:v:0", "-map", "0:a:0?",
            "-vf", vf, "-af", audio_filter(duration, fade, target, measured),
+           *(["-fps_mode", "cfr", "-r", f"{cfr_fps:g}"] if cfr_fps else []),
            "-c:v", "libx264", "-preset", cfg.get("clips.x264_preset", "medium"),
            "-crf", str(cfg.get("clips.crf", 18)), "-profile:v", "high",
            "-c:a", "aac", "-b:a", str(cfg.get("clips.audio_bitrate", "160k")), "-ar", "48000",
@@ -401,9 +405,21 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
             words = None
     owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
     style = owner["caption_style"] if owner else None
-    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style, text_settings(clip))
+    cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style, text_settings(clip),
+             cfr_fps=_source_cfr(video))
     db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0)
     return out
+
+
+def _source_cfr(video) -> float | None:
+    """Fréquence constante à imposer, d'après le contrôle d'import enregistré dans les métadonnées."""
+    import json
+
+    try:
+        media = (json.loads(video["meta_json"] or "{}") or {}).get("media") or {}
+        return float(media["cfr_fps"]) if media.get("cfr_fps") else None
+    except (ValueError, TypeError, KeyError):
+        return None
 
 
 def cut_video(cfg: Config, db: DB, video_id: str) -> None:

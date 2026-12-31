@@ -94,7 +94,8 @@ def month_start() -> str:
 def used_seconds(db: DB, user_id: int) -> float:
     """Durée des vidéos ajoutées ce mois-ci (calendaire, UTC)."""
     return db.conn.execute(
-        "SELECT COALESCE(SUM(duration), 0) FROM videos WHERE user_id=? AND created_at>=?"
+        "SELECT COALESCE(SUM(duration), 0) FROM videos WHERE user_id=? AND created_at>=? AND cancelled = 0"
+        " AND COALESCE(error, '') NOT LIKE 'import :%'"  # vidéo refusée au contrôle d'import : offerte
         " AND NOT (status='en_revue' AND NOT EXISTS (SELECT 1 FROM clips c WHERE c.video_id=videos.id"
         " AND c.status != 'hors_duree'))",  # vidéo sans aucun clip : offerte
         (user_id, month_start())).fetchone()[0]
@@ -136,7 +137,7 @@ def used_credits(cfg: Config, db: DB, user_id: int) -> int:
     """Crédits des clips générés ce mois-ci (les clips écartés automatiquement ne comptent pas)."""
     rows = db.conn.execute(
         "SELECT c.start, c.end FROM clips c JOIN videos v ON v.id = c.video_id "
-        "WHERE v.user_id=? AND c.created_at>=? AND c.status != 'hors_duree'",
+        "WHERE v.user_id=? AND c.created_at>=? AND c.status != 'hors_duree' AND v.cancelled = 0",
         (user_id, month_start())).fetchall()
     return sum(clip_credits(cfg, r["end"] - r["start"]) for r in rows)
 

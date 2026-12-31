@@ -61,6 +61,25 @@ def video_progress(status: str) -> int:
 
 # Étapes montrées au client pendant la création des clips (statut atteint → étape en cours).
 PROGRESS_STEPS = ["Réception", "Écoute", "Choix des moments", "Montage"]
+
+
+def timings_text(raw: str | None) -> str:
+    """« téléchargement 1 min 20 s · transcription 35 s · … » (journal de la vidéo, admin)."""
+    import json as _json
+
+    try:
+        timings = _json.loads(raw or "{}")
+    except ValueError:
+        return ""
+
+    def fmt(sec: float) -> str:
+        sec = int(round(sec))
+        return f"{sec // 60} min {sec % 60:02d} s" if sec >= 60 else f"{sec} s"
+
+    parts = [f"{label} {fmt(sec)}" for label, sec in timings.items()]
+    if len(parts) > 1:
+        parts.append(f"total {fmt(sum(timings.values()))}")
+    return " · ".join(parts)
 _STEP_OF = {"ajoutee": 0, "telechargee": 1, "transcrite": 2, "selectionnee": 2, "bornee": 3, "titree": 3, "decoupee": 3}
 
 
@@ -954,6 +973,8 @@ def create_app(cfg: Config) -> FastAPI:
             videos.append({
                 "id": v["id"], "title": v["title"] or v["url"], "status": v["status"],
                 "error": v["error"], "paused": v["paused"], "note": v["note"], "duration": v["duration"] or 0, "cost": costs.get(v["id"], 0),
+                "cancelled": bool(v["cancelled"]), "timings": timings_text(v["timings"]),
+                "can_cancel": v["status"] in pipeline.STEPS and not v["cancelled"] and not v["error"],
                 "n_candidates": sum(c["status"] == "candidat" for c in clips),
                 "n_valid": sum(c["status"] in ("valide", "upload_en_cours", "programme") for c in clips),
                 "n_total": sum(c["status"] != "hors_duree" for c in clips),
@@ -1111,16 +1132,51 @@ def create_app(cfg: Config) -> FastAPI:
     def api_retry(request: Request, video_id: str):
         d = db()
         own_video(d, request, video_id)
-        d.update_video(video_id, attempts=0, error=None)
+        d.update_video(video_id, attempts=0, error=None, note=None)
         runner.submit("pipeline", "Traitement des vidéos", run_pipeline)
+        return {"ok": True}
+
+    @app.post("/api/video/{video_id}/cancel")
+    def api_video_cancel(request: Request, video_id: str):
+        """« Annuler » : la vidéo s'arrête après l'étape en cours (rien n'est perdu, « Reprendre » la relance).
+        Une vidéo annulée n'est décomptée ni des heures ni des crédits."""
+        d = db()
+        v = own_video(d, request, video_id)
+        if v["status"] not in pipeline.STEPS:
+            raise HTTPException(409, "Cette vidéo ne peut plus être annulée : ses clips sont prêts")
+        d.update_video(video_id, cancelled=1)
+        get_logger("web").info("[%s] Annulation demandée", video_id)
+        return {"ok": True}
+
+    @app.post("/api/video/{video_id}/resume")
+    def api_video_resume(request: Request, video_id: str):
+        d = db()
+        v = own_video(d, request, video_id)
+        if not v["cancelled"]:
+            return {"ok": True}
+        user = request.state.user
+        if not user["is_admin"]:
+            d.update_video(video_id, cancelled=0)  # compté de nouveau : la place doit suffire
+            try:
+                accounts.check_room(cfg, d, user, 0)
+            except (ValueError, PermissionError) as exc:
+                d.update_video(video_id, cancelled=1)
+                raise HTTPException(402, str(exc))
+        d.update_video(video_id, cancelled=0, attempts=0, error=None)
+        runner.submit(f"pipeline:{video_id}", "Traitement des vidéos", lambda: pipeline.run(cfg, db(), only=video_id))
         return {"ok": True}
 
     @app.post("/api/video/{video_id}/delete")
     def api_video_delete(request: Request, video_id: str):
         d = db()
         v = own_video(d, request, video_id)
-        # Seulement une vidéo terminée sans clip (ou en échec) : les clips créés restent décomptés.
-        if not (v["status"] == "en_revue" or v["error"]) or any(c["status"] != "hors_duree" for c in d.clips(video_id)):
+        # Seulement une vidéo terminée sans clip (ou en échec, ou annulée) : les clips livrés restent décomptés.
+        clips = d.clips(video_id)
+        if v["cancelled"] and v["status"] != "en_revue":
+            if not pipeline.claim(video_id):  # pas pendant qu'un ouvrier termine son étape dessus
+                raise HTTPException(409, "La vidéo termine son étape en cours : réessayez dans une minute")
+            pipeline.release(video_id)
+        elif not (v["status"] == "en_revue" or v["error"]) or any(c["status"] != "hors_duree" for c in clips):
             raise HTTPException(409, "Seule une vidéo sans clip peut être retirée")
         accounts.delete_video(cfg, d, video_id)
         return {"ok": True}
@@ -1136,7 +1192,7 @@ def create_app(cfg: Config) -> FastAPI:
         # Un client ne voit ni le journal ni les travaux des autres comptes.
         max_attempts = int(cfg.get("run.max_attempts", 3))
         working = [v for v in videos if v["status"] in pipeline.STEPS and v["attempts"] < max_attempts
-                   and not v["error"] and not v["paused"]]
+                   and not v["error"] and not v["paused"] and not v["cancelled"]]
         return {"current": "Création de vos clips" if working else None, "pending": 0, "logs": [],
                 "error": None, "videos": statuses}
 

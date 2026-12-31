@@ -185,7 +185,8 @@ def revive(cfg: Config, db: DB) -> int:
     with db.tx() as c:
         rows = c.execute(
             "SELECT id FROM videos WHERE attempts >= ? AND auto_retries < ? AND updated_at < ?"
-            " AND status NOT IN ('en_revue', 'enregistrement', 'attente_fichier')",
+            " AND status NOT IN ('en_revue', 'enregistrement', 'attente_fichier') AND cancelled = 0"
+            " AND COALESCE(error, '') NOT LIKE 'import :%'",  # pas de son, pas d'image : réessayer ne sert à rien
             (max_attempts, limit, since)).fetchall()
         for r in rows:
             c.execute("UPDATE videos SET attempts=0, auto_retries=auto_retries+1 WHERE id=?", (r["id"],))
@@ -221,7 +222,8 @@ def health(cfg: Config, db: DB) -> dict:
         failed = c.execute("SELECT COUNT(*) FROM videos WHERE attempts >= ?", (max_attempts,)).fetchone()[0]
         pending = c.execute(
             "SELECT id FROM videos WHERE status NOT IN ('en_revue', 'enregistrement', 'attente_fichier')"
-            " AND attempts < ? AND paused IS NULL AND updated_at < ?", (max_attempts, stuck_since)).fetchall()
+            " AND attempts < ? AND paused IS NULL AND cancelled = 0 AND updated_at < ?",
+            (max_attempts, stuck_since)).fetchall()
     stuck = [r["id"] for r in pending if r["id"] not in pipeline._claimed]
     free_gb = shutil.disk_usage(cfg.data_dir).free / 1e9
     report = {

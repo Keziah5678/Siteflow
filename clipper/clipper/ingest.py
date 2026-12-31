@@ -272,6 +272,8 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         raise RuntimeError("Vidéo trop lourde pour la place libre du serveur" if budget < 4e9
                            else "yt-dlp n'a produit aucun fichier vidéo")
     meta = {k: info.get(k) for k in META_FIELDS}
+    meta["media"] = inspect(path)
+    require_audio(meta["media"])  # pas de son → MediaError : message clair, pas de nouvel essai
     db.update_video(
         video_id, status="telechargee", file_path=str(path), error=None, meta=meta,
         title=info.get("title"), channel=info.get("channel"),
@@ -281,6 +283,97 @@ def download(cfg: Config, db: DB, video_id: str) -> Path:
         make_poster(cfg, db, video_id, path, info.get("duration"))
     log.info("[%s] Téléchargée : %s (%.0f min)", video_id, path.name, (info.get("duration") or 0) / 60)
     return path
+
+
+class MediaError(ValueError):
+    """Fichier vidéo inutilisable (pas de son, pas d'image) : le message s'affiche tel quel au client.
+    Inutile de réessayer : la vidéo ne repart pas toute seule."""
+
+
+NO_AUDIO_MSG = ("Cette vidéo n'a pas de son : Clipper a besoin d'entendre la vidéo pour trouver ses meilleurs "
+                "moments. Importez une version de la vidéo avec le son.")
+NO_VIDEO_MSG = "Ce fichier ne contient pas d'image vidéo lisible. Importez la vidéo au format MP4 ou MOV."
+STANDARD_FPS = (23.976, 24.0, 25.0, 29.97, 30.0, 48.0, 50.0, 59.94, 60.0)
+
+
+def _rate(value: str | None) -> float:
+    """« 30000/1001 » → 29.97 ; 0 si absent ou illisible."""
+    try:
+        num, _, den = str(value or "").partition("/")
+        return float(num) / float(den or 1) if float(den or 1) else 0.0
+    except ValueError:
+        return 0.0
+
+
+def media_info(probe: dict) -> dict:
+    """Résumé du contrôle d'import à partir de la sortie JSON de ffprobe.
+
+    - `cfr_fps` : fréquence d'images constante à imposer à la découpe (sinon None). Les vidéos de téléphone
+      et les captures d'écran ont souvent des images par seconde variables : sans fréquence constante, le
+      son finit par se décaler. Au-delà de 60 images/s (ralenti), on garde 60.
+    - `rotation` : rotation enregistrée par le téléphone (ffmpeg et OpenCV la redressent d'eux-mêmes),
+      `width` / `height` : taille affichée, une fois redressée.
+    """
+    streams = probe.get("streams") or []
+    video = next((s for s in streams if s.get("codec_type") == "video"
+                  and not (s.get("disposition") or {}).get("attached_pic")), None)
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if video is None:
+        raise MediaError(NO_VIDEO_MSG)
+    rotation = 0
+    for side in video.get("side_data_list") or []:
+        if "rotation" in side:
+            rotation = int(float(side["rotation"]))
+    if not rotation and (video.get("tags") or {}).get("rotate"):
+        rotation = int(float(video["tags"]["rotate"]))
+    rotation %= 360
+    w, h = int(video.get("width") or 0), int(video.get("height") or 0)
+    if rotation in (90, 270):
+        w, h = h, w
+    real, avg = _rate(video.get("r_frame_rate")), _rate(video.get("avg_frame_rate"))
+    fps = avg or real
+    vfr = bool(real and avg and abs(real - avg) / max(real, avg) > 0.01)
+    cfr_fps = None
+    if fps and (vfr or fps > 60.5):
+        # Fréquence nominale (r_frame_rate : 30 ou 60 sur un téléphone) plutôt que la moyenne, plus basse
+        # quand le téléphone a sauté des images : les mouvements restent fluides.
+        base = real if 10 <= real <= 240 else fps
+        near = min(STANDARD_FPS, key=lambda f: abs(f - base))
+        cfr_fps = min(60.0, near if abs(near - base) / base < 0.03 else round(base))
+    try:
+        duration = float((probe.get("format") or {}).get("duration") or 0)
+    except ValueError:
+        duration = 0.0
+    return {"duration": duration, "width": w, "height": h, "rotation": rotation, "fps": round(fps, 3),
+            "vfr": vfr, "cfr_fps": cfr_fps, "vcodec": video.get("codec_name"),
+            "acodec": audio.get("codec_name") if audio else None, "has_audio": audio is not None}
+
+
+def require_audio(info: dict) -> None:
+    """Sans piste son, ni transcription ni temps forts : refus clair dès l'import."""
+    if not info.get("has_audio", True):
+        raise MediaError(NO_AUDIO_MSG)
+
+
+def inspect(path: Path) -> dict:
+    """Contrôle d'un fichier vidéo à l'import (ffprobe) : voir `media_info`. Lève MediaError si inutilisable."""
+    import json
+
+    out = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams",
+                          str(path)], capture_output=True, text=True, timeout=120)
+    try:
+        probe = json.loads(out.stdout or "{}")
+    except ValueError:
+        probe = {}
+    if out.returncode != 0 or not probe.get("streams"):
+        raise MediaError(NO_VIDEO_MSG)
+    info = media_info(probe)
+    if info["vfr"] or info["rotation"] or info["cfr_fps"]:
+        log.info("Contrôle d'import : %s", ", ".join(filter(None, [
+            f"images par seconde variables ({info['fps']:g}/s → {info['cfr_fps']:g}/s constantes)" if info["vfr"] else "",
+            f"rotation {info['rotation']}°" if info["rotation"] else "",
+            f"{info['fps']:g} images/s ramenées à {info['cfr_fps']:g}" if info["cfr_fps"] and not info["vfr"] else ""])))
+    return info
 
 
 def probe_duration(path: Path) -> float:
@@ -315,12 +408,14 @@ def register_file(cfg: Config, db: DB, path: Path, original_name: str,
     attach_to : identifiant d'une vidéo déjà connue (détectée sur la chaîne surveillée) qui
     attendait son fichier ; elle garde alors son identifiant et son lien YouTube.
     """
-    duration = probe_duration(path)
+    media = inspect(path)  # pas de son, pas d'image → MediaError (message affiché au client)
+    duration = media["duration"] or probe_duration(path)
     # Fichier envoyé : au moins 1 min, et au moins deux fois la durée minimale d'un clip du format.
     min_s = max(60.0, 2 * float(cfg.for_format(fmt).get("clips.min_duration_s", 30) or 30))
     if duration and not attach_to and duration < min_s:
         raise ValueError(f"Vidéo trop courte ({int(duration)} s) : il faut au moins {fmt_duration(min_s)} "
                          "de vidéo où quelqu'un parle pour en tirer des clips")
+    require_audio(media)
     if user is not None and not user["is_admin"] and not attach_to:
         from . import accounts
         accounts.check_room(cfg, db, user, duration)
@@ -336,7 +431,8 @@ def register_file(cfg: Config, db: DB, path: Path, original_name: str,
         title = Path(original_name).stem.replace("_", " ").strip() or video_id
         db.add_video(video_id, f"fichier:{original_name}", None, title, duration,
                      user_id=user["id"] if user is not None else None, fmt=fmt)
-    meta = {"title": title, "channel": (credit or {}).get("name", ""), "duration": duration, "chapters": []}
+    meta = {"title": title, "channel": (credit or {}).get("name", ""), "duration": duration, "chapters": [],
+            "media": media}
     if credit:
         meta["credit"] = credit
     db.update_video(video_id, status="telechargee", file_path=str(final), error=None, attempts=0,

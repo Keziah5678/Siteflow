@@ -139,6 +139,19 @@ const Clipper = (() => {
         if (await safe(() => api(`/api/video/${b.dataset.liveStop}/live/stop`, {}), "Enregistrement arrêté : l'IA prépare vos clips")) setTimeout(() => location.reload(), 1500);
         else b.disabled = false;
       }));
+    document.querySelectorAll("[data-cancel-video]").forEach((b) =>
+      (b.onclick = async () => {
+        if (!confirm("Arrêter le traitement de cette vidéo ? Elle ne sera pas décomptée, et vous pourrez la reprendre plus tard.")) return;
+        b.disabled = true;
+        if (await safe(() => api(`/api/video/${b.dataset.cancelVideo}/cancel`, {}), "Traitement arrêté")) setTimeout(() => location.reload(), 800);
+        else b.disabled = false;
+      }));
+    document.querySelectorAll("[data-resume-video]").forEach((b) =>
+      (b.onclick = async () => {
+        b.disabled = true;
+        if (await safe(() => api(`/api/video/${b.dataset.resumeVideo}/resume`, {}), "C'est reparti : l'IA reprend vos clips")) setTimeout(() => location.reload(), 800);
+        else b.disabled = false;
+      }));
     document.querySelectorAll("[data-delete-video]").forEach((b) =>
       (b.onclick = async () => {
         if (!confirm("Retirer cette vidéo de la liste ?")) return;
