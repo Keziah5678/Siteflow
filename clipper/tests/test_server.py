@@ -285,7 +285,8 @@ def test_fichier_rattache_a_la_video_detectee(cfg, db, tmp_path):
     db.update_video("nouvelle001", status="attente_fichier")
     src = tmp_path / "x.mp4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10",
-                    "-t", "2", "-c:v", "libx264", "-preset", "ultrafast", str(src)], check=True)
+                    "-f", "lavfi", "-i", "sine", "-t", "2", "-c:v", "libx264", "-preset", "ultrafast",
+                    "-c:a", "aac", str(src)], check=True)
     vid = ingest.register_file(cfg, db, src, "x.mp4", attach_to="nouvelle001")
     assert vid == "nouvelle001"
     row = db.video(vid)

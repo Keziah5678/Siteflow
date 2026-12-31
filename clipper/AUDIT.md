@@ -32,12 +32,12 @@ clipper serve                  # mode serveur (Railway)
 |---|---|---|
 | Étapes séparées avec cache | **fait** | Statuts + fichiers + cache disque des réponses Claude (`data/llm/`). Changer le texte ou la position des sous-titres ne relance que la découpe (`cut.clip_signature`). |
 | Reprise après plantage | **fait** | La vidéo repart du dernier statut réussi. Au démarrage, le traitement reprend tout seul, et `maintenance.revive` relance les vidéos arrêtées. |
-| File d'attente, progression | **partiel** | Ouvriers de fond et progression en 4 étapes. **Il manque un bouton « Annuler ».** |
-| Contrôle à l'import (ffprobe) | **partiel** | Seule la durée est lue. **Pas de contrôle de la piste son, de la rotation ni des images par seconde variables** : risque de son décalé avec les vidéos de téléphone. |
+| File d'attente, progression | **fait (lot 1)** | Ouvriers de fond, progression en 4 étapes, bouton « Annuler » / « Reprendre ». |
+| Contrôle à l'import (ffprobe) | **fait (lot 1)** | Piste image, piste son (refus clair sans son), rotation, images par seconde variables → fréquence constante à la découpe. |
 | Messages d'erreur clairs | **fait** | Jamais de trace technique pour un client. L'erreur expliquée renvoie vers l'assistant ; l'admin voit le détail. |
 | Nettoyage et place disque | **fait** | Ménage horaire, `ensure_space` avant chaque téléchargement, recompression des clips, clips gardés 2 jours hors offre Pro. |
 | Sécurité ffmpeg et clés | **fait** | ffmpeg toujours appelé avec une liste d'arguments (aucun `shell=True`). Clés dans `.env` / `data/.env`, ignorés par git. |
-| Journal par projet | **partiel** | Coût IA enregistré par vidéo (table `costs`), erreur enregistrée sur la vidéo. **Pas de durée par étape.** |
+| Journal par projet | **fait (lot 1)** | Coût IA, erreur et temps de chaque étape, affichés à l'admin. |
 
 ## 3. Choix des moments forts
 
