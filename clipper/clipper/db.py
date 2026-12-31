@@ -28,6 +28,7 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 CLIP_COLUMNS = {
     "framing": "TEXT",          # cadrage vertical imposé : visage / flou / duo ; vide = automatique
     "frame_x": "REAL",          # centre horizontal imposé (0,3 gauche / 0,5 centre / 0,7 droite)
+    "word_fix": "TEXT",         # mots du sous-titre corrigés sur ce clip (« faux = juste », une ligne par mot)
     "render_sig": "TEXT",       # rythme et logo du compte utilisés à la dernière découpe (cut.render_signature)
     "layout": "TEXT",           # cadrage réellement utilisé à la dernière découpe (affiché au client)
     "criteria_json": "TEXT",    # détail de la note : accroche, autonomie, chute, émotion, partage (+ bonus du son)

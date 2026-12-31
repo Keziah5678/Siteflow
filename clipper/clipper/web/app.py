@@ -1415,6 +1415,121 @@ def create_app(cfg: Config) -> FastAPI:
         runner.submit(f"recut:{clip_id}", f"Re-découpe du clip {clip_id}", job)
         return clip_dict(d.clip(clip_id))
 
+    @app.get("/api/clip/{clip_id}/words")
+    def api_clip_words(clip_id: int, request: Request):
+        """Mots autour du clip (20 s avant et après) pour régler début et fin en touchant un mot."""
+        d = db()
+        c = get_clip(d, clip_id, request)
+        try:
+            words = cut.clip_words(d, c)
+        except RuntimeError:
+            raise HTTPException(404, "Ce clip n'a pas de transcription")
+        near = [w for w in words if c["start"] - 20 <= w.start <= c["end"] + 20][:900]
+        return {"words": [{"t0": round(w.start, 3), "t1": round(w.end, 3), "text": w.text,
+                           "inside": c["start"] <= w.start < c["end"]} for w in near],
+                "start": c["start"], "end": c["end"], "word_fix": c["word_fix"] or ""}
+
+    @app.post("/api/clip/{clip_id}/bounds")
+    async def api_clip_bounds(clip_id: int, request: Request):
+        """Écran de relecture : début et fin choisis en touchant un mot de la transcription, et mots du
+        sous-titre corrigés pour ce clip. Re-découpe en tâche de fond, sans relancer l'IA."""
+        d = db()
+        c = get_clip(d, clip_id, request)
+        if c["status"] in ("programme", "upload_en_cours"):
+            raise HTTPException(409, "Ce clip est déjà envoyé sur YouTube")
+        body = await request.json()
+        start, end = c["start"], c["end"]
+        try:
+            words = cut.clip_words(d, c)
+        except RuntimeError:
+            words = []
+        if "start_word" in body or "end_word" in body:
+            if not words:
+                raise HTTPException(409, "Ce clip n'a pas de transcription")
+            by_t = {round(w.start, 3): (i, w) for i, w in enumerate(words)}
+            try:
+                if "start_word" in body:
+                    i, w = by_t[round(float(body["start_word"]), 3)]
+                    prev_end = words[i - 1].end if i else 0.0
+                    start = max(prev_end, w.start - 0.15, 0.0)
+                if "end_word" in body:
+                    i, w = by_t[round(float(body["end_word"]), 3)]
+                    next_start = words[i + 1].start if i + 1 < len(words) else w.end + 0.3
+                    end = min(next_start, w.end + 0.3)
+            except (KeyError, TypeError, ValueError):
+                raise HTTPException(400, "Mot introuvable")
+        if end <= start:
+            raise HTTPException(400, "La fin doit venir après le début")
+        vcfg = cfg.for_format(d.video(c["video_id"])["format"])
+        min_s, max_s = vcfg.get("clips.min_duration_s", 120), vcfg.get("clips.max_duration_s", 300)
+        if not (min_s - bounds.TOLERANCE_S <= end - start <= max_s + bounds.TOLERANCE_S):
+            raise HTTPException(400, f"Durée hors limites ({fmt_duration(end - start)}) : "
+                                     f"entre {fmt_duration(min_s)} et {fmt_duration(max_s)}")
+        fix = c["word_fix"] or ""
+        if "word_fix" in body:
+            fix = captions.dictionary_text(captions.parse_dictionary(str(body["word_fix"])[:4000]))
+        if runner.busy_with(f"recut:{clip_id}"):
+            raise HTTPException(409, "Le clip est déjà en cours de modification : patientez quelques secondes")
+        refetch = source_gone(d, c)
+        try:
+            d.update_clip(clip_id, start=round(start, 3), end=round(end, 3), word_fix=fix or None,
+                          status="candidat" if c["status"] == "valide" else c["status"], queued_at=None)
+        except Exception as exc:  # noqa: BLE001 — collision improbable avec un autre clip
+            raise HTTPException(409, f"Bornes impossibles : {exc}")
+        c = d.clip(clip_id)
+        if c["clip_path"] and Path(c["clip_path"]).exists() and c["cut_sig"] == cut.clip_signature(c):
+            return clip_dict(c)
+
+        def job(cf: Config, dd: DB) -> None:
+            if refetch:
+                refetch_or_explain(cf, dd, c["video_id"])
+            cut.cut_one(cf, dd, clip_id)
+            thumbs.render_thumb(cf, dd, clip_id)
+        runner.submit(f"recut:{clip_id}", f"Re-découpe du clip {clip_id}", job)
+        return clip_dict(d.clip(clip_id))
+
+    @app.get("/video/{video_id}/clips.zip")
+    def video_zip(video_id: str, request: Request):
+        """Tous les clips d'une vidéo en un fichier ZIP, avec titres, descriptions et hashtags dans un CSV."""
+        import csv
+        import io
+        import tempfile
+        import zipfile
+
+        from starlette.background import BackgroundTask
+
+        d = db()
+        v = own_video(d, request, video_id)
+        clips = [c for c in d.clips(video_id) if c["status"] not in ("rejete", "hors_duree")
+                 and c["clip_path"] and Path(c["clip_path"]).exists()]
+        if not clips:
+            raise HTTPException(404, "Aucun clip à télécharger pour cette vidéo")
+        size = sum(Path(c["clip_path"]).stat().st_size for c in clips)
+        if shutil.disk_usage(cfg.data_dir).free < size + 1e9:
+            raise HTTPException(507, "Le serveur manque de place pour préparer le ZIP : téléchargez les clips un par un")
+        table = io.StringIO()
+        out = csv.writer(table, delimiter=";")
+        out.writerow(["fichier", "titre", "description", "hashtags", "durée (s)", "note", "sujet"])
+        tmp = tempfile.NamedTemporaryFile(prefix="clips-", suffix=".zip", dir=cfg.subdir("tmp"), delete=False)
+        tmp.close()
+        used: set[str] = set()
+        with zipfile.ZipFile(tmp.name, "w", zipfile.ZIP_STORED) as z:  # vidéos déjà compressées
+            for n, c in enumerate(clips, 1):
+                base = re.sub(r"[^\w\- ]+", "", (c["title"] or c["topic"] or "").strip(), flags=re.UNICODE)[:50].strip()
+                name = f"{n:02d} - {base or 'clip'}.mp4"
+                while name in used:
+                    name = name.replace(".mp4", "-2.mp4")
+                used.add(name)
+                z.write(c["clip_path"], name)
+                tags = " ".join("#" + t.lstrip("#") for t in json.loads(c["tags_json"] or "[]"))
+                out.writerow([name, c["title"] or "", c["description"] or "", tags,
+                              round(c["end"] - c["start"]), c["score"], c["topic"]])
+            z.writestr("clips.csv", "\ufeff" + table.getvalue())  # BOM : accents lus par Excel
+        stem = re.sub(r"[^\w\- ]+", "", (v["title"] or "clips").strip(), flags=re.UNICODE)[:50].strip() or "clips"
+        track(request, "clips_zip", {"clips": len(clips)})
+        return FileResponse(tmp.name, media_type="application/zip", filename=f"{stem} - Clipper.zip",
+                            background=BackgroundTask(lambda: Path(tmp.name).unlink(missing_ok=True)))
+
     @app.post("/api/clip/{clip_id}/shorten")
     def api_shorten(clip_id: int, request: Request):
         """Clip écarté car trop long : Clipper le raccourcit à la durée maximale et le garde."""

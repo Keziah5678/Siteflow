@@ -800,6 +800,57 @@ const Clipper = (() => {
     });
   });
 
+  // Écran de relecture : début et fin réglés en touchant un mot, corrections du sous-titre.
+  document.querySelectorAll("[data-word-bounds]").forEach((box) => {
+    const id = box.dataset.wordBounds;
+    const list = box.querySelector("[data-words]");
+    const fix = box.querySelector("[data-word-fix]");
+    const status = box.querySelector(".text-status");
+    const say = (t) => { status.hidden = !t; status.textContent = t || ""; };
+    const pending = {};
+    let loaded = false;
+    function render(data) {
+      list.textContent = "";
+      data.words.forEach((w) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "word" + (w.inside ? " in" : "");
+        b.textContent = w.text;
+        b.dataset.t0 = w.t0;
+        b.setAttribute("aria-pressed", "false");
+        b.onclick = () => {
+          const which = (box.querySelector(`input[name="wb-${id}"]:checked`) || {}).value || "start";
+          list.querySelectorAll(`.word.pick-${which}`).forEach((o) => { o.classList.remove(`pick-${which}`); o.setAttribute("aria-pressed", "false"); });
+          b.classList.add(`pick-${which}`);
+          b.setAttribute("aria-pressed", "true");
+          pending[which === "start" ? "start_word" : "end_word"] = w.t0;
+          say(which === "start" ? `Début : « ${w.text} »` : `Fin : « ${w.text} »`);
+        };
+        list.appendChild(b);
+      });
+    }
+    box.addEventListener("toggle", async () => {
+      if (!box.open || loaded) return;
+      loaded = true;
+      const data = await safe(() => api(`/api/clip/${id}/words`));
+      if (!data) { list.textContent = ""; return; }
+      fix.value = data.word_fix || "";
+      render(data);
+      const first = list.querySelector(".word.in");
+      if (first) first.scrollIntoView({ block: "nearest" });
+    });
+    box.querySelector("[data-word-apply]").onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      say("⏳ Modification du clip… (quelques secondes à une minute)");
+      const c = await safe(() => api(`/api/clip/${id}/bounds`, { ...pending, word_fix: fix.value }));
+      btn.disabled = false;
+      if (!c) { say(""); return; }
+      say(c.recut_pending || c.busy ? "✅ C'est noté : le clip se met à jour, rechargez la page dans une minute." : "✅ Clip mis à jour.");
+      toast("Clip modifié");
+    };
+  });
+
   function initTextEdit(onDone) {
     document.querySelectorAll("[data-text-edit]").forEach((box) => {
       const id = box.dataset.textEdit;

@@ -7,7 +7,7 @@
   <p class="hero-sub">{{ "Les clips de cette vidéo ont expiré." if expired else "Aucun clip n'a pu être tiré de cette vidéo." }}</p>
   {% else %}<h1 class="video-h1">Vos {{ clips|length }} clips sont prêts</h1>
   <p class="hero-sub">Touchez « Publier » : votre téléphone propose TikTok, YouTube, Instagram… Le titre est déjà copié, il suffit de le coller. Ou téléchargez vos clips pour les garder.</p>
-  {% if clips|length > 1 %}<p><button class="btn gold" type="button" data-download-all>Tout télécharger ({{ clips|length }} clips)</button></p>{% endif %}{% endif %}
+  {% if clips|length > 1 %}<p><button class="btn gold" type="button" data-download-all>Tout télécharger ({{ clips|length }} clips)</button> <a class="btn" href="/video/{{ video.id }}/clips.zip" download>Tout en ZIP (avec titres et hashtags)</a></p>{% endif %}{% endif %}
   {% if keep_hours and clips %}<p class="keep-note" role="note">Vos clips restent disponibles {{ (keep_hours / 24)|round|int }} jours : téléchargez-les pour les garder. L'offre Pro les conserve sans limite.</p>{% endif %}
 </div>
 {% endblock %}
@@ -66,6 +66,7 @@
       {% endif %}
     </details>
     {% include "_text_edit.html" %}
+    {% include "_word_bounds.html" %}
   </li>
   {% endfor %}
 </ul>

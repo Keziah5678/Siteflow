@@ -61,6 +61,9 @@ def clip_signature(clip) -> str:
     frame_x = clip["frame_x"] if "frame_x" in keys else None
     if framing != "auto" or frame_x is not None:  # cadrage imposé par le client
         sig += f"|c{framing}{'' if frame_x is None else f'{frame_x:.2f}'}"
+    fix = (clip["word_fix"] if "word_fix" in keys else None) or ""
+    if fix:  # mots corrigés sur ce clip (écran de relecture)
+        sig += "|w" + hashlib.sha1(fix.encode()).hexdigest()[:8]
     hook = hook_text(clip)
     if hook:  # les anciens clips n'ont pas d'accroche : leur signature ne change pas
         sig += "|h" + hashlib.sha1(hook.encode()).hexdigest()[:8]
@@ -555,7 +558,7 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
     keys = clip.keys()
     layout = cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style,
                       text_settings(clip), cfr_fps=_source_cfr(video), hook=hook_text(clip),
-                      caption_opts=captions.options(owner),
+                      caption_opts=clip_caption_opts(owner, clip),
                       framing=clip["framing"] if "framing" in keys else None,
                       frame_x=clip["frame_x"] if "frame_x" in keys else None,
                       trim=owner_trim(owner), logo=owner_logo(cfg, owner))
@@ -599,13 +602,23 @@ def _scale(name: str | None) -> float:
     return captions.SIZES.get(name or "normal", 1.0)
 
 
+def clip_caption_opts(owner, clip) -> dict:
+    """Réglages des sous-titres du compte, avec les corrections propres à ce clip en premier."""
+    opts = captions.options(owner)
+    keys = clip.keys() if hasattr(clip, "keys") else ()
+    own = captions.parse_dictionary(clip["word_fix"] or "") if "word_fix" in keys else []
+    if own:
+        opts = {**opts, "fixes": own + [f for f in opts["fixes"] if f[0] not in {a for a, _ in own}]}
+    return opts
+
+
 def clip_words(db: DB, clip) -> list:
     """Mots des sous-titres d'un clip, corrigés selon le dictionnaire et les réglages du propriétaire."""
     from .transcript import load_words
 
     video = db.video(clip["video_id"])
     owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
-    opts = captions.options(owner)
+    opts = clip_caption_opts(owner, clip)
     words = load_words(db, clip["video_id"])
     return captions.apply_fixes(words, opts["fixes"], opts["mask"])
 

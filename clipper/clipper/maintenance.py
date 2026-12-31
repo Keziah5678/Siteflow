@@ -82,6 +82,10 @@ def cleanup(cfg: Config, db: DB) -> int:
         if p.name.endswith("_tiktok.mp4") or (p.name.endswith("_9x16.mp4") and _age_h(p) > keep_days * 24):
             freed += p.stat().st_size
             p.unlink()
+    for p in cfg.subdir("tmp").glob("*"):  # ZIP de clips préparés pour un téléchargement interrompu
+        if p.is_file() and _age_h(p) > 2:
+            freed += p.stat().st_size
+            p.unlink(missing_ok=True)
     keep_h = float(cfg.get("storage.source_keep_hours", 48))
     failed_h = float(cfg.get("storage.failed_keep_hours", 24))
     for v in db.videos():

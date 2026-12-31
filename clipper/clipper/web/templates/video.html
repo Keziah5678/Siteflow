@@ -14,6 +14,7 @@
 
 {% block content %}
 {% if video.status == 'en_revue' %}{% include "_moment_search.html" %}{% endif %}
+{% if clips %}<p><a class="btn" href="/video/{{ video.id }}/clips.zip" download>Tout télécharger en ZIP (titres et descriptions dans un CSV)</a></p>{% endif %}
 <aside class="shortcuts" aria-label="Raccourcis clavier">
   <strong>Raccourcis</strong>
   <span><kbd>J</kbd>/<kbd>K</kbd> suivant / précédent</span>
@@ -49,6 +50,7 @@
       <span class="duration">Durée <strong data-field="duration_label">{{ c.duration_label }}</strong></span>
     </div>
     {% include "_text_edit.html" %}
+    {% include "_word_bounds.html" %}
   </div>
 
   <div class="clip-body">

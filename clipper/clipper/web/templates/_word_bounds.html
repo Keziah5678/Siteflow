@@ -1,0 +1,17 @@
+{# Écran de relecture (lot 6) : début et fin réglés en touchant un mot, mots du sous-titre corrigés (c = clip_dict) #}
+{% if c.has_words %}
+<details class="clip-edit word-bounds" data-word-bounds="{{ c.id }}">
+  <summary>Régler sur les mots</summary>
+  <p class="muted small">Choisissez « Début » ou « Fin », puis touchez un mot. Les mots en couleur sont dans le clip.</p>
+  <fieldset class="pos-pick">
+    <legend class="field-label">Je touche un mot pour régler</legend>
+    <label class="pos-opt"><input type="radio" name="wb-{{ c.id }}" value="start" checked><span>Le début</span></label>
+    <label class="pos-opt"><input type="radio" name="wb-{{ c.id }}" value="end"><span>La fin</span></label>
+  </fieldset>
+  <div class="word-list" data-words aria-live="polite"><p class="muted small">Chargement des mots…</p></div>
+  <label class="field-label" for="wf-{{ c.id }}">Corriger un mot du sous-titre <span class="muted small">(« faux = juste », une ligne par mot)</span></label>
+  <textarea id="wf-{{ c.id }}" rows="2" data-word-fix placeholder="clipeur = Clipper"></textarea>
+  <button class="btn primary" type="button" data-word-apply>Appliquer au clip</button>
+  <p class="text-status muted small" role="status" hidden></p>
+</details>
+{% endif %}
