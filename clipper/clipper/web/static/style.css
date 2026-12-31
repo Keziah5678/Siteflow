@@ -1702,3 +1702,5 @@ a, button, .btn, summary, label, input[type="checkbox"], input[type="radio"] { t
 .posts-table input { width: 7em; min-height: 44px; }
 .posts-table .btn { min-height: 44px; }
 .suivi-link { margin: 0 0 12px; }
+.rights-note { margin: 6px 0 0; color: var(--muted, #b9b2d6); }
+.rights-note a { min-height: 44px; display: inline-flex; align-items: center; }

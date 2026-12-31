@@ -25,6 +25,7 @@
       Importer un fichier vidéo
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only" multiple>
+    <p class="rights-note small">En important une vidéo, vous confirmez qu'elle est <strong>la vôtre</strong> ou que son auteur vous a autorisé à la clipper (<a href="/cgv">conditions</a>).</p>
     <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédit{{ "s" if usage.credits_left > 1 }}</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
   </div>
   {% elif usage.active %}
@@ -34,6 +35,7 @@
       Importer une vidéo
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only" multiple>
+    <p class="rights-note small">En important une vidéo, vous confirmez qu'elle est <strong>la vôtre</strong> ou que son auteur vous a autorisé à la clipper (<a href="/cgv">conditions</a>).</p>
     <p>Depuis vos Photos ou vos Fichiers. C'est tout : le reste est automatique.</p>
     {% include "_format_choice.html" %}
     <p class="credit-cost">Il vous reste <strong>{{ usage.credits_left|credits }} crédit{{ "s" if usage.credits_left > 1 }}</strong>. Un clip coûte {{ CREDIT_GRID[0][1]|credits }} à {{ CREDIT_GRID[-1][1]|credits }} crédits selon sa durée (<a href="/compte#credits">détail</a>).</p>
@@ -56,6 +58,7 @@
       Importer une vidéo
     </label>
     <input id="upload-file" type="file" accept="video/*" class="sr-only" multiple>
+    <p class="rights-note small">En important une vidéo, vous confirmez qu'elle est <strong>la vôtre</strong> ou que son auteur vous a autorisé à la clipper (<a href="/cgv">conditions</a>).</p>
   </div>
   {% include "_format_choice.html" %}
   <a class="link-option-btn" href="/lien">{{ icon('lien') }}Ou coller un lien <span>YouTube, TikTok, Instagram…</span></a>

@@ -9,7 +9,7 @@ Comparaison entre `CLIPPER_AMELIORATIONS.md` (écrit sans voir le code) et le co
 - Transcription : Deepgram Nova-3, avec les mots horodatés et les locuteurs.
 - Choix des clips et titres : Claude (`claude-opus-5-5`), sorties JSON à schéma.
 - En ligne sur Railway : 1 serveur, 3 ouvriers de fond, volume de 5 Go.
-- Paiements Stripe (sans webhook), Web Push, e-mails Resend ou Gmail.
+- Paiements Stripe (synchronisation + webhook signé facultatif), Web Push, e-mails Resend ou Gmail.
 - Chaque vidéo passe par une machine d'états (`pipeline.py`) :
   `ajoutee → telechargee → transcrite → selectionnee → bornee → titree → decoupee → en_revue`.
   - Chaque étape écrit son résultat sur disque ou en base.
@@ -21,7 +21,8 @@ Comparaison entre `CLIPPER_AMELIORATIONS.md` (écrit sans voir le code) et le co
 ```bash
 cd clipper
 python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
-python -m pytest -q            # 241 tests, sans réseau
+python -m pytest -q            # 290 tests, sans réseau
+python tools/banc_essai.py     # banc d'essai sur tests/videos/ (vraies clés)
 clipper review                 # interface locale http://127.0.0.1:8765
 clipper serve                  # mode serveur (Railway)
 ```
@@ -45,15 +46,15 @@ clipper serve                  # mode serveur (Railway)
 |---|---|---|
 | Blocs avec chevauchement | **fait** | Blocs de 90 min avec 10 min de chevauchement (`chunk_ranges`). La plupart des vidéos tiennent en un seul bloc. |
 | Numéros de phrases, temps calculés par le code | **fait** | `parse_candidates` → `bounds.snap`. |
-| Classement global | **partiel** | Inutile sous 90 min (un seul bloc). Au-delà, les notes de blocs différents ne sont pas comparées entre elles. |
-| Note par critères (accroche 30, autonomie 25…) | **partiel** | Une seule note de 0 à 100 avec des consignes. **Pas de détail par critère** visible dans l'interface. |
+| Classement global | **fait (lot 2)** | Au-delà d'un bloc, une requête compare tous les candidats ensemble (`classement.md`). |
+| Note par critères (accroche 30, autonomie 25…) | **fait (lot 2)** | Note = somme des 5 critères, détail « Pourquoi ce passage ? » sous chaque clip, présenté comme un classement et non une prédiction de vues. |
 | Règles du prompt (accroche, chute, pas de « donc ») | **fait** | Dans `prompts/selection.md`. |
 | JSON validé par schéma | **fait** | Sortie structurée à schéma, plus une solution de secours côté serveur en cas de refus. |
 | Doublons | **fait** | Chevauchement maximum de 20 % (plus strict que les 50 % proposés). |
 | Marges des coupes | **fait** | 0,3 s sans mordre sur le mot voisin, clip trop long raccourci phrase par phrase. |
-| Signaux audio (rires, pics) | **partiel** | Utilisés seulement pour les vidéos sans paroles (`highlights.py`). |
-| Texte d'accroche affiché au début | **partiel** | Un titre peut être affiché pendant tout le clip (`overlay_title`). **Pas de texte de 2-3 s généré par l'IA.** |
-| Recherche libre, modes par type, apprentissage | **absent** | |
+| Signaux audio (rires, pics) | **fait (lot 2)** | Bonus de +1 à +5 points quand le son s'emballe dans le passage. |
+| Texte d'accroche affiché au début | **fait (lot 2)** | 8 mots écrits par l'IA, 2,5 s en haut du clip, modifiable ou effaçable. |
+| Recherche libre, modes par type, apprentissage | **fait (lot 2)** | « Un moment précis en tête ? », consignes par type de vidéo, exemples tirés des clips gardés / jetés du compte. |
 
 ## 4. Sous-titres
 
@@ -62,34 +63,34 @@ clipper serve                  # mode serveur (Railway)
 | Temps au mot près | **fait** | Mots horodatés par Deepgram. WhisperX n'est pas nécessaire. |
 | ASS incrusté avec libass | **fait** | `cut.write_ass`. |
 | 2 à 4 mots, mot prononcé en couleur | **fait** | Groupes de 3 mots, style karaoké avec le mot actif. |
-| Pas de « le / de / à » isolé | **partiel** | Le découpage ne regarde pas encore la ponctuation ni les petits mots. |
+| Pas de « le / de / à » isolé | **fait (lot 3)** | Un petit mot passe au groupe suivant ; coupure sur la ponctuation et les pauses. |
 | Zone sûre TikTok | **fait** | Marges qui évitent les boutons TikTok en vertical. |
 | Police libre avec accents | **fait** | Inter, fournie avec le projet. |
 | 5 styles | **fait** | classique, karaoké, jaune, néon, boîte. Position haut / milieu / bas. |
-| Éditeur complet (police, couleur, contour) | **absent** | |
-| Dictionnaire de noms propres | **absent** | Deepgram accepte des mots-clés : facile à ajouter. |
-| Export `.srt`, gros mots, traduction | **absent** | |
+| Éditeur complet (police, couleur, contour) | **partiel (lot 3)** | Couleur et taille en plus des 5 styles. Pas de choix de police ni de contour (risque de clips illisibles). |
+| Dictionnaire de noms propres | **fait (lot 3)** | « Mon dictionnaire » dans Compte, appliqué aux sous-titres et donné à Deepgram (`keyterm`). |
+| Export `.srt`, gros mots, traduction | **fait sauf traduction (lot 3)** | Bouton « Sous-titres (.srt) », gros mots masqués en option. Traduction non faite (coût et qualité à valider). |
 
 ## 5. Recadrage vertical
 
 | Point | État | Détail |
 |---|---|---|
-| Changements de plan | **absent** | Un seul cadrage pour tout le clip. |
-| Détection des visages | **partiel** | Haar d'OpenCV sur 7 images par clip, beaucoup moins fiable que MediaPipe. |
-| Qui parle | **absent** | Les locuteurs Deepgram existent mais ne servent pas au cadrage. |
-| Cadrage par cas | **partiel** | Visage (cadre 4:5 sur fond flou), écran ou jeu (image entière sur fond flou), source déjà verticale. **Pas d'écran partagé à 2 personnes ni de mode webcam + jeu.** |
-| Lissage, correction manuelle | **absent** | Pas de mouvement de caméra, donc aucun tremblement, mais pas de suivi non plus. |
+| Changements de plan | **fait (lot 4)** | Détection de scène ffmpeg (gratuite), cadre recalculé à chaque plan. PySceneDetect non ajouté. |
+| Détection des visages | **partiel (lot 4)** | Haar d'OpenCV sur ~2 images par seconde et par plan (48 au plus). MediaPipe non ajouté (dépendance lourde) : à envisager si le banc d'essai montre des visages coupés. |
+| Qui parle | **absent** | Les locuteurs Deepgram existent mais ne servent pas encore au cadrage (lèvres non analysées). |
+| Cadrage par cas | **fait sauf webcam + jeu (lot 4)** | Une personne, deux personnes (écran partagé haut / bas), écran ou jeu (fond flou), source verticale. Pas de mode webcam + jeu. |
+| Lissage, correction manuelle | **fait (lot 4)** | Cadre fixe dans un plan, coupe franche au changement, écart < 6 % ignoré. Choix manuel par clip (cadrage + gauche / centre / droite). |
 | Fond flou si doute | **fait** | Moins de 50 % d'images avec un visage → fond flou. |
 
 ## 6. Son, rythme, export
 
 | Point | État | Détail |
 |---|---|---|
-| Silences raccourcis | **absent** | |
-| Suppression des « euh » | **absent** | |
+| Silences raccourcis | **fait (lot 5)** | Compte → Rythme : blancs > 0,6 s (ou > 0,35 s) raccourcis, sous-titres recalés. Désactivé par défaut. |
+| Suppression des « euh » | **partiel (lot 5)** | Deepgram n'écrit pas les « euh » : le « rythme serré » coupe les blancs où ils se trouvent. |
 | −14 LUFS | **fait** | loudnorm en 2 passes, fondu audio. |
-| Zoom sur les phrases clés | **absent** | |
-| Musique, logo par client | **absent** | |
+| Zoom sur les phrases clés | **absent** | Non fait : effet à régler sur de vraies vidéos. |
+| Musique, logo par client | **logo fait (lot 5)** | Logo en haut à droite. Pas de musique (droits). |
 | Miniature nette | **fait** | Netteté + visages (`thumbs.py`). |
 | Un seul encodage | **fait** | Découpe et sous-titres en un passage (la recompression des vieux clips est un 2ᵉ passage volontaire, pour la place). |
 
@@ -99,20 +100,20 @@ clipper serve                  # mode serveur (Railway)
 |---|---|---|
 | Grille classée avec note et raison | **fait** | Revue admin et galerie client. |
 | Garder / jeter au téléphone | **fait** | Pour l'admin. Les clients téléchargent ou publient. |
-| Ajuster en cliquant sur les mots | **partiel** | Boutons ±1 s seulement. |
-| Corriger un mot du sous-titre | **absent** | |
+| Ajuster en cliquant sur les mots | **fait (lot 6)** | « Régler sur les mots » : début ou fin, puis toucher un mot. |
+| Corriger un mot du sous-titre | **fait (lot 6)** | « faux = juste » pour ce clip seulement. |
 | Changer style ou position sans relancer l'IA | **fait** | Seule la découpe est refaite. |
 | Aperçu léger avant le rendu final | **non pertinent** | Les clips sont déjà rendus en tâche de fond. |
-| ZIP + CSV | **partiel** | « Tout télécharger » existe, sans ZIP ni CSV. |
+| ZIP + CSV | **fait (lot 6)** | « Tout en ZIP » avec `clips.csv` (titres, descriptions, hashtags). |
 
 ## 8. Volume et publication
 
 | Point | État | Détail |
 |---|---|---|
-| Lot de vidéos | **fait** | Playlist ou chaîne pour l'admin, veille automatique des chaînes Pro. |
-| Titres, descriptions, hashtags | **fait** | Pas encore par plateforme. |
-| Suivi des vues | **fait** | YouTube seulement (page Résultats). |
-| Calendrier avec écart | **fait** | Publication YouTube programmée, 3 h d'écart. |
+| Lot de vidéos | **fait** | Playlist ou chaîne pour l'admin, veille des chaînes Pro, plusieurs fichiers d'un coup (lot 7). |
+| Titres, descriptions, hashtags | **fait (lot 7)** | Textes et 3 à 5 hashtags pour TikTok, Instagram et YouTube Shorts. |
+| Suivi des vues | **fait (lot 7)** | YouTube automatique ; tableau `/suivi` rempli à la main pour les autres plateformes (vues, revenus). |
+| Calendrier avec écart | **fait (lot 7)** | Programmée, 20 h au moins entre deux clips d'une même vidéo (admin). |
 | TikTok direct | **non pertinent pour l'instant** | Partage natif du téléphone (choix conforme au dossier). |
 | Pas de robot navigateur | **fait** | |
 
@@ -123,33 +124,23 @@ clipper serve                  # mode serveur (Railway)
 | Modèle choisi | **fait** | Site en ligne, 3 offres (19 / 49 / 99 €). |
 | Essai gratuit avec filigrane | **non pertinent** | Choix du propriétaire : pas d'essai gratuit. |
 | Limite par compte | **fait** | Heures et crédits par mois. |
-| Stripe + webhook signé | **partiel** | Pas de webhook : vérification au retour + synchronisation horaire + rattrapage des paiements. Ça marche, avec jusqu'à 1 h de délai sur une annulation. Le webhook reste conseillé pour 1 000 clients. |
+| Stripe + webhook signé | **fait (lot 8)** | Webhook signé, idempotent, testé (paiement réussi / échoué, annulation, remboursement, doublon). À activer dans Réglages → Stripe (secret `whsec_…`). |
 | Ambassadeurs, 2ᵉ mois offert | **fait** | Cas testés : auto-parrainage (même appareil), remboursement, commission annulée. |
 | Suppression, RGPD, CGV, mentions légales | **fait** | À faire relire par un professionnel. |
 | Mesure du parcours | **fait** | PostHog sans cookie. |
 
 ## 10. Droits
 
-Fait : case « vidéo à moi / autorisé » obligatoire, l'import de fichier passe en premier, aucune promesse de gains.
+Fait : case « vidéo à moi / autorisé » obligatoire pour les liens, mention sous chaque bouton d'import de fichier (un seul toucher gardé sur iPhone), l'import de fichier passe en premier, aucune promesse de gains, accroche et textes ajoutés au clip (apport original).
 
 ## 11. Banc d'essai
 
-**Absent.** La transcription (Deepgram) est bloquée depuis cet environnement de développement. Les vrais essais se font donc sur le site en ligne, avec des vidéos fournies par le propriétaire.
+**Fait (script).** `tools/banc_essai.py` passe chaque vidéo de `tests/videos/` (non versionné) par tout le pipeline dans un dossier séparé et écrit `banc_essai/<date>/rapport.csv` : minutes de traitement par heure de vidéo, clips, cadrages, décalage des sous-titres, part de visages coupés, coût IA, colonne « publiable sans retouche » à remplir. Il demande les vraies clés et 5 extraits autorisés : il ne peut pas tourner depuis l'environnement de développement (Deepgram bloqué).
 
-## Les 5 plus gros problèmes
+## Ce qui reste (après les lots 1 à 8)
 
-1. **Recadrage** : un seul cadrage par clip, détection de visages faible, rien pour 2 personnes. C'est le défaut le plus visible.
-2. **Import non contrôlé** : une vidéo de téléphone (images par seconde variables, rotation) ou sans son peut donner un son décalé ou une erreur vague.
-3. **Pas de raccourcissement des silences** : les clips paraissent plus lents que ceux des concurrents.
-4. **Relecture** : on ne peut ni corriger un mot du sous-titre ni régler une coupe en touchant un mot.
-5. **Capacité** : 5 Go de disque et 3 ouvriers. Ça ne tiendra pas au-delà de quelques dizaines de clients actifs (voir le message précédent).
-
-## Plan du lot 1 (fiabilité)
-
-1. **Contrôle à l'import** avec ffprobe :
-   - pas de piste son → « Cette vidéo n'a pas de son » ;
-   - rotation des téléphones prise en compte ;
-   - images par seconde variables → conversion en fréquence constante avant la découpe.
-2. **Bouton « Annuler »** sur une vidéo en attente ou en cours.
-3. **Journal par vidéo** : durée de chaque étape, coût, affichés à l'admin.
-4. **Test réel** : une vidéo de téléphone et une vidéo de 2 h sur le site en ligne, avec un avant / après.
+1. **Essais réels** : une vidéo de téléphone d'environ 10 min et une vidéo de 2 h sur le site en ligne, puis le banc d'essai avec 5 extraits (1, 2 et 3 personnes, jeu avec webcam, téléphone).
+2. **Capacité** : 5 Go de disque et 3 ouvriers (offre Pro de Railway pour plus de disque).
+3. **Cadrage** : « qui parle » et le mode webcam + jeu ; MediaPipe si le banc d'essai montre des visages coupés.
+4. **Non faits volontairement** : musique (droits), zoom sur les phrases clés et réduction de bruit (à régler sur de vraies vidéos), traduction, aperçu 540 × 960, publication TikTok automatique (audit TikTok nécessaire), essai gratuit (choix du propriétaire).
+5. **Administratif** : DNS du domaine, domaine Resend, SIRET, relecture des CGV.

@@ -6,3 +6,5 @@ data/
 client_secret*.json
 token*.json
 .pytest_cache/
+tests/videos/
+banc_essai/

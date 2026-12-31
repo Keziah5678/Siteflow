@@ -96,7 +96,7 @@ def test_choix_du_cadrage_par_api(cfg, db, monkeypatch):
     monkeypatch.setenv("CLIPPER_PASSWORD", "secret-test")
     monkeypatch.setenv("CLIPPER_SERVER", "1")
     jobs = []
-    monkeypatch.setattr(webapp.JobRunner, "submit", lambda self, key, label, fn: jobs.append(key) or True)
+    monkeypatch.setattr(webapp.JobRunner, "submit", lambda self, key, label, fn: (key != "tick" and jobs.append(key)) or True)
     client = TestClient(webapp.create_app(cfg), base_url="https://testserver")
     client.post("/login", data={"email": "admin", "password": "secret-test"}, follow_redirects=False)
     seed_video(cfg, db, "cadre000001", make_deepgram(n_sentences=20))
