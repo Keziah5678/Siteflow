@@ -28,6 +28,7 @@ VIDEO_STEPS = ["ajoutee", "telechargee", "transcrite", "selectionnee", "bornee",
 CLIP_COLUMNS = {
     "framing": "TEXT",          # cadrage vertical imposé : visage / flou / duo ; vide = automatique
     "frame_x": "REAL",          # centre horizontal imposé (0,3 gauche / 0,5 centre / 0,7 droite)
+    "render_sig": "TEXT",       # rythme et logo du compte utilisés à la dernière découpe (cut.render_signature)
     "layout": "TEXT",           # cadrage réellement utilisé à la dernière découpe (affiché au client)
     "criteria_json": "TEXT",    # détail de la note : accroche, autonomie, chute, émotion, partage (+ bonus du son)
     "hook": "TEXT",             # texte d'accroche affiché 2-3 s au début (8 mots au plus) ; vide = aucun
@@ -92,6 +93,7 @@ USER_COLUMNS = {
     "payout_ok": "INTEGER NOT NULL DEFAULT 0",   # 1 = coordonnées bancaires validées par l'administrateur
     "affiliate_since": "TEXT",                   # date où le compte est devenu ambassadeur (UTC)
     "caption_opts": "TEXT",                     # sous-titres : {"color", "size", "mask"} (captions.options)
+    "trim_mode": "TEXT",                        # rythme : aucun / normal / serre (cut.TRIM_MODES)
     "word_fix": "TEXT",                         # dictionnaire personnel « mauvais = bon », une ligne par mot
     "caption_style": "TEXT",                     # style des sous-titres choisi (cut.CAPTION_STYLES)                     # pseudo public du concours de la semaine
 }

@@ -355,6 +355,22 @@ const Clipper = (() => {
     btn.disabled = false;
   };
 
+  // Rythme (blancs coupés) et logo du client.
+  document.querySelectorAll("[data-rhythm] input").forEach((r) =>
+    r.addEventListener("change", () => safe(() => api("/api/account/rhythm", { mode: r.value }), "Rythme enregistré pour vos prochains clips")));
+  const logoFile = document.querySelector("[data-logo-file]");
+  if (logoFile) logoFile.addEventListener("change", async () => {
+    const f = logoFile.files[0];
+    if (!f) return;
+    const r = await fetch("/api/account/logo", { method: "PUT", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
+    if (r.ok) { toast("Logo enregistré"); setTimeout(() => location.reload(), 700); }
+    else { const j = await r.json().catch(() => ({})); toast(j.detail || "Logo non enregistré", true); }
+  });
+  const logoDel = document.querySelector("[data-logo-delete]");
+  if (logoDel) logoDel.onclick = async () => {
+    if (await safe(() => api("/api/account/logo/delete", {}), "Logo retiré")) setTimeout(() => location.reload(), 700);
+  };
+
   // Concours de la semaine : inscription d'un clip, retrait, et gestion par l'administrateur.
   const contestForm = document.getElementById("contest-form");
   if (contestForm) contestForm.onsubmit = async (e) => {

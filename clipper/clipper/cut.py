@@ -118,6 +118,54 @@ def measure_loudness(src: Path, start: float, duration: float, target: float) ->
     return data
 
 
+# --- Rythme : blancs raccourcis (lot 5) -----------------------------------------------------
+
+TRIM_MODES = {"aucun": None, "normal": 0.6, "serre": 0.35}   # blanc plus long que… (s) → raccourci
+TRIM_LABELS = {"aucun": "Ne rien couper", "normal": "Couper les longs blancs", "serre": "Rythme serré (TikTok)"}
+TRIM_KEEP = 0.1  # on garde 0,1 s de silence de chaque côté de la coupe (≈ 0,2 s de blanc en tout)
+
+
+def keep_segments(words: list, start: float, end: float, gap: float) -> list[tuple[float, float]]:
+    """Morceaux du clip à garder (temps relatifs au clip) : tout, sauf le milieu des blancs de plus de
+    `gap` secondes entre deux mots (pauses, « euh » que Deepgram n'écrit pas, respirations)."""
+    inside = sorted((w for w in words if w.end > start and w.start < end), key=lambda w: w.start)
+    segs: list[tuple[float, float]] = []
+    cur = 0.0
+    for a, b in zip(inside, inside[1:]):
+        if b.start - a.end > gap:
+            cut_from, cut_to = a.end - start + TRIM_KEEP, b.start - start - TRIM_KEEP
+            if cut_to - cut_from > 0.05:
+                segs.append((round(cur, 3), round(cut_from, 3)))
+                cur = cut_to
+    segs.append((round(cur, 3), round(end - start, 3)))
+    return [(a, b) for a, b in segs if b - a > 0.04]
+
+
+def remap_time(t: float, segs: list[tuple[float, float]]) -> float:
+    """Temps dans le clip raccourci d'un instant du clip d'origine (un instant coupé va au raccord)."""
+    out = 0.0
+    for a, b in segs:
+        if t <= a:
+            return out
+        if t <= b:
+            return out + t - a
+        out += b - a
+    return out
+
+
+def remap_words(words: list, start: float, segs: list[tuple[float, float]]) -> list:
+    """Mots recalés sur le clip raccourci, toujours exprimés en temps de la source (start + temps du clip) :
+    les sous-titres restent synchronisés après les coupes."""
+    from dataclasses import replace as _replace
+
+    return [_replace(w, start=start + remap_time(w.start - start, segs), end=start + remap_time(w.end - start, segs))
+            for w in words]
+
+
+def _select_expr(segs: list[tuple[float, float]]) -> str:
+    return "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in segs)
+
+
 def audio_filter(duration: float, fade: float, target: float, measured: dict | None) -> str:
     if measured:
         norm = (f"loudnorm=I={target}:TP=-1.5:LRA=11:measured_I={measured['input_i']}"
@@ -405,10 +453,18 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
              words: list | None = None, style: str | None = None,
              text: tuple[str, str, str] = (DEFAULT_SUB_POS, DEFAULT_TITLE_POS, ""),
              cfr_fps: float | None = None, hook: str = "", caption_opts: dict | None = None,
-             framing: str | None = None, frame_x: float | None = None) -> str | None:
+             framing: str | None = None, frame_x: float | None = None, trim: str | None = None,
+             logo: Path | None = None) -> str | None:
     """cfr_fps : fréquence d'images constante imposée (source à images par seconde variables, contrôle
     d'import `ingest.media_info`) ; sans elle, le son se décale sur les vidéos de téléphone."""
     duration = end - start
+    gap = TRIM_MODES.get(trim or "aucun")
+    segs = keep_segments(words, start, end, gap) if gap and words else []
+    if len(segs) < 2:
+        segs = []  # aucun blanc assez long : rien à couper
+    if segs:
+        words = remap_words(words, start, segs)
+        duration = sum(b - a for a, b in segs)
     fade = float(cfg.get("clips.fade_s", 0.3))
     target = float(cfg.get("clips.loudness_lufs", -14))
     measured = measure_loudness(src, start, duration, target)
@@ -424,7 +480,7 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
         if with_subs and (opts.get("fixes") or opts.get("mask")):
             from .captions import apply_fixes
             words = apply_fixes(words, opts.get("fixes") or [], bool(opts.get("mask")))
-        groups = (caption_groups(words, start, end, with_words=CAPTION_STYLES[style][7] is not None)
+        groups = (caption_groups(words, start, start + duration, with_words=CAPTION_STYLES[style][7] is not None)
                   if with_subs else [])
         ass = write_ass(groups, out.with_suffix(".ass"), style, landscape=fmt != "vertical",
                         sub_pos=sub_pos, title=title, title_pos=title_pos, duration=duration,
@@ -436,12 +492,30 @@ def cut_clip(cfg: Config, src: Path, out: Path, start: float, end: float,
         plan = plan_for(src, start, end, framing, frame_x)
         layout, cx, duo = plan.layout, plan.x, plan.duo
         log.info("Cadrage %s (%d plan(s))", layout, plan.shots)
-    vf = video_filter(fmt, cx, ass, layout, duo)
+    if segs or (logo and logo.exists()):
+        # Ordre : coupes (temps d'origine, pour le cadrage plan par plan) → mise en page → logo →
+        # temps recalés → sous-titres (déjà recalés sur le clip raccourci).
+        vf = video_filter(fmt, cx, None, layout, duo)
+        if segs:
+            vf = f"select='{_select_expr(segs)}'," + vf
+        if logo and logo.exists():
+            lw = 150 if fmt == "vertical" else 200
+            vf += (f"[base];movie=filename='{_filter_path(logo)}',scale={lw}:-1,format=rgba,"
+                   "colorchannelmixer=aa=0.85[logo];[base][logo]overlay=W-w-40:40,format=yuv420p")
+        if segs:
+            vf += ",setpts=N/FRAME_RATE/TB"
+        if ass:
+            vf += f",subtitles=filename='{_filter_path(ass)}':fontsdir='{_filter_path(FONTS_DIR)}'"
+    else:
+        vf = video_filter(fmt, cx, ass, layout, duo)
+    af = audio_filter(duration, fade, target, measured)
+    if segs:
+        af = f"aselect='{_select_expr(segs)}',asetpts=N/SR/TB," + af
     tmp = out.with_suffix(".tmp.mp4")
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-           "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{duration:.3f}",
+           "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{end - start:.3f}",
            "-map", "0:v:0", "-map", "0:a:0?",
-           "-vf", vf, "-af", audio_filter(duration, fade, target, measured),
+           "-vf", vf, "-af", af,
            *(["-fps_mode", "cfr", "-r", f"{cfr_fps:g}"] if cfr_fps else []),
            "-c:v", "libx264", "-preset", cfg.get("clips.x264_preset", "medium"),
            "-crf", str(cfg.get("clips.crf", 18)), "-profile:v", "high",
@@ -464,7 +538,10 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
     cfg = cfg.for_format(video["format"])  # appelée aussi depuis l'interface (re-découpe)
     out = cfg.subdir("clips") / f"{clip['video_id']}_{clip_id}.mp4"
     sig = clip_signature(clip)
-    if clip["clip_path"] and Path(clip["clip_path"]).exists() and clip["cut_sig"] == sig:
+    owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
+    rsig = render_signature(cfg, owner)
+    same_render = ("render_sig" not in clip.keys()) or (clip["render_sig"] or "") == rsig
+    if clip["clip_path"] and Path(clip["clip_path"]).exists() and clip["cut_sig"] == sig and same_render:
         return Path(clip["clip_path"])
     log.info("[%s] Découpe du clip %d (%.0f s)…", clip["video_id"], clip_id, clip["end"] - clip["start"])
     words = None
@@ -474,16 +551,44 @@ def cut_one(cfg: Config, db: DB, clip_id: int) -> Path:
             words = load_words(db, clip["video_id"])
         except Exception:  # noqa: BLE001 — sans transcription, clip sans sous-titres
             words = None
-    owner = db.user(video["user_id"]) if video["user_id"] else db.user_by_email("admin")
     style = owner["caption_style"] if owner else None
     keys = clip.keys()
     layout = cut_clip(cfg, Path(video["file_path"]), out, clip["start"], clip["end"], words, style,
                       text_settings(clip), cfr_fps=_source_cfr(video), hook=hook_text(clip),
                       caption_opts=captions.options(owner),
                       framing=clip["framing"] if "framing" in keys else None,
-                      frame_x=clip["frame_x"] if "frame_x" in keys else None)
-    db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0, layout=layout)
+                      frame_x=clip["frame_x"] if "frame_x" in keys else None,
+                      trim=owner_trim(owner), logo=owner_logo(cfg, owner))
+    db.update_clip(clip_id, clip_path=str(out), cut_sig=sig, compact=0, layout=layout, render_sig=rsig)
     return out
+
+
+def render_signature(cfg: Config, owner) -> str:
+    """Réglages du compte qui changent l'image ou le son (rythme, logo). Vide = réglages par défaut :
+    les clips existants ne sont pas re-découpés. Un changement s'applique au prochain clip découpé ou modifié."""
+    parts = []
+    trim = owner_trim(owner)
+    if trim != "aucun":
+        parts.append(f"t{trim}")
+    logo = owner_logo(cfg, owner)
+    if logo:
+        parts.append(f"l{int(logo.stat().st_mtime)}")
+    return "|".join(parts)
+
+
+def owner_trim(owner) -> str:
+    """Rythme choisi par le propriétaire du clip (Compte → Rythme) ; « aucun » par défaut."""
+    keys = owner.keys() if owner is not None and hasattr(owner, "keys") else ()
+    mode = owner["trim_mode"] if "trim_mode" in keys else None
+    return mode if mode in TRIM_MODES else "aucun"
+
+
+def owner_logo(cfg: Config, owner) -> Path | None:
+    """Logo du client incrusté en haut à droite de ses clips (Compte → Mon logo), s'il en a envoyé un."""
+    if owner is None:
+        return None
+    path = cfg.subdir("logos") / f"{owner['id']}.png"
+    return path if path.exists() else None
 
 
 def _color(name: str | None) -> str | None:

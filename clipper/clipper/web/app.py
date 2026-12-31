@@ -1919,6 +1919,47 @@ def create_app(cfg: Config) -> FastAPI:
                          word_fix=captions.dictionary_text(fixes) or None)
         return {"ok": True, "count": len(fixes)}
 
+    @app.post("/api/account/rhythm")
+    async def api_rhythm(request: Request):
+        """Rythme des prochains clips : blancs gardés, raccourcis, ou rythme serré."""
+        mode = str((await request.json()).get("mode", ""))
+        if mode not in cut.TRIM_MODES:
+            raise HTTPException(400, "Réglage inconnu")
+        db().update_user(request.state.user["id"], trim_mode=mode)
+        return {"ok": True}
+
+    @app.put("/api/account/logo")
+    async def api_logo_upload(request: Request):
+        """Logo du client (PNG, JPEG ou WebP, 3 Mo au plus) incrusté en haut à droite de ses prochains clips."""
+        data = await request.body()
+        if not data or len(data) > 3_000_000:
+            raise HTTPException(400, "Choisissez une image de 3 Mo au plus")
+        from io import BytesIO
+
+        from PIL import Image, UnidentifiedImageError
+        try:
+            img = Image.open(BytesIO(data))
+            img.load()
+        except (UnidentifiedImageError, OSError):
+            raise HTTPException(400, "Ce fichier n'est pas une image lisible (PNG, JPEG ou WebP)")
+        img = img.convert("RGBA")
+        img.thumbnail((600, 600))
+        out = cfg.subdir("logos") / f"{request.state.user['id']}.png"
+        img.save(out, "PNG", optimize=True)
+        return {"ok": True}
+
+    @app.post("/api/account/logo/delete")
+    def api_logo_delete(request: Request):
+        (cfg.subdir("logos") / f"{request.state.user['id']}.png").unlink(missing_ok=True)
+        return {"ok": True}
+
+    @app.get("/compte/logo.png")
+    def account_logo(request: Request):
+        path = cfg.subdir("logos") / f"{request.state.user['id']}.png"
+        if not path.exists():
+            raise HTTPException(404, "Aucun logo")
+        return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
+
     @app.get("/clip/{clip_id}/sous-titres.srt")
     def clip_srt(clip_id: int, request: Request):
         """Sous-titres du clip en .srt (CapCut, Premiere, YouTube), corrigés par le dictionnaire."""
@@ -2245,6 +2286,8 @@ def create_app(cfg: Config) -> FastAPI:
             "nav": "compte", "user": user, "usage": usage(d, user), "message": message,
             "caption_styles": {k: v[0] for k, v in cut.CAPTION_STYLES.items()},
             "caption_style": cut.caption_style(user["caption_style"]),
+            "trim_mode": cut.owner_trim(user), "trim_labels": cut.TRIM_LABELS,
+            "has_logo": (cfg.subdir("logos") / f"{user['id']}.png").exists(),
             "cap": captions.options(user), "cap_colors": captions.COLOR_LABELS, "cap_sizes": captions.SIZE_LABELS,
             "cap_dictionary": captions.dictionary_text(captions.options(user)["fixes"]),
             "my_devices": [] if user["is_admin"] else devices.active(d, user["id"]),

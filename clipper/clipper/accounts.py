@@ -239,6 +239,7 @@ def delete_account(cfg: Config, db: DB, user) -> int:
     from .youtube import token_path
 
     token_path(cfg, user["id"]).unlink(missing_ok=True)
+    (cfg.subdir("logos") / f"{user['id']}.png").unlink(missing_ok=True)  # logo incrusté (lot 5)
     return len(videos)
 
 

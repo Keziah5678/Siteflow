@@ -144,6 +144,25 @@
   </form>
 </section>
 
+<section class="card section-card" aria-labelledby="t-rythme" id="rythme">
+  <h2 id="t-rythme">Rythme et logo</h2>
+  <fieldset class="pos-pick" data-rhythm>
+    <legend class="field-label">Blancs entre les phrases</legend>
+    {% for k, lbl in trim_labels.items() %}
+    <label class="pos-opt"><input type="radio" name="rhythm" value="{{ k }}" {{ 'checked' if k == trim_mode }}><span>{{ lbl }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <p class="hint small">« Couper les longs blancs » raccourcit les pauses de plus de 0,6 s ; « Rythme serré » celles de plus de 0,35 s (les « euh » partent souvent avec). Les sous-titres restent synchronisés.</p>
+  <h3 class="field-label">Mon logo</h3>
+  {% if has_logo %}<p><img src="/compte/logo.png" alt="Votre logo" class="logo-preview" width="120"></p>{% endif %}
+  <p class="hint small">Image PNG (fond transparent de préférence), JPEG ou WebP. Il s'affiche en petit en haut à droite de vos prochains clips.</p>
+  <div class="logo-actions">
+    <label class="btn" for="logo-file">{{ 'Changer de logo' if has_logo else 'Ajouter mon logo' }}</label>
+    <input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp" hidden data-logo-file>
+    {% if has_logo %}<button class="btn" type="button" data-logo-delete>Retirer le logo</button>{% endif %}
+  </div>
+</section>
+
 {% if not user.is_admin %}
 <section class="card section-card" aria-labelledby="t-device" id="appareil">
   <h2 id="t-device">Mon appareil</h2>
