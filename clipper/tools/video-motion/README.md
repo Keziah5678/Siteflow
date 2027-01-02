@@ -1,8 +1,8 @@
-# Vidéo Clipper en motion design (9:16, 41 s)
+# Vidéo Clipper en motion design (9:16, 49 s)
 
 Inspirée de la technique d'une vidéo modèle (analyse : `ANALYSE.md`), aux couleurs de Clipper.
 - `script.json` : texte de la voix par scène (`*mots*` = mis en couleur, `dit` = orthographe pour la voix).
-- `voix.py` : voix off gratuite (Piper, `fr_FR-siwis-medium`) → `voix.wav` + `timing.js` (instant de chaque mot).
+- `voix.py` : voix off gratuite (Piper, `fr_FR-tom-medium`, `VITESSE=0.95`) → `voix.wav` + `timing.js` (instant de chaque mot).
 - `video.html` : dessin de chaque image par `render(t)` (`video.html?t=12` affiche l'instant 12 s). Scènes dans `S`, raccords dans `TRANS`.
 - `render.js` : images avec Playwright ; `montage.py` : images + voix + « whoosh » synthétiques → MP4 à −14 LUFS.
 

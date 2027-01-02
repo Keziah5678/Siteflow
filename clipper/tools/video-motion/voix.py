@@ -10,9 +10,9 @@ from pathlib import Path
 import numpy as np
 
 ICI = Path(__file__).parent
-SR = 22050
-LEAD, GAP, TAIL = 0.35, 0.14, 0.45
-SPEED = float(os.environ.get("VITESSE", "0.9"))
+SR = int(json.loads(Path(os.environ["VOIX"] + ".json").read_text())["audio"]["sample_rate"])
+LEAD, GAP, TAIL = 0.35, 0.24, 0.5
+SPEED = float(os.environ.get("VITESSE", "1.0"))
 
 
 def tts(text, out):
@@ -42,7 +42,7 @@ def words_of(phrase):
 
 def times(a, n_words, weights):
     """Place les mots : instants répartis sur la parole (poids = longueur), calés sur l'énergie."""
-    env = np.convolve(np.abs(a), np.ones(441) / 441, mode="same")
+    env = np.convolve(np.abs(a), np.ones(SR // 50) / (SR // 50), mode="same")
     voiced = np.cumsum(env > 0.02)
     total = voiced[-1] or 1
     cum = np.concatenate([[0], np.cumsum(weights)]) / sum(weights)

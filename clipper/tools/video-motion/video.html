@@ -99,7 +99,7 @@ body { font-family: "Inter Display", "Inter", system-ui, sans-serif; -webkit-fon
 
 /* Frise d'intérêt (scène « repère ») */
 .tl { position: absolute; left: 70px; top: 700px; width: 940px; height: 700px; border-radius: 40px; background: #150a2e; box-shadow: 0 60px 120px rgba(60,20,120,.3); overflow: hidden; }
-.tl .lab { position: absolute; left: 40px; top: 34px; font: 600 28px "Inter Display"; color: #a697c9; }
+.tl .lab { position: absolute; right: 40px; bottom: 150px; font: 600 28px "Inter Display"; color: #a697c9; }
 .tl .track { position: absolute; left: 40px; right: 40px; top: 560px; height: 70px; border-radius: 14px; background: #231942; overflow: hidden; }
 .tl .seg { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg,#ffe259,#ffa751); transform-origin: 0 50%; }
 .tl .ph { position: absolute; top: 90px; bottom: 40px; width: 4px; background: #fff; box-shadow: 0 0 20px #fff; }
@@ -125,10 +125,10 @@ body { font-family: "Inter Display", "Inter", system-ui, sans-serif; -webkit-fon
 .tip { position: absolute; padding: 18px 30px; border-radius: 20px; background: #1B0B3A; color: #fff; font: 700 32px "Inter Display"; white-space: nowrap; transform: translateX(-50%); }
 
 /* Fin */
-.logo { position: absolute; left: 540px; top: 520px; width: 240px; height: 240px; margin: -120px 0 0 -120px; }
-.wordmark { position: absolute; left: 0; right: 0; top: 700px; text-align: center; color: #fff; font: 900 132px "Clipper Display"; letter-spacing: .05em; }
+.logo { position: absolute; left: 540px; top: 400px; width: 240px; height: 240px; margin: -120px 0 0 -120px; }
+.wordmark { position: absolute; left: 0; right: 0; top: 560px; text-align: center; color: #fff; font: 900 132px "Clipper Display"; letter-spacing: .05em; }
 .cut { position: absolute; height: 18px; border-radius: 10px; background: linear-gradient(90deg,#ffe259,#ffa751); transform: skewX(-24deg); transform-origin: 0 50%; }
-.url { position: absolute; left: 540px; top: 1330px; transform: translateX(-50%); padding: 26px 44px; border-radius: 999px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25);
+.url { position: absolute; left: 540px; top: 1400px; transform: translateX(-50%); padding: 26px 44px; border-radius: 999px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25);
   color: #fff; font: 700 40px "Inter Display"; white-space: nowrap; }
 .url span { color: #FFC23D; }
 </style>
@@ -312,7 +312,7 @@ S.ouvrez = {
   build(el, sc) {
     const c = el.querySelector('.content');
     c.innerHTML = `<div class="abs ph-wrap" style="left:280px;top:620px;perspective:1600px">${phoneHTML(HOME)}</div>`;
-    this.cap = makeCaption(c, sc, { y: 360, size: 84, pill: [0, 1] });
+    this.cap = makeCaption(c, sc, { y: 360, size: 84, pill: [0, 2] });
   },
   draw(el, lt, sc) {
     const p = back(ramp(lt, 0, .95)), e = ex(ramp(lt, 0, .95));
@@ -325,12 +325,12 @@ S.import = {
   build(el, sc) {
     const c = el.querySelector('.content');
     c.innerHTML = `<div class="abs" style="left:280px;top:560px;perspective:1600px">${phoneHTML(`<div class="app-top"><img src="assets/logo.svg" alt="">CLIPPER</div>
-      <div class="up-card"><div class="up-name"><span class="up-ico"></span><div>mon-podcast.mp4<div class="up-sub">Envoi de la vidéo</div></div></div>
+      <div class="up-card"><div class="up-name"><span class="up-ico"></span><div>ma-video.mp4<div class="up-sub">Envoi en cours</div></div></div>
       <div class="bar"><i></i></div><div class="up-pct">0 %</div></div>
-      <div class="steps"><div><b></b>Transcription</div><div><b></b>Choix des moments</div><div><b></b>Découpe</div><div><b></b>Sous-titres</div></div>`)}</div>
+      <div class="steps"><div><b></b>Tes mots</div><div><b></b>Tes plus beaux moments</div><div><b></b>Tes clips</div><div><b></b>Prêt à partager</div></div>`)}</div>
       <div class="chip" data-k="0" style="left:40px;top:760px"><i></i>Podcast</div>
       <div class="chip" data-k="1" style="right:60px;top:1020px"><i></i>Live</div>
-      <div class="chip" data-k="2" style="left:60px;top:1300px"><i></i>Formation</div>`;
+      <div class="chip" data-k="2" style="left:60px;top:1300px"><i></i>Famille</div>`;
     this.cap = makeCaption(c, sc, { y: 330, size: 84 });
   },
   draw(el, lt, sc) {
@@ -345,7 +345,7 @@ S.import = {
     });
     const ws = sc.phrases[1].words;
     el.querySelectorAll('.chip').forEach(ch => {
-      const k = +ch.dataset.k, w = ws[[1, 3, 5][k]] || ws.at(-1), q = back(ramp(sc.a + lt, w.t - .05, w.t + .45));
+      const k = +ch.dataset.k, w = ws[[1, 3, 7][k]] || ws.at(-1), q = back(ramp(sc.a + lt, w.t - .05, w.t + .45));
       ch.style.opacity = ramp(sc.a + lt, w.t - .05, w.t + .1);
       ch.style.transform = `scale(${q}) translateY(${Math.sin(lt * 2 + k) * 10}px)`;
     });
@@ -358,7 +358,7 @@ S.ecoute = {
     const c = el.querySelector('.content');
     let bars = '';
     for (let i = 0; i < 70; i++) bars += `<i style="left:${i * 13.4}px"></i>`;
-    const words = ['et', 'là,', 'franchement,', 'c’est', 'le', 'moment', 'où', 'tout', 'a', 'basculé', 'pour', 'moi'];
+    const words = ['et', 'là,', 'mamie', 'se', 'met', 'à', 'chanter', '😂', 'tout', 'le', 'monde', 'rit'];
     const chips = words.map((w, i) => `<div class="wline" data-i="${i}"></div><div class="wchip" data-i="${i}">${w}</div>`).join('');
     c.innerHTML = `<div class="wave">${bars}</div>${chips}`;
     this.words = words.length;
@@ -393,11 +393,11 @@ S.repere = {
     }
     this.pts = pts;
     const d = 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' L');
-    c.innerHTML = `<div class="tl"><div class="lab">Intérêt du passage</div>
+    c.innerHTML = `<div class="tl"><div class="lab">Tes plus beaux moments</div>
       <svg class="abs" style="left:0;top:0" width="940" height="560"><defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#7B2FF7"/><stop offset="1" stop-color="#F107A3"/></linearGradient></defs>
       <path class="curve" d="${d}" stroke="url(#gl)" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <div class="ph"></div>
-      ${[.24, .58, .84].map((x, i) => `<div class="mark" data-i="${i}"></div><div class="mlab" data-i="${i}">${['Accroche', 'Chute', 'Émotion'][i]}</div>`).join('')}
+      ${[.24, .58, .84].map((x, i) => `<div class="mark" data-i="${i}"></div><div class="mlab" data-i="${i}">${['Le fou rire', 'La phrase qui touche', 'Le moment fort'][i]}</div>`).join('')}
       <div class="track">${[.24, .58, .84].map((x, i) => `<div class="seg" data-i="${i}" style="left:${(x - .07) * 100}%;width:14%"></div>`).join('')}</div></div>`;
     this.len = $(c, '.curve').getTotalLength();
     this.cap = makeCaption(c, sc, { y: 400, size: 84 });
@@ -447,7 +447,7 @@ S.recadre = {
 };
 S.phrase = {
   theme: 'light',
-  build(el, sc) { this.cap = makeCaption(el.querySelector('.content'), sc, { y: 900, size: 108, stack: true, gap: 26, pill: [1, 1] }); },
+  build(el, sc) { this.cap = makeCaption(el.querySelector('.content'), sc, { y: 900, size: 108, stack: true, gap: 26, pill: [0, 3] }); },
   draw(el, lt, sc) { this.cap.update(sc.a + lt); }
 };
 S.publier = {
@@ -478,12 +478,12 @@ S.honnete = {
   build(el, sc) {
     const c = el.querySelector('.content');
     this.cap = makeCaption(c, sc, { y: 860, size: 90, stack: true, gap: 30 });
-    const k = 1, j = sc.phrases[1].words.length - 1;
+    const k = 0, j = 4;
     this.word = this.cap.word(k, j); this.word.dataset.tilt = -11; this.word.dataset.drop = 16;
-    c.insertAdjacentHTML('beforeend', '<div class="sel"></div><div class="tap"></div><div class="tip">Mot corrigé ✓</div>');
+    c.insertAdjacentHTML('beforeend', '<div class="sel"></div><div class="tap"></div><div class="tip">C\'est réglé ✓</div>');
   },
   draw(el, lt, sc) {
-    const t = sc.a + lt, fix = sc.phrases[2].words.at(-1).t;
+    const t = sc.a + lt, fix = sc.phrases[1].words[0].t;
     const f = back(ramp(t, fix + .25, fix + .75));
     this.word.dataset.tilt = lerp(-11, 0, f); this.word.dataset.drop = lerp(16, 0, f);
     this.cap.update(t);
@@ -494,7 +494,7 @@ S.honnete = {
     const tp = ramp(t, fix - .05, fix + .5);
     Object.assign(tap.style, { left: (r.left + r.width / 2) + 'px', top: (r.top + r.height / 2) + 'px', opacity: tp > 0 ? 1 - tp : 0, transform: `scale(${.4 + tp})` });
     const tv = eo(ramp(t, fix + .6, fix + .9));
-    const lastB = this.cap.phrases[2].el.getBoundingClientRect().bottom;
+    const lastB = this.cap.phrases[1].el.getBoundingClientRect().bottom;
     Object.assign(tip.style, { left: '540px', top: (lastB + 60 - (1 - tv) * 20) + 'px', opacity: tv });
   }
 };
@@ -502,9 +502,9 @@ S.fin = {
   theme: 'dark',
   build(el, sc) {
     const c = el.querySelector('.content');
-    c.innerHTML = `<img class="logo" src="assets/logo.svg" alt=""><div class="wordmark">CLIPPER</div><div class="cut" style="left:300px;top:880px;width:480px"></div>
+    c.innerHTML = `<img class="logo" src="assets/logo.svg" alt=""><div class="wordmark">CLIPPER</div><div class="cut" style="left:300px;top:735px;width:480px"></div>
       <div class="url">▶ <span>clippertv</span>.up.railway.app</div>`;
-    this.cap = makeCaption(c, sc, { y: 1090, size: 84, stack: true, gap: 6 });
+    this.cap = makeCaption(c, sc, { y: 1060, size: 76, stack: true, gap: 14 });
   },
   draw(el, lt, sc) {
     const p = back(ramp(lt, .05, .8));

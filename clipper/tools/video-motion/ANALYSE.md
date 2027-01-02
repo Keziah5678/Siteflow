@@ -70,4 +70,7 @@ Les autres changements sont des mouvements de caméra continus, sans coupe franc
 ## 5. Adaptation pour Clipper (`video.html`)
 Reprise des **techniques** (texte calé sur la voix, mots-clés en couleur, entourage lumineux, soie claire / sombre, objets 3D, filés, zooms, plongées, mot de travers corrigé), **pas** de la marque ni des visuels du modèle.
 Identité Clipper : Nuit `#12052B`, violet `#7B2FF7` → magenta `#F107A3`, or `#FFC23D`, police Inter Display / Clipper Display, logo de l'appli.
-Images : vraies images de clips faits par Clipper (`static/demo`) et miniature de la page d'accueil. Pas de chiffre inventé : le minuteur compte la vraie durée de la vidéo (0:41), et aucune promotion n'est annoncée.
+Images : vraies images de clips faits par Clipper (`static/demo`) et miniature de la page d'accueil. Pas de chiffre inventé : le minuteur compte la vraie durée de la vidéo (0:49), et aucune promotion n'est annoncée.
+
+### Version 2 (02/01/2027) : ton humain et familial
+À la demande du propriétaire : Clipper n'est pas présenté comme « une IA ». Le texte tutoie et raconte une situation vécue (« Tu as filmé une heure hier soir ? Tes plus beaux moments sont dedans. ») et parle de ce qu'on y gagne : du temps « pour ceux que tu aimes ». Les étapes techniques sont devenues des mots simples : « Tes mots », « Tes plus beaux moments », « Le fou rire », « La phrase qui touche ». Voix masculine plus posée (Piper `fr_FR-tom-medium`, vitesse 0,95, pauses plus longues).
