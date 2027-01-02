@@ -1,0 +1,14 @@
+{"scenes": [
+ {"id": "mur", "min": 3.2, "phrases": ["Comment transformer *une vidéo longue*", "en clips *prêts pour TikTok* ?"]},
+ {"id": "sans", "min": 2.6, "phrases": ["Sans logiciel de *montage*.", "Sans y passer *la soirée*."]},
+ {"id": "minute", "min": 2.4, "phrases": ["On vous montre *tout*, en moins d'*une minute*."], "dit": ["On vous montre tout, en moins d'une minute."]},
+ {"id": "ouvrez", "min": 2.2, "phrases": ["Ouvrez *Clipper* sur votre téléphone."], "dit": ["Ouvrez Clippeur sur votre téléphone."]},
+ {"id": "import", "min": 2.8, "phrases": ["Importez *votre vidéo*.", "Un podcast, un live, *une formation*."]},
+ {"id": "ecoute", "min": 2.0, "phrases": ["Clipper écoute *chaque mot*."], "dit": ["Clippeur écoute chaque mot."]},
+ {"id": "repere", "min": 3.0, "phrases": ["Il repère les passages *qui accrochent*,", "ceux qui tiennent *tout seuls*."]},
+ {"id": "recadre", "min": 2.4, "phrases": ["Il recadre sur *la personne qui parle*."]},
+ {"id": "phrase", "min": 3.2, "phrases": ["Et le plus important :", "*les sous-titres*, mot par mot."]},
+ {"id": "publier", "min": 2.4, "phrases": ["Il ne vous reste plus qu'à *publier*."]},
+ {"id": "honnete", "min": 4.6, "phrases": ["Soyons honnêtes :", "un clip ne sera pas toujours *parfait*.", "Un mot à corriger ? *Touchez-le*."]},
+ {"id": "fin", "min": 3.6, "phrases": ["Une vidéo.", "*Vos meilleurs clips.*", "Lien dans la bio."]}
+]}
