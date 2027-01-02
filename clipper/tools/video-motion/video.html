@@ -128,9 +128,29 @@ body { font-family: "Inter Display", "Inter", system-ui, sans-serif; -webkit-fon
 .logo { position: absolute; left: 540px; top: 400px; width: 240px; height: 240px; margin: -120px 0 0 -120px; }
 .wordmark { position: absolute; left: 0; right: 0; top: 560px; text-align: center; color: #fff; font: 900 132px "Clipper Display"; letter-spacing: .05em; }
 .cut { position: absolute; height: 18px; border-radius: 10px; background: linear-gradient(90deg,#ffe259,#ffa751); transform: skewX(-24deg); transform-origin: 0 50%; }
-.url { position: absolute; left: 540px; top: 1400px; transform: translateX(-50%); padding: 26px 44px; border-radius: 999px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25);
+.url { position: absolute; left: 540px; top: 1280px; transform: translateX(-50%); padding: 26px 44px; border-radius: 999px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25);
   color: #fff; font: 700 40px "Inter Display"; white-space: nowrap; }
 .url span { color: #FFC23D; }
+.badge { position: absolute; left: 540px; top: 1410px; padding: 16px 32px; border-radius: 999px; background: #FFC23D; color: #12052B; font: 800 34px "Inter Display"; white-space: nowrap; }
+/* Offres */
+.plan { position: absolute; top: 760px; width: 310px; height: 540px; border-radius: 40px; background: #fff; box-shadow: 0 40px 90px rgba(80,40,150,.2); padding: 44px 30px; text-align: center; color: #1B0B3A; }
+.plan .n { font: 700 34px "Inter Display"; } .plan .p { font: 900 96px/1 "Clipper Display"; margin-top: 44px; letter-spacing: -.02em; }
+.plan .m { font: 600 28px "Inter Display"; color: #6b5a8e; margin-top: 8px; } .plan .c { margin-top: 56px; padding: 16px 0; border-radius: 20px; background: #f1ebfb; font: 800 32px "Inter Display"; color: #7B2FF7; }
+.plan.pop { background: #12052B; color: #fff; top: 700px; height: 600px; } .plan.pop .m { color: #c9bce8; } .plan.pop .c { background: rgba(255,194,61,.15); color: #FFC23D; }
+.plan .tag { position: absolute; left: 50%; top: -26px; transform: translateX(-50%); padding: 10px 22px; border-radius: 999px; background: #FFC23D; color: #12052B; font: 800 24px "Inter Display"; white-space: nowrap; }
+.ring { position: absolute; inset: -14px; border-radius: 50px; border: 6px solid #7B2FF7; box-shadow: 0 0 40px rgba(123,47,247,.5); }
+/* Offre fondateur */
+.big { position: absolute; left: 0; right: 0; top: 700px; text-align: center; font: 900 250px/1 "Clipper Display"; letter-spacing: -.03em;
+  background: linear-gradient(180deg, #fff 10%, rgba(255,255,255,.55) 55%, #c9a8ff); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 20px 50px rgba(241,7,163,.45)); }
+.avie { position: absolute; left: 540px; top: 1010px; transform: translateX(-50%); padding: 16px 38px; border-radius: 999px; background: #FFC23D; color: #12052B; font: 800 44px "Inter Display"; white-space: nowrap; }
+.swap { position: absolute; left: 0; right: 0; top: 1180px; text-align: center; color: #fff; font: 800 64px "Inter Display"; }
+.swap s { color: #9c8cc4; text-decoration-thickness: 6px; text-decoration-color: #F107A3; margin-right: 26px; font-weight: 700; }
+.swap b { color: #FFC23D; } .swap small { font: 600 32px "Inter Display"; color: #c9bce8; display: block; margin-top: 10px; }
+/* Sans engagement */
+.tog { position: absolute; left: 380px; top: 860px; width: 320px; height: 180px; border-radius: 999px; background: #d9d0ea; box-shadow: inset 0 4px 14px rgba(0,0,0,.08); }
+.tog i { position: absolute; top: 18px; left: 18px; width: 144px; height: 144px; border-radius: 50%; background: #fff; box-shadow: 0 10px 30px rgba(60,20,120,.25); }
+.toglab { position: absolute; left: 0; right: 0; top: 1090px; text-align: center; font: 700 44px "Inter Display"; color: #1B0B3A; }
 </style>
 </head>
 <body>
@@ -162,7 +182,7 @@ const mblur = (axis, amount) => {
 };
 
 // Raccords entre la scène i et la suivante
-const TRANS = ['zoom', 'whipL', 'zoom', 'push', 'whipU', 'whipL', 'blur', 'blur', 'whipL', 'whipR', 'blur'];
+const TRANS = ['zoom', 'whipL', 'push', 'whipU', 'blur', 'blur', 'whipL', 'zoom', 'whipR', 'blur'];
 const HALF = { whipL: .22, whipR: .22, whipU: .22, zoom: .3, push: .28, blur: .3 };
 
 function silk(theme) {
@@ -312,7 +332,7 @@ S.ouvrez = {
   build(el, sc) {
     const c = el.querySelector('.content');
     c.innerHTML = `<div class="abs ph-wrap" style="left:280px;top:620px;perspective:1600px">${phoneHTML(HOME)}</div>`;
-    this.cap = makeCaption(c, sc, { y: 360, size: 84, pill: [0, 2] });
+    this.cap = makeCaption(c, sc, { y: 360, size: 84, pill: [0, 3] });
   },
   draw(el, lt, sc) {
     const p = back(ramp(lt, 0, .95)), e = ex(ramp(lt, 0, .95));
@@ -328,9 +348,9 @@ S.import = {
       <div class="up-card"><div class="up-name"><span class="up-ico"></span><div>ma-video.mp4<div class="up-sub">Envoi en cours</div></div></div>
       <div class="bar"><i></i></div><div class="up-pct">0 %</div></div>
       <div class="steps"><div><b></b>Tes mots</div><div><b></b>Tes plus beaux moments</div><div><b></b>Tes clips</div><div><b></b>Prêt à partager</div></div>`)}</div>
-      <div class="chip" data-k="0" style="left:40px;top:760px"><i></i>Podcast</div>
-      <div class="chip" data-k="1" style="right:60px;top:1020px"><i></i>Live</div>
-      <div class="chip" data-k="2" style="left:60px;top:1300px"><i></i>Famille</div>`;
+      <div class="chip" data-k="0" style="left:40px;top:760px"><i></i>Clip 1</div>
+      <div class="chip" data-k="1" style="right:60px;top:1020px"><i></i>Clip 2</div>
+      <div class="chip" data-k="2" style="left:60px;top:1300px"><i></i>Clip 3</div>`;
     this.cap = makeCaption(c, sc, { y: 330, size: 84 });
   },
   draw(el, lt, sc) {
@@ -345,7 +365,7 @@ S.import = {
     });
     const ws = sc.phrases[1].words;
     el.querySelectorAll('.chip').forEach(ch => {
-      const k = +ch.dataset.k, w = ws[[1, 3, 7][k]] || ws.at(-1), q = back(ramp(sc.a + lt, w.t - .05, w.t + .45));
+      const k = +ch.dataset.k, w = ws[[0, 1, 3][k]] || ws.at(-1), q = back(ramp(sc.a + lt, w.t - .05, w.t + .45));
       ch.style.opacity = ramp(sc.a + lt, w.t - .05, w.t + .1);
       ch.style.transform = `scale(${q}) translateY(${Math.sin(lt * 2 + k) * 10}px)`;
     });
@@ -503,8 +523,8 @@ S.fin = {
   build(el, sc) {
     const c = el.querySelector('.content');
     c.innerHTML = `<img class="logo" src="assets/logo.svg" alt=""><div class="wordmark">CLIPPER</div><div class="cut" style="left:300px;top:735px;width:480px"></div>
-      <div class="url">▶ <span>clippertv</span>.up.railway.app</div>`;
-    this.cap = makeCaption(c, sc, { y: 1060, size: 76, stack: true, gap: 14 });
+      <div class="url">▶ <span>clippertv</span>.up.railway.app</div><div class="badge">−30 % à vie · 100 premiers abonnés</div>`;
+    this.cap = makeCaption(c, sc, { y: 1040, size: 76, stack: true, gap: 14 });
   },
   draw(el, lt, sc) {
     const p = back(ramp(lt, .05, .8));
@@ -515,6 +535,63 @@ S.fin = {
     $(el, '.cut').style.transform = `skewX(-24deg) scaleX(${ex(ramp(lt, .6, 1))})`;
     const last = sc.phrases[2].a - sc.a, u = back(ramp(lt, last, last + .5));
     $(el, '.url').style.transform = `translateX(-50%) scale(${u})`; $(el, '.url').style.opacity = cl(u);
+    const bg = back(ramp(lt, last + .3, last + .8)); $(el, '.badge').style.transform = `translateX(-50%) scale(${bg})`; $(el, '.badge').style.opacity = cl(bg);
+    this.cap.update(sc.a + lt);
+  }
+};
+
+
+S.prix = {
+  theme: 'light',
+  build(el, sc) {
+    const c = el.querySelector('.content');
+    const P = [['Essentiel', '19 €', '≈ 30 clips', 50], ['Créateur', '49 €', '≈ 100 clips', 385], ['Pro', '99 €', '≈ 250 clips', 720]];
+    c.innerHTML = P.map((x, i) => `<div class="plan${i === 1 ? ' pop' : ''}" data-i="${i}" style="left:${x[3]}px">${i === 1 ? '<div class="tag">Le plus choisi</div>' : ''}${i === 0 ? '<div class="ring"></div>' : ''}
+      <div class="n">${x[0]}</div><div class="p">${x[1]}</div><div class="m">par mois</div><div class="c">${x[2]}</div></div>`).join('');
+    this.cap = makeCaption(c, sc, { y: 420, size: 84 });
+  },
+  draw(el, lt, sc) {
+    el.querySelectorAll('.plan').forEach(p => {
+      const i = +p.dataset.i, q = back(ramp(lt, .05 + i * .12, .65 + i * .12));
+      p.style.transform = `translateY(${(1 - cl(q)) * 500}px) rotate(${(1 - cl(q)) * (i - 1) * 12}deg) scale(${.9 + .1 * q})`;
+      p.style.opacity = ramp(lt, .05 + i * .12, .25 + i * .12);
+    });
+    const w = sc.phrases[1].words.at(-1).t, r = $(el, '.ring'), q = ex(ramp(sc.a + lt, w, w + .5));
+    r.style.opacity = q; r.style.transform = `scale(${1.1 - .1 * q})`;
+    this.cap.update(sc.a + lt);
+  }
+};
+S.fondateur = {
+  theme: 'dark',
+  build(el, sc) {
+    const c = el.querySelector('.content');
+    c.innerHTML = `<div class="big">−30 %</div><div class="avie">à vie</div>
+      <div class="swap"><s>19 €</s><b>13,30 €</b> / mois<small>Essentiel, tarif fondateur</small></div>`;
+    this.cap = makeCaption(c, sc, { y: 360, size: 80 });
+  },
+  draw(el, lt, sc) {
+    const t0 = sc.phrases[1].a - sc.a, q = back(ramp(lt, t0 - .1, t0 + .6)), e = ex(ramp(lt, t0 - .1, t0 + .6));
+    const big = $(el, '.big');
+    big.style.transform = `perspective(1400px) rotateY(${lerp(75, -6, e) + Math.sin(lt * 1.4) * 4}deg) scale(${lerp(.4, 1, q)})`;
+    big.style.opacity = ramp(lt, t0 - .1, t0 + .15);
+    const a = back(ramp(lt, t0 + .45, t0 + .9)); $(el, '.avie').style.transform = `translateX(-50%) scale(${a})`; $(el, '.avie').style.opacity = cl(a);
+    const sw = eo(ramp(lt, t0 + .8, t0 + 1.2)), sv = $(el, '.swap');
+    sv.style.opacity = sw; sv.style.transform = `translateY(${(1 - sw) * 40}px)`; sv.style.filter = sw < 1 ? `blur(${(1 - sw) * 12}px)` : 'none';
+    this.cap.update(sc.a + lt);
+  }
+};
+S.libre = {
+  theme: 'light',
+  build(el, sc) {
+    const c = el.querySelector('.content');
+    c.innerHTML = '<div class="tog"><i></i></div><div class="toglab">Abonnement actif ✓</div>';
+    this.cap = makeCaption(c, sc, { y: 520, size: 88, stack: true, gap: 20 });
+  },
+  draw(el, lt, sc) {
+    const e = back(ramp(lt, .35, .8)), tg = $(el, '.tog');
+    tg.style.background = `rgb(${lerp(217, 123, cl(e))},${lerp(208, 47, cl(e))},${lerp(234, 247, cl(e))})`;
+    $(el, '.tog i').style.transform = `translateX(${e * 140}px)`;
+    const l = eo(ramp(lt, .7, 1.0)); $(el, '.toglab').style.opacity = l; $(el, '.toglab').style.transform = `translateY(${(1 - l) * 20}px)`;
     this.cap.update(sc.a + lt);
   }
 };

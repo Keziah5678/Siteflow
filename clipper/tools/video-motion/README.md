@@ -9,6 +9,6 @@ Inspirée de la technique d'une vidéo modèle (analyse : `ANALYSE.md`), aux cou
 ```bash
 PIPER=piper VOIX=fr_FR-siwis-medium.onnx WAV=/tmp/voix.wav python3 voix.py
 mkdir -p /tmp/frames && OUT=/tmp/frames node render.js          # ≈ 4 min
-python3 montage.py /tmp/frames /tmp/voix.wav sortie/clipper-motion-9x16.mp4
+python3 montage.py /tmp/frames /tmp/voix.wav sortie/clipper-promo-9x16.mp4
 ```
 Pas de musique (droits) : ajouter un son tendance dans TikTok, volume bas. Bas de l'écran et colonne de droite laissés libres.

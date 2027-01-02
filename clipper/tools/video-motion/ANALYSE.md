@@ -74,3 +74,13 @@ Images : vraies images de clips faits par Clipper (`static/demo`) et miniature d
 
 ### Version 2 (02/01/2027) : ton humain et familial
 À la demande du propriétaire : Clipper n'est pas présenté comme « une IA ». Le texte tutoie et raconte une situation vécue (« Tu as filmé une heure hier soir ? Tes plus beaux moments sont dedans. ») et parle de ce qu'on y gagne : du temps « pour ceux que tu aimes ». Les étapes techniques sont devenues des mots simples : « Tes mots », « Tes plus beaux moments », « Le fou rire », « La phrase qui touche ». Voix masculine plus posée (Piper `fr_FR-tom-medium`, vitesse 0,95, pauses plus longues).
+
+### Version 3 (02/01/2027) : vidéo promotionnelle (`sortie/clipper-promo-9x16.mp4`, 45 s)
+Construite pour vendre l'abonnement :
+1. le problème vécu (une heure filmée, des heures pour découper) ;
+2. la démo en 5 plans (envoyer, recevoir ses clips, le meilleur gardé, bien cadré, partagé en un toucher) ;
+3. les prix réels des 3 offres (19 / 49 / 99 € par mois, environ 30 / 100 / 250 clips) ;
+4. l'offre fondateur réelle (−30 % à vie pour les 100 premiers abonnés, 13,30 € au lieu de 19 €) ;
+5. l'absence d'engagement, pour lever la peur ;
+6. l'appel à créer son compte, avec l'adresse et le rappel de l'offre.
+Tout chiffre affiché vient de `config.yaml` et de la page de vente en ligne : si les prix ou l'offre fondateur changent, il faut modifier `script.json` et les scènes `prix`, `fondateur` et `fin` de `video.html`.

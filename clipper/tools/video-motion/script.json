@@ -1,14 +1,13 @@
 {"scenes": [
- {"id": "mur", "min": 3.4, "phrases": ["Tu as filmé *une heure* hier soir ?", "Tes plus beaux moments *sont dedans*."]},
- {"id": "sans", "min": 2.8, "phrases": ["Mais tout découper, *c'est long*…", "et toi, tu as *mieux à faire*."]},
- {"id": "minute", "min": 2.4, "phrases": ["Regarde, ça prend *moins d'une minute*."]},
- {"id": "ouvrez", "min": 2.4, "phrases": ["Tu ouvres *Clipper*,", "sur ton téléphone."], "dit": ["Tu ouvres Clippeur,", "sur ton téléphone."]},
- {"id": "import", "min": 3.0, "phrases": ["tu envoies *ta vidéo*…", "un podcast, un live, *un repas de famille*."]},
- {"id": "ecoute", "min": 2.2, "phrases": ["et Clipper regarde tout, *à ta place*."], "dit": ["et Clippeur regarde tout, à ta place."]},
- {"id": "repere", "min": 3.2, "phrases": ["Il garde *le fou rire*,", "*la phrase qui touche*, le moment fort."]},
- {"id": "recadre", "min": 2.4, "phrases": ["Il te garde *bien au centre*."]},
- {"id": "phrase", "min": 3.0, "phrases": ["Il écrit *tes mots* à l'écran,", "*un par un*."]},
- {"id": "publier", "min": 2.4, "phrases": ["Toi, tu n'as plus qu'à *partager*."]},
- {"id": "honnete", "min": 3.8, "phrases": ["Un mot est *de travers* ?", "*Touche-le*, c'est réglé."]},
- {"id": "fin", "min": 4.2, "phrases": ["Plus de temps pour *ceux que tu aimes*.", "*Tes plus beaux moments*, sans le montage.", "Lien dans la bio."]}
+ {"id": "mur", "min": 3.2, "phrases": ["Tu as filmé *une heure* hier soir ?", "Tes plus beaux moments *sont dedans*."]},
+ {"id": "sans", "min": 2.8, "phrases": ["Les découper, *c'est des heures*…", "Clipper le fait *pour toi*."], "dit": ["Les découper, c'est des heures…", "Clippeur le fait pour toi."]},
+ {"id": "ouvrez", "min": 2.2, "phrases": ["Tu envoies *ta vidéo*,", "depuis ton téléphone…"]},
+ {"id": "import", "min": 2.8, "phrases": ["et tu reçois *tes clips*,", "sous-titrés, *prêts à poster*."]},
+ {"id": "repere", "min": 3.2, "phrases": ["*Le fou rire*, la phrase qui touche,", "*le moment fort* : il garde le meilleur."]},
+ {"id": "recadre", "min": 2.2, "phrases": ["Toujours *bien cadré*."]},
+ {"id": "publier", "min": 2.4, "phrases": ["Un toucher, *c'est partagé*."]},
+ {"id": "prix", "min": 3.6, "phrases": ["Environ *30 clips par mois*,", "dès *19 €*."], "dit": ["Environ trente clips par mois,", "dès dix-neuf euros."]},
+ {"id": "fondateur", "min": 4.2, "phrases": ["Et pour *les 100 premiers* abonnés :", "*−30 % à vie*."], "dit": ["Et pour les cent premiers abonnés :", "moins trente pour cent, à vie."]},
+ {"id": "libre", "min": 2.8, "phrases": ["Sans engagement :", "tu arrêtes *quand tu veux*."]},
+ {"id": "fin", "min": 4.4, "phrases": ["Tes plus beaux moments, *sans le montage*.", "*Crée ton compte* :", "lien dans la bio."]}
 ]}
